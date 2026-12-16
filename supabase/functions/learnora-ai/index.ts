@@ -158,6 +158,9 @@ Deno.serve(async (req: Request) => {
     await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,input_tokens:result.input??0,output_tokens:result.output??0,latency_ms:Date.now()-started,outcome:"success"});
     return json(200,{conversation_id:conversationId,answer:result.text,sources:references,provider,model,mode:modeName,style,usage:{remaining:entitlement.remaining,limit:entitlement.limit,period:entitlement.period??null,plan:entitlement.plan_name},disclaimer:"AI-generated educational assistance may contain errors. Verify important information with your educator and learning materials."});
   } catch(error) {
+    // A provider failure should not use up the learner's quota: release the usage row just recorded.
+    const {data:usageRow}=await admin.from("feature_usage").select("id").eq("user_id",user.id).eq("feature_code",mode.feature).eq("allowed",true).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(usageRow) await admin.from("feature_usage").update({allowed:false,context:{mode:modeName,style,released:"provider_error"}}).eq("id",usageRow.id);
     await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,latency_ms:Date.now()-started,outcome:"error"});
     return json(502,{error:error instanceof Error?error.message:"AI provider unavailable"});
   }

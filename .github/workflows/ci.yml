@@ -60,3 +60,6 @@ jobs:
         run: |
           echo '{"nodeModulesDir":"auto"}' > deno.json
           for f in */index.ts; do echo "check $f"; deno check "$f"; done
+      - name: Unit-test Edge Function helpers
+        working-directory: supabase/functions
+        run: deno test --allow-none */*_test.ts
