@@ -109,8 +109,9 @@ begin
   assert (private.resolve_entitlement(v_a,'ai.tutor.message')->>'limit')::int=40, 'access AI limit';
 
   -- 5. Family cover: Family covers the first 3 verified children, not the 4th.
-  insert into public.guardian_relationships(guardian_user_id,learner_user_id,relationship_type,status,consent_version,verified_by,verified_at)
-  select v_parent, v_kids[k], 'parent', 'active', 'test-v1', v_admin, now() + make_interval(secs => k)
+  insert into public.guardian_relationships(guardian_user_id,learner_user_id,relationship_type,status,consent_version,verified_by,verified_at,
+    learner_consent_status,learner_consent_at,learner_consent_version)
+  select v_parent, v_kids[k], 'parent', 'active', 'test-v1', v_admin, now() + make_interval(secs => k), 'approved', now(), 'test-v1'
   from generate_series(1,4) k;
   insert into public.billing_subscriptions(user_id,plan_code,provider,status,amount_minor,current_period_start,current_period_end)
   values (v_parent,'parent_family_monthly','payfast','active',8900,now(),now()+interval '30 days');
@@ -120,7 +121,7 @@ begin
   assert not (private.resolve_entitlement(v_kids[4],'learning.exam_prep')->>'allowed')::boolean, '4th child not covered by Family';
   update public.billing_subscriptions set plan_code='parent_family_plus_monthly' where user_id=v_parent;
   assert private.resolve_entitlement(v_kids[4],'learning.analytics.advanced')->>'plan'='learner_pro_monthly', 'Family Plus covers 4 with Pro';
-  update public.guardian_relationships set status='revoked' where learner_user_id=v_kids[1];
+  update public.guardian_relationships set status='revoked',revoked_at=now(),revoked_by=v_admin where learner_user_id=v_kids[1];
   assert not (private.resolve_entitlement(v_kids[1],'learning.exam_prep')->>'allowed')::boolean, 'revoked link loses cover';
 
   raise notice 'credit bank and access behaviour tests passed';
