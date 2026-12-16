@@ -90,6 +90,8 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -107,8 +109,12 @@ jobs:
       - name: Build web app
         run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # The publishable key is public by design (it ships in every client bundle);
+          # Row Level Security protects the data. Repository variables override these.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://gkloowmlfxfrwcxggnzl.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_fux-ZHhZySSAgKTlxOBYGA_1EBOTfNM' }}
+      - name: Check the app points at the live Supabase project
+        run: grep -lq "gkloowmlfxfrwcxggnzl.supabase.co" dist/assets/*.js
       - run: npx cap sync android
       - name: Build debug APK
         working-directory: android
@@ -119,3 +125,13 @@ jobs:
           name: learnora-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish preview APK (pre-release "android-preview")
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk learnora-preview.apk
+          gh release delete android-preview --cleanup-tag --yes || true
+          gh release create android-preview learnora-preview.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Learnora Android preview (${GITHUB_SHA::7})" \
+            --notes "Debug build for testing only, from branch ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Not a signed release. Install by allowing installs from unknown sources. Connects to the live Learnora Supabase project."
