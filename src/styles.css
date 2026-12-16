@@ -990,3 +990,9 @@ body{background:var(--paper);color:var(--ink)}
 .insights-upsell p{font-size:12px;line-height:1.7}
 @media(max-width:860px){.insights{grid-template-columns:1fr}}
 .connection-banner{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;background:#22231f;color:#fff;padding:10px 14px;border-radius:6px;font-size:12px;box-shadow:0 8px 30px #0003;max-width:calc(100% - 24px)}
+
+/* Toy-brick splash (LearnoraBlocks) */
+.splash-mark-wrap{width:clamp(132px,22vw,200px)}
+.splash-loading-mark{width:72px;height:72px;animation:none}
+.splash-screen .splash-slogan,.splash-loading .splash-loading-slogan{color:#55564f}
+.splash-screen .splash-slogan{animation:splash-fade-up .9s 2.2s both}
