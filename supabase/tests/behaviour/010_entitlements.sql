@@ -61,7 +61,7 @@ begin
   insert into public.user_roles(user_id,role,status) values (v_educator,'educator','pending') on conflict do nothing;
   insert into public.educator_profiles(user_id,verification_status) values (v_educator,'verified') on conflict (user_id) do update set verification_status='verified';
   update public.user_roles set status='active' where user_id=v_educator and role='educator';
-  insert into public.academies(id,name,slug,created_by,status) values (gen_random_uuid(),'Test Academy','test-academy-'||substr(md5(random()::text),1,8),v_educator,'published') returning id into v_academy;
+  insert into public.academies(id,name,slug,owner_user_id,status) values (gen_random_uuid(),'Test Academy','test-academy-'||substr(md5(random()::text),1,8),v_educator,'published') returning id into v_academy;
   insert into public.courses(id,academy_id,title,slug,created_by,access_type,price_minor,publication_status)
     values (gen_random_uuid(),v_academy,'Paid Course','paid-course-'||substr(md5(random()::text),1,8),v_educator,'paid',10000,'draft') returning id into v_course;
   begin
