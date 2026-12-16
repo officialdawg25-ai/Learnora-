@@ -19,8 +19,8 @@ Status labels follow the brief:
 | `edge-functions` CI job | Deno 2 | Type check of every function. Unit tests for PayFast signatures and LiveKit webhook verification. The two PayFast helper copies are byte-identical |
 | `e2e` CI job | Playwright, Chromium, mocked Supabase | 10 checks: plans and usage meters, current plan, mastery, risk signal, live waiting room, AI answer, usage line, "explain differently", no page errors |
 | `build` CI job | Node 22 | Type check, production build, `npm audit` high-severity gate (0 vulnerabilities after overriding `tar` to 8.1.9) |
-| `android` CI job | ubuntu-latest, JDK 21 | `cap sync` and `assembleDebug`. The debug APK is uploaded as artifact `learnora-debug-apk` |
-| Live smoke tests | Production endpoints | `livekit-token`, `learnora-ai` and `subscription-checkout` return 401 without a JWT. `livekit-webhook` and `subscription-notify` return 503 "not configured" (no secrets yet). Anonymous users can read `subscription_plans`; `feature_usage` and `consume_entitlement` are denied (42501) |
+| `android` CI job | ubuntu-latest, JDK 21 | `cap sync` and `assembleDebug`: BUILD SUCCESSFUL in run 49739325017. The debug APK is uploaded as artifact `learnora-debug-apk` |
+| Live smoke tests | Production endpoints | `livekit-token`, `learnora-ai` and `subscription-checkout` return 401 without a JWT. `livekit-webhook` and `subscription-notify` return 503 "not configured" (no secrets yet). All five CI jobs passed on commit 2b1aa42 (run 49739325017). Anonymous users can read `subscription_plans`; `feature_usage` and `consume_entitlement` are denied (42501) |
 | Supabase advisors | Production | No public table lacks RLS. The remaining WARNs are intentional definer RPCs that return only the caller's own data. Leaked-password protection is off (an owner toggle) |
 
 ## Deliverables

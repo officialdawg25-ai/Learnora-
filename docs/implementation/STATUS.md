@@ -1,5 +1,7 @@
 # Learnora implementation status
 
+> **Superseded on 16 December 2026.** For the current status of every deliverable, see [the verification report](./2026-12-16-verification-report.md). Since this page was written: 81 migrations and 92 RLS-protected tables; 12 Edge Functions deployed; the first platform owner assigned; entitlements, subscriptions, the live classroom, learning intelligence, PWA and Android added. The text below records the state on 22 November 2026.
+
 Updated: 22 November 2026
 
 ## Verified environment
