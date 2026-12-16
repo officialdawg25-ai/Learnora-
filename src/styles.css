@@ -989,3 +989,4 @@ body{background:var(--paper);color:var(--ink)}
 .signal p{font-size:12px;line-height:1.6;margin:6px 0}.signal-action{display:flex;gap:6px;color:#3d3e38}
 .insights-upsell p{font-size:12px;line-height:1.7}
 @media(max-width:860px){.insights{grid-template-columns:1fr}}
+.connection-banner{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;background:#22231f;color:#fff;padding:10px 14px;border-radius:6px;font-size:12px;box-shadow:0 8px 30px #0003;max-width:calc(100% - 24px)}
