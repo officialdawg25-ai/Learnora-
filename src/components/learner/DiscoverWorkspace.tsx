@@ -11,7 +11,7 @@ type Space={id:string;space_type:'community'|'study_group';title:string;descript
 const parseList=(v:string)=>v.split(',').map(x=>x.trim()).filter(Boolean).slice(0,20)
 const overlap=(a:string[],b:string[])=>a.filter(x=>b.some(y=>y.toLowerCase()===x.toLowerCase()))
 function Rail({title,description,count,children}:{title:string;description:string;count:number;children:ReactNode}){
- return <section className="discover-rail"><div className="discover-rail-heading"><div><p className="eyebrow">LEARNORA DISCOVERY</p><h2>{title}</h2><p>{description}</p></div><span>{String(count).padStart(2,'0')} RESULTS</span></div>{count?<div className="discover-rail-track">{children}</div>:<div className="discover-empty">Nothing published here yet. Your discovery space will grow as verified educators, institutions and learning communities join Learnora.</div>}</section>
+ return <section className="discover-rail"><div className="discover-rail-heading"><div><p className="eyebrow">LEARNORA DISCOVERY</p><h2>{title}</h2><p>{description}</p></div><span>{count} {count===1?'RESULT':'RESULTS'}</span></div>{count?<div className="discover-rail-track">{children}</div>:<div className="discover-empty">Nothing published here yet. Your discovery space will grow as verified educators, institutions and learning communities join Learnora.</div>}</section>
 }
 export default function DiscoverWorkspace({userId,courses,onEnrol,onNotice}:{userId:string;courses:Course[];onEnrol:(course:Course)=>void;onNotice:(s:string)=>void}){
  const [educators,setEducators]=useState<Educator[]>([]),[institutions,setInstitutions]=useState<Institution[]>([]),[learners,setLearners]=useState<Learner[]>([]),[spaces,setSpaces]=useState<Space[]>([])
