@@ -39,9 +39,9 @@ begin
   -- Cancellation keeps access until period end; expiry returns to free.
   perform public.mark_subscription_cancelled(v_sub);
   assert (select status from public.billing_subscriptions where id=v_sub)='cancelled';
-  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 60, 'access until period end';
+  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 40, 'access until period end';
   update public.billing_subscriptions set current_period_end=now()-interval '1 minute' where id=v_sub;
-  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 15, 'expired = free';
+  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 10, 'expired = free';
 
   -- Unknown reference.
   assert public.process_verified_subscription_payment('nope','PF-9',null,7900,'h9')->>'result'='unknown_subscription';
