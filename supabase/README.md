@@ -98,7 +98,7 @@ Rules for future changes: create new migrations with `supabase migration new <na
 
 ## Security and operating notes
 
-- RLS is enabled on all 85 current public tables (verified 16 December 2026). Anonymous table privileges are restricted to SELECT on `academies`, `courses` and `credential_verification_index` only.
+- RLS is enabled on all 83 public tables (plus 2 analytics views; verified 16 December 2026). Anonymous table privileges are restricted to SELECT on `academies`, `courses` and `credential_verification_index` only.
 - Anonymous access is limited to explicitly public discovery and the minimal public credential verification index.
 - Financial journals, webhook events, settlement imports, safeguarding cases and credential verification index writes are server-controlled.
 - Payment callbacks are not treated as proof of bank settlement. PayFast payment confirmation and statement reconciliation are separate states.

@@ -26,7 +26,7 @@ Sources checked:
 5. **Three Edge Functions are in the repo but not deployed:** `family-identity`, `family-tuition-checkout` and `family-tuition-notify`. Parent-created learner accounts and guardian tuition checkout cannot work against the live project. *BROKEN (deployment gap)*
 6. **The staging frontend writes to the only Supabase project, which is effectively production.** There is no isolated staging database. *VERIFIED (from STATUS.md, consistent with config)*. This is a risk for any testing involving minors' data.
 7. **The database foundation is strong and security-minded.**
-   - 85 public tables, all with RLS.
+   - 83 public tables (plus 2 views), all with RLS.
    - The repository security-invariant suite passes against the live database.
    - Server-only financial, safeguarding and review workflows.
    - Consent-scoped guardian access.
@@ -57,7 +57,7 @@ A replay on stock Postgres needs PostgreSQL 17, because migration `105740` uses 
 | 1 | Repository & branches | VERIFIED | 9 remote branches. `staging/learnora-platform-v1` (259 commits) is the app. `preview/*` and `foundation/*` branches have diverged and contain synced copies of staging work. `main` is stale. |
 | 2 | React/Vite frontend | VERIFIED / PARTIAL | React 19.1, Vite 6.4, TS 5.8, supabase-js 2.58, lucide-react. Type-check and build pass. Single 649 KB JS bundle (169 KB gzip) with no code-splitting. One 109 KB global stylesheet. No router library: 23 views switched by state in `App.tsx`. Source is written in dense one-line style, which hurts reviewability. |
 | 3 | Portal architecture | PARTIAL | Learner, parent/family, educator, institution and platform-admin workspaces exist. No portal was exercised end to end in a browser in this audit. |
-| 4 | Supabase schema | VERIFIED | 85 public tables plus 2 analytics views, PostgreSQL 17.12, eu-west-1. Data: 4 auth users; roles are 2 active learners, 1 active parent/guardian and 1 pending educator. 0 platform administrators. 0 stored objects. |
+| 4 | Supabase schema | VERIFIED | 83 public tables plus 2 analytics views, PostgreSQL 17.12, eu-west-1. Data: 4 auth users; roles are 2 active learners, 1 active parent/guardian and 1 pending educator. 0 platform administrators. 0 stored objects. |
 | 5 | Authentication & authorisation | VERIFIED / PARTIAL | Supabase email/password. `user_roles` with server guards: an educator role needs verified credentials, and platform admin needs a separate `platform_administrators` record. **Leaked-password protection is OFF** (advisor WARN). No platform admin is assigned, so all review queues are unworkable until the bootstrap in `docs/operations/platform-admin-bootstrap.md` is done. |
 | 6 | Relationships & RLS | VERIFIED | RLS on all tables. `security_invariants.sql` passes. The advisor shows 5 WARN findings for educator RPCs that are `SECURITY DEFINER` and callable by authenticated users. Each checks `is_class_staff` or `can_manage_academy` internally, so they appear intentional, but they need adversarial tests. No automated cross-tenant or cross-role RLS tests exist. |
 | 7 | Storage | VERIFIED | 3 private buckets (`learnora-verification`, `learnora-family-documents`, `learnora-profile-media`) with owner-folder policies. No media library or video storage. |
