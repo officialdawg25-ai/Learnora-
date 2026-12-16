@@ -1,7 +1,7 @@
 name: Learnora CI
 on:
   push:
-    branches: [main, 'foundation/**', 'staging/**']
+    branches: [main, 'foundation/**', 'staging/**', 'claude/**']
   pull_request:
     branches: [main, 'staging/**']
 jobs:
@@ -12,10 +12,51 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - name: Report dependency advisories
         run: |
           npm audit --json > /tmp/npm-audit.json || true
           npm audit --audit-level=high
           node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:x.title)}))"
       - run: npm run build
+      - run: npm test --if-present
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: learnora
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: learnora
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: Replay migrations, run security invariants and behaviour tests
+        run: supabase/tests/ci/replay_migrations.sh
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        working-directory: supabase/functions
+        run: |
+          echo '{"nodeModulesDir":"auto"}' > deno.json
+          for f in */index.ts; do echo "check $f"; deno check "$f"; done

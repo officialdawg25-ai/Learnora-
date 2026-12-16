@@ -15,11 +15,19 @@ Deno.serve(async(req:Request)=>{
   const username=String(body.username??"").trim().toLowerCase(),password=String(body.password??"");
   if(!usernamePattern.test(username)||!password)return json(401,{error:"Invalid username or password."});
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  // Throttle password guessing: at most MAX_FAILED failed attempts per username per window.
+  const MAX_FAILED=5,WINDOW_MINUTES=15;
+  const since=new Date(Date.now()-WINDOW_MINUTES*60_000).toISOString();
+  const {count:failed,error:throttleError}=await admin.from("learner_login_attempts").select("id",{count:"exact",head:true}).eq("username_normalized",username).eq("succeeded",false).gte("attempted_at",since);
+  if(throttleError)return json(503,{error:"Sign-in is temporarily unavailable."});
+  if((failed??0)>=MAX_FAILED)return json(429,{error:`Too many failed attempts. Try again in ${WINDOW_MINUTES} minutes or ask your parent or guardian to reset your password.`});
+  const recordAttempt=(succeeded:boolean)=>admin.from("learner_login_attempts").insert({username_normalized:username,succeeded});
   const {data:identity}=await admin.from("learner_login_usernames").select("login_email").eq("username_normalized",username).maybeSingle();
-  if(!identity)return json(401,{error:"Invalid username or password."});
+  if(!identity){await recordAttempt(false);return json(401,{error:"Invalid username or password."});}
   const authClient=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await authClient.auth.signInWithPassword({email:identity.login_email,password});
-  if(error||!data.session)return json(401,{error:"Invalid username or password."});
+  if(error||!data.session){await recordAttempt(false);return json(401,{error:"Invalid username or password."});}
+  await recordAttempt(true);
   return json(200,{access_token:data.session.access_token,refresh_token:data.session.refresh_token,expires_at:data.session.expires_at,token_type:data.session.token_type});
  }
  if(action!=="create_learner")return json(400,{error:"Unsupported identity action."});
@@ -37,6 +45,10 @@ Deno.serve(async(req:Request)=>{
  if(!first||!last||first.length>80||last.length>80)return json(400,{error:"Learner first and last names are required."});
  if(!/^\d{4}-\d{2}-\d{2}$/.test(dob)||new Date(dob)>=new Date())return json(400,{error:"Enter a valid learner date of birth."});
  if(password.length<12||password.length>128)return json(400,{error:"Temporary password must contain at least 12 characters."});
+ const MAX_LEARNERS_PER_PARENT=10;
+ const {count:issued,error:issuedError}=await admin.from("learner_login_usernames").select("user_id",{count:"exact",head:true}).eq("issued_by_parent",parent.id);
+ if(issuedError)return json(503,{error:"Learner identity service is temporarily unavailable."});
+ if((issued??0)>=MAX_LEARNERS_PER_PARENT)return json(429,{error:`A parent account can create up to ${MAX_LEARNERS_PER_PARENT} learner accounts. Contact Learnora support if you need more.`});
  const {data:existing}=await admin.from("learner_login_usernames").select("user_id").eq("username_normalized",normalized).maybeSingle();
  if(existing)return json(409,{error:"That username is unavailable. Choose another."});
  const loginEmail=`${normalized}@learnora.login.invalid`;
