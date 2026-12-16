@@ -4,8 +4,13 @@ import { ArrowUp, BookOpen, BrainCircuit, LoaderCircle, Sparkles } from 'lucide-
 import { supabase } from '../../lib/supabase'
 
 type Message={role:'user'|'assistant';content:string;sources?:{marker:string;title:string;url:string|null}[]}
-export default function LearnoraAssistant(){
- const [mode,setMode]=useState<'tutor'|'teacher'>('tutor')
+type Mode='tutor'|'teacher'|'practice'|'study_plan'
+const STYLES:[string,string][]=[['simple','Simpler'],['detailed','More detail'],['example','Real-life example'],['visual','Visually'],['step_by_step','Step by step'],['exam','Exam style']]
+const LEARNER_TOOLS:{mode:Mode;label:string;hint:string}[]=[{mode:'tutor',label:'Ask the tutor',hint:'Ask a question, share where you got stuck, or work through a concept step by step.'},{mode:'practice',label:'Practice questions',hint:'Name a subject, grade and topic, e.g. "Grade 10 Physical Sciences: Newton\'s second law, 5 questions".'},{mode:'study_plan',label:'Study plan',hint:'List your subjects, test or exam dates, weak topics and how much time you have each day.'}]
+type Usage={remaining:number|null;limit:number|null;period:string|null;plan:string}
+export default function LearnoraAssistant({role='learner'}:{role?:'learner'|'educator'}){
+ const [mode,setMode]=useState<Mode>(role==='educator'?'teacher':'tutor')
+ const [usage,setUsage]=useState<Usage|null>(null)
  const [conversationId,setConversationId]=useState<string|null>(null)
  const [messages,setMessages]=useState<Message[]>([])
  const [draft,setDraft]=useState('')
@@ -14,22 +19,31 @@ export default function LearnoraAssistant(){
  async function send(event:FormEvent<HTMLFormElement>){
   event.preventDefault();const message=draft.trim();if(!message||busy||!supabase)return
   setDraft('');setError('');setMessages(old=>[...old,{role:'user',content:message}]);setBusy(true)
-  const {data,error:invokeError}=await supabase.functions.invoke('learnora-ai',{body:{capability:mode,message,conversation_id:conversationId}})
+  await ask(message,null)
+ }
+ async function ask(message:string,style:string|null){
+  if(!supabase)return
+  setBusy(true)
+  const {data,error:invokeError}=await supabase.functions.invoke('learnora-ai',{body:{mode,capability:mode==='teacher'?'teacher':'tutor',message,style,conversation_id:conversationId}})
   setBusy(false)
-  if(invokeError||data?.error){setError(data?.error||invokeError?.message||'Learnora AI is unavailable.');return}
-  setConversationId(data.conversation_id)
+  if(invokeError||data?.error){let body:any=data;try{body=body??await (invokeError as any)?.context?.json?.()}catch{/* no body */}setError(body?.error||invokeError?.message||'Learnora AI is unavailable.');return}
+  setConversationId(data.conversation_id);if(data.usage)setUsage(data.usage)
   setMessages(old=>[...old,{role:'assistant',content:data.answer,sources:data.sources??[]}])
  }
- function changeMode(next:'tutor'|'teacher'){setMode(next);setConversationId(null);setMessages([]);setError('')}
+ async function explainDifferently(style:string,label:string){if(busy)return;const msg=`Explain your last answer again: ${label.toLowerCase()}.`;setError('');setMessages(old=>[...old,{role:'user',content:msg}]);await ask(msg,style)}
+ function changeMode(next:Mode){setMode(next);setConversationId(null);setMessages([]);setError('')}
+ const tool=LEARNER_TOOLS.find(t=>t.mode===mode)
  return <section className="ai-workspace">
-  <div className="ai-heading"><div><p className="eyebrow">LEARNORA INTELLIGENCE</p><h1>{mode==='tutor'?'Understand more.':'Teach with intention.'}</h1><p>{mode==='tutor'?'A guided learning companion that helps you work through difficult ideas.':'A teaching assistant for lesson planning, differentiation and resource preparation.'}</p></div><div className="ai-symbol"><BrainCircuit size={27}/></div></div>
-  <div className="ai-mode-switch"><button className={mode==='tutor'?'selected':''} onClick={()=>changeMode('tutor')}><BookOpen size={15}/> Learnora Tutor</button><button className={mode==='teacher'?'selected':''} onClick={()=>changeMode('teacher')}><Sparkles size={15}/> Teacher Intelligence</button></div>
+  <div className="ai-heading"><div><p className="eyebrow">LEARNORA INTELLIGENCE</p><h1>{mode==='teacher'?'Teach with intention.':mode==='practice'?'Practise with purpose.':mode==='study_plan'?'Plan your study.':'Understand more.'}</h1><p>{mode==='teacher'?'A teaching assistant for lesson planning, differentiation and resource preparation. Review everything before use.':'A guided learning companion that helps you work through difficult ideas.'}</p></div><div className="ai-symbol"><BrainCircuit size={27}/></div></div>
+  {role==='learner'?<div className="ai-mode-switch">{LEARNER_TOOLS.map(t=><button key={t.mode} className={mode===t.mode?'selected':''} onClick={()=>changeMode(t.mode)}>{t.mode==='tutor'?<BookOpen size={15}/>:<Sparkles size={15}/>} {t.label}</button>)}</div>:<div className="ai-mode-switch"><button className="selected"><Sparkles size={15}/> Teacher Intelligence</button></div>}
   <div className="ai-chat" aria-live="polite">
-   {messages.length===0?<div className="ai-empty"><div><Sparkles size={22}/></div><h2>{mode==='tutor'?'What would you like to understand?':'What are you preparing to teach?'}</h2><p>{mode==='tutor'?'Ask a question, share where you got stuck, or work through a concept step by step.':'Describe a lesson, learning objective, topic or teaching challenge.'}</p></div>:<div className="ai-messages">{messages.map((m,i)=><article className={'ai-message '+m.role} key={i}><span>{m.role==='user'?'YOU':mode==='tutor'?'LEARNORA TUTOR':'TEACHER INTELLIGENCE'}</span><p>{m.content}</p>{m.sources && m.sources.length>0&&<div className="ai-sources"><strong>Reference material</strong>{m.sources.map(s=><div key={s.marker}>{s.marker} · {s.url?<a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>:s.title}</div>)}</div>}</article>)}</div>}
+   {messages.length===0?<div className="ai-empty"><div><Sparkles size={22}/></div><h2>{mode==='teacher'?'What are you preparing to teach?':mode==='practice'?'What would you like to practise?':mode==='study_plan'?'What are you preparing for?':'What would you like to understand?'}</h2><p>{mode==='teacher'?'Describe a lesson, learning objective, topic or teaching challenge.':tool?.hint}</p></div>:<div className="ai-messages">{messages.map((m,i)=><article className={'ai-message '+m.role} key={i}><span>{m.role==='user'?'YOU':mode==='teacher'?'TEACHER INTELLIGENCE':'LEARNORA TUTOR'}</span><p>{m.content}</p>{m.sources && m.sources.length>0&&<div className="ai-sources"><strong>Reference material</strong>{m.sources.map(s=><div key={s.marker}>{s.marker} · {s.url?<a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>:s.title}</div>)}</div>}</article>)}</div>}
    {busy&&<div className="ai-thinking"><LoaderCircle size={16}/> Thinking through your question…</div>}
   </div>
+  {mode!=='teacher'&&messages.some(m=>m.role==='assistant')&&!busy&&<div className="ai-explain" role="group" aria-label="Explain it differently"><span>Explain it differently:</span>{STYLES.map(([k,l])=><button key={k} onClick={()=>void explainDifferently(k,l)}>{l}</button>)}</div>}
   {error&&<p className="ai-error" role="alert">{error}</p>}
-  <form className="ai-composer" onSubmit={send}><textarea rows={3} maxLength={6000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder={mode==='tutor'?'Ask Learnora Tutor…':'Ask Teacher Intelligence…'} disabled={busy}/><button type="submit" disabled={busy||!draft.trim()} aria-label="Send message">{busy?<LoaderCircle size={18}/>:<ArrowUp size={18}/>}</button></form>
-  <p className="ai-disclaimer">AI-generated educational assistance can contain errors. Verify important information with educators and authoritative learning materials. Provider configuration is required to activate responses.</p>
+  {usage&&usage.limit!==null&&<p className="ai-usage">{usage.remaining} of {usage.limit} {usage.period==='month'?'this month':'today'} left on {usage.plan}</p>}
+  <form className="ai-composer" onSubmit={send}><textarea rows={3} maxLength={6000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder={mode==='teacher'?'Ask Teacher Intelligence…':mode==='practice'?'Subject, grade and topic…':mode==='study_plan'?'Subjects, dates, weak topics, time available…':'Ask Learnora Tutor…'} disabled={busy}/><button type="submit" disabled={busy||!draft.trim()} aria-label="Send message">{busy?<LoaderCircle size={18}/>:<ArrowUp size={18}/>}</button></form>
+  <p className="ai-disclaimer">AI-generated educational assistance can contain errors. Verify important information with educators and authoritative learning materials.</p>
  </section>
 }
