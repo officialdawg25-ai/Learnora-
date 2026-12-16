@@ -100,7 +100,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest ships an Android SDK with accepted licences (ANDROID_HOME);
+      # Gradle installs any missing platform or build-tools itself.
       - run: npm ci
       - name: Build web app
         run: npm run build

@@ -2,7 +2,7 @@
 
 Project reference: `gkloowmlfxfrwcxggnzl` (Learnora).
 
-The remote migration ledger (`supabase_migrations.schema_migrations`) was re-synchronised with this directory on 16 December 2026. There is now exactly one SQL file per applied remote migration (76 in total), and each file name uses the exact remote version and name, so `supabase migration list` shows local and remote in agreement.
+The remote migration ledger (`supabase_migrations.schema_migrations`) was re-synchronised with this directory on 16 December 2026. There is now exactly one SQL file per applied remote migration (76 at the sync; 81 after the 16 December 2026 feature migrations listed at the end), and each file name uses the exact remote version and name, so `supabase migration list` shows local and remote in agreement.
 
 How the sync was verified:
 
@@ -95,18 +95,29 @@ Rules for future changes: create new migrations with `supabase migration new <na
 - 20261123131043 — educator_learner_progress_rpc
 - 20261123131304 — educator_course_roster_rpc
 - 20261123131555 — educator_course_publication_workflow
+- 20261216061722 — learner_username_login_throttle
+- 20261216062848 — feature_entitlements
+- 20261216062923 — live_classroom
+- 20261216064733 — subscription_billing
+- 20261216064821 — learning_intelligence
 
 ## Security and operating notes
 
-- RLS is enabled on all 83 public tables (plus 2 analytics views; verified 16 December 2026). Anonymous table privileges are restricted to SELECT on `academies`, `courses` and `credential_verification_index` only.
+- RLS is enabled on every public table: 92 after the feature migrations, checked in CI and with `pg_class` on 16 December 2026. Anonymous table privileges are restricted to SELECT on `academies`, `courses` and `credential_verification_index` only.
 - Anonymous access is limited to explicitly public discovery and the minimal public credential verification index.
 - Financial journals, webhook events, settlement imports, safeguarding cases and credential verification index writes are server-controlled.
 - Payment callbacks are not treated as proof of bank settlement. PayFast payment confirmation and statement reconciliation are separate states.
 - Pending orders are unique per learner/course, and each order can have only one active payment attempt. Checkout reuses an existing pending order/payment attempt under concurrent requests.
-- The PayFast Edge Functions are sandbox-only; production checkout is deliberately disabled. The `learnora-admin` function is JWT-protected and requires an explicit active permission record; no platform administrator has been assigned.
-- Five Edge Functions are deployed: Learnora AI, knowledge ingestion, PayFast checkout, PayFast notification and platform administration. Their source files are versioned under `supabase/functions`. **Not deployed:** `family-identity`, `family-tuition-checkout` and `family-tuition-notify` exist in `supabase/functions` and `config.toml` but are not on the remote project as of 16 December 2026, so parent-created learner identities and guardian tuition checkout cannot work against the live project until they are deployed.
+- The PayFast Edge Functions are sandbox-only; production checkout is deliberately disabled. The `learnora-admin` function is JWT-protected and requires an explicit active permission record. The project owner's account became the first `platform_owner` on 16 December 2026.
+- Twelve Edge Functions are deployed (checked 16 December 2026): `learnora-ai`, `learnora-knowledge-ingest`, `payfast-checkout`, `payfast-notify`, `learnora-admin`, `family-identity`, `family-tuition-checkout`, `family-tuition-notify`, `livekit-token`, `livekit-webhook`, `subscription-checkout` and `subscription-notify`. Sources are versioned under `supabase/functions`. Functions that receive provider webhooks run with gateway JWT verification off and check their own signatures. Until their secrets are configured (see `docs/operations/provider-configuration.md`), they return 503.
 - AI is provider-independent at the application gateway, but a provider/model/key must be configured before responses can be generated.
 - One private `learnora-verification` storage bucket is configured for educator evidence; no test users or demo records have been created. Date of birth is collected at signup for age-aware feature routing; unknown age is treated conservatively by AI services.
 - Health and security advisors returned no findings after moving privileged learning-write functions into the non-exposed `private` schema and retaining `SECURITY INVOKER` public RPC wrappers. Adversarial tests remain required before production. Performance advisor findings are informational unused-index notices on a largely empty database; indexes were not removed without workload evidence.
 
 Before using Supabase CLI against another environment, compare `supabase migration list --remote` with these files. Do not blindly reapply migrations already present remotely.
+
+## Tests
+
+- `supabase/tests/security_invariants.sql`: RLS on every public table, no anonymous writes, and no definer functions callable by anonymous users.
+- `supabase/tests/behaviour/*.sql`: behaviour tests for entitlements, live-classroom access windows, idempotent subscription billing, and mastery and risk-signal rules.
+- CI replays every migration on PostgreSQL 17 with Supabase platform stubs, then runs both sets of tests (`.github/workflows/ci.yml`, `database` job).
