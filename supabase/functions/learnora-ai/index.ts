@@ -117,7 +117,7 @@ Deno.serve(async (req: Request) => {
   if(entitlementError) return json(503,{error:"Plan limits could not be checked. Try again shortly."});
   if(!entitlement?.allowed){
     await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,outcome:"rate_limited"});
-    const reason=entitlement?.reason==="not_in_plan"?"This AI feature is not included in your current plan.":`You have used all ${entitlement?.limit??""} of your ${entitlement?.period==="month"?"monthly":"daily"} ${modeName.replace("_"," ")} requests on the ${entitlement?.plan_name??"current"} plan.`;
+    const reason=entitlement?.reason==="not_in_plan"?"This AI feature is not included in your current plan.":`You have used all ${entitlement?.limit??""} of your ${entitlement?.period==="month"?"monthly":"daily"} ${modeName.replace("_"," ")} requests on the ${entitlement?.plan_name??"current"} plan${entitlement?.bank_cap!=null?", and you have no banked credits left":""}. Your allowance resets at midnight. Learners who cannot pay can apply for Learnora Access under Plans.`;
     return json(402,{error:reason,entitlement});
   }
   const level=typeof input?.learning_level==="string"?input.learning_level.slice(0,80):"";
@@ -156,11 +156,11 @@ Deno.serve(async (req: Request) => {
     const {error:saveError}=await admin.from("ai_messages").insert({conversation_id:conversationId,user_id:user.id,role:"assistant",content:result.text,source_references:references,provider,model,input_tokens:result.input,output_tokens:result.output});
     if(saveError) throw new Error("Response generated but could not be saved");
     await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,input_tokens:result.input??0,output_tokens:result.output??0,latency_ms:Date.now()-started,outcome:"success"});
-    return json(200,{conversation_id:conversationId,answer:result.text,sources:references,provider,model,mode:modeName,style,usage:{remaining:entitlement.remaining,limit:entitlement.limit,period:entitlement.period??null,plan:entitlement.plan_name},disclaimer:"AI-generated educational assistance may contain errors. Verify important information with your educator and learning materials."});
+    return json(200,{conversation_id:conversationId,answer:result.text,sources:references,provider,model,mode:modeName,style,usage:{remaining:entitlement.remaining,limit:entitlement.limit,period:entitlement.period??null,plan:entitlement.plan_name,source:entitlement.source??"allowance",banked:entitlement.banked??null},disclaimer:"AI-generated educational assistance may contain errors. Verify important information with your educator and learning materials."});
   } catch(error) {
     // A provider failure should not use up the learner's quota: release the usage row just recorded.
-    const {data:usageRow}=await admin.from("feature_usage").select("id").eq("user_id",user.id).eq("feature_code",mode.feature).eq("allowed",true).order("created_at",{ascending:false}).limit(1).maybeSingle();
-    if(usageRow) await admin.from("feature_usage").update({allowed:false,context:{mode:modeName,style,released:"provider_error"}}).eq("id",usageRow.id);
+    // release_entitlement_usage also returns banked or community-pool credits to where they came from.
+    if(entitlement?.usage_id) await admin.rpc("release_entitlement_usage",{p_usage_id:entitlement.usage_id,p_reason:"provider_error"});
     await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,latency_ms:Date.now()-started,outcome:"error"});
     return json(502,{error:error instanceof Error?error.message:"AI provider unavailable"});
   }

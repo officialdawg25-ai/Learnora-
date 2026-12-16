@@ -11,7 +11,7 @@ begin
     values (v_user,'learner_plus_monthly','payfast','pending',7900,'ZAR',v_ref) returning id into v_sub;
 
   -- Pending subscription grants nothing.
-  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 15, 'pending = free';
+  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 10, 'pending = free';
 
   -- Wrong amount is refused and changes nothing.
   r := public.process_verified_subscription_payment(v_ref,'PF-0',null,100,'h0');
@@ -24,7 +24,7 @@ begin
   select current_period_end into v_end from public.billing_subscriptions where id=v_sub;
   assert (select status from public.billing_subscriptions where id=v_sub)='active';
   assert v_end between now()+interval '27 days' and now()+interval '32 days', 'one month';
-  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 60, 'plus limits';
+  assert (private.resolve_entitlement(v_user,'ai.tutor.message')->>'limit')::int = 40, 'plus limits';
   assert (private.resolve_entitlement(v_user,'learning.exam_prep')->>'allowed')::boolean, 'exam prep unlocked';
 
   -- Replayed ITN is idempotent; a different token is refused.
