@@ -2,7 +2,7 @@
 
 Project reference: `gkloowmlfxfrwcxggnzl` (Learnora).
 
-The remote migration ledger (`supabase_migrations.schema_migrations`) was re-synchronised with this directory on 16 December 2026. There is now exactly one SQL file per applied remote migration (76 at the sync; 81 after the 16 December 2026 feature migrations listed at the end), and each file name uses the exact remote version and name, so `supabase migration list` shows local and remote in agreement.
+The remote migration ledger (`supabase_migrations.schema_migrations`) was re-synchronised with this directory on 16 December 2026. There is now exactly one SQL file per applied remote migration (76 at the sync; 83 after the 16 December 2026 feature migrations listed at the end), and each file name uses the exact remote version and name, so `supabase migration list` shows local and remote in agreement.
 
 How the sync was verified:
 
@@ -100,10 +100,12 @@ Rules for future changes: create new migrations with `supabase migration new <na
 - 20261216062923 — live_classroom
 - 20261216064733 — subscription_billing
 - 20261216064821 — learning_intelligence
+- 20261216110745 — credit_bank_access_and_pricing (credit bank, community pool, Learnora Access, family cover, launch catalogue)
+- 20261216111746 — pricing_unit_economics (limits and prices sized so paid plans keep a margin at their limit)
 
 ## Security and operating notes
 
-- RLS is enabled on every public table: 92 after the feature migrations, checked in CI and with `pg_class` on 16 December 2026. Anonymous table privileges are restricted to SELECT on `academies`, `courses` and `credential_verification_index` only.
+- RLS is enabled on every public table: 97 after the feature migrations, checked in CI and with `pg_class` on 16 December 2026. Anonymous table privileges are restricted to SELECT on `academies`, `courses` and `credential_verification_index` only.
 - Anonymous access is limited to explicitly public discovery and the minimal public credential verification index.
 - Financial journals, webhook events, settlement imports, safeguarding cases and credential verification index writes are server-controlled.
 - Payment callbacks are not treated as proof of bank settlement. PayFast payment confirmation and statement reconciliation are separate states.
@@ -119,5 +121,5 @@ Before using Supabase CLI against another environment, compare `supabase migrati
 ## Tests
 
 - `supabase/tests/security_invariants.sql`: RLS on every public table, no anonymous writes, and no definer functions callable by anonymous users.
-- `supabase/tests/behaviour/*.sql`: behaviour tests for entitlements, live-classroom access windows, idempotent subscription billing, and mastery and risk-signal rules.
+- `supabase/tests/behaviour/*.sql`: behaviour tests for entitlements, live-classroom access windows, idempotent subscription billing, mastery and risk-signal rules, and (050) the credit bank, community pool, Learnora Access review and family cover.
 - CI replays every migration on PostgreSQL 17 with Supabase platform stubs, then runs both sets of tests (`.github/workflows/ci.yml`, `database` job).

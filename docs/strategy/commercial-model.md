@@ -1,74 +1,100 @@
-# Learnora commercial model (proposed)
+# Learnora commercial model (recommended, awaiting owner review)
 
-Status: **proposed**. These prices are launch proposals and have not yet been approved. They are stored as data in `public.subscription_plans` and `public.plan_features`, created by migration `20261216062848_feature_entitlements.sql`. Changing a price or a limit needs no code release: an operator with the service role updates the rows. Every amount is in South African rand (ZAR), stored in cents in `amount_minor`. Prices include VAT only if Learnora is VAT-registered at launch; finance must confirm this before the prices are published.
+Status: **recommended launch pricing, awaiting review by the owner.** Prices and limits are data in `public.subscription_plans` and `public.plan_features`, set by migrations `20261216110745_credit_bank_access_and_pricing.sql` and `20261216111746_pricing_unit_economics.sql`. Changing a price or a limit needs no code release. All amounts are South African rand (ZAR), stored in cents in `amount_minor`, and are intended as **VAT-inclusive** prices. Finance must confirm Learnora's VAT registration before publishing them.
 
-## Principles
+## Goals the prices balance
 
-- Free plans stay useful. A learner on the free plan can enrol in free courses, finish lessons, sit assessments, join the live classes they are invited to and get limited AI help. Paid plans add capacity and depth. They never unlock safety or core learning.
-- Entitlements are enforced on the server: `private.resolve_entitlement`, `public.consume_entitlement` (service role only) and a database trigger that guards paid-course publication. The browser only displays the result of `my_entitlements()`.
-- Usage windows reset at midnight Africa/Johannesburg time (day) or on the 1st of the month (month).
-- A user holds their role's free plan plus any active paid subscription for that audience. The highest limit applies.
-- Paid self-serve plans are billed through PayFast recurring subscriptions (sandbox only at the moment). Institution Professional and Enterprise are sold by invoice and quote, so `self_serve=false`.
+1. **No learner is left out because they cannot pay.** The free plan is useful on its own, unused AI help is banked rather than lost, a community pool tops up free learners, and Learnora Access gives Learner Plus at no cost to learners who apply.
+2. **Competitive in South Africa.** Learner plans are priced at or below local AI study tools, and family plans cost less per child than buying individual plans.
+3. **Every paid plan earns a margin even at its limit.** Limits are sized so that a subscriber who uses everything every day still costs less than the price, after VAT and PayFast fees (see "Unit economics at the limit").
+4. **Room to grow.** Annual plans give 2 months free (better cash flow, fewer payment fees). Educators pay less commission as they move up, which rewards growth on the platform. Institutions are invoiced per school.
 
 ## Catalogue
 
-| Plan | Audience | Price (ZAR) | Key limits |
+| Plan | Price | What it includes |
+|---|---|---|
+| **Learner Free** | R0 | Free courses, lessons, assessments and live classes; 10 AI tutor messages and 3 practice sets a day; 1 study plan a month. Unused AI help is banked (up to 30 tutor and 9 practice credits, each kept 30 days). Draws up to 5 tutor and 2 practice credits a day from the community pool when the bank is empty |
+| **Learnora Access** | R0, by application | Everything in Learner Plus for 12 months, renewable. No income documents; reviewed by a platform administrator |
+| **Learner Plus** | R59/month, R590/year | 40 tutor messages and 8 practice sets a day (banked when unused), exam preparation, 8 study plans a month |
+| **Learner Pro** | R119/month, R1 190/year | 100 tutor messages and 12 practice sets a day (banked), unlimited study plans, advanced analytics |
+| **Parent Free** | R0 | Linked-learner overview, notifications |
+| **Family** | R89/month, R890/year | Academic insights, plus **Learner Plus for up to 3 linked children** |
+| **Family Plus** | R169/month, R1 690/year | Family plus explained risk alerts, and **Learner Pro for up to 3 linked children** |
+| **Educator Starter** | R0 | Host 2 live classes a month, 5 AI teaching requests a day (banked), sell courses at 20% commission |
+| **Educator Professional** | R199/month, R1 990/year | 10 live classes a month, 30 AI requests a day, 10% commission |
+| **Educator Academy** | R499/month, R4 990/year | 25 live classes a month, 80 AI requests a day, 5% commission |
+| **Institution Essential** | R0 | Classes, memberships, course allocation, aggregate reports |
+| **Institution Growth** (code `institution_professional_monthly`) | R1 950/month, invoiced | Up to 150 learners (about R13 per learner), cross-class analytics, 60 hosted live classes a month |
+| **Institution Enterprise** | Quoted | Integrations, governance, custom terms |
+
+Every plan includes joining the live classes a user belongs to. Only hosting a session counts against a plan, and reconnecting to the same session is free.
+
+Family cover applies to the guardian's earliest-verified active children, up to the plan's number. A revoked link loses cover immediately.
+
+## Credit bank, community pool and Learnora Access
+
+- **Bank.** At the end of each South African day, the unused part of a learner's (or educator's) daily AI allowance becomes credits. Each plan caps the bank at about 3 days of allowance, and each day's credits expire after 30 days. Credits are spent only after today's allowance runs out, soonest-expiring first. If the AI provider fails, the credit is given back.
+- **Why Learnora banks its own credits.** Cloudflare's 10 000 free neurons a day are per account and cannot be carried over. Banking is done in Learnora credits, where 1 credit is one request of that feature.
+- **Community pool.** Anyone can give banked credits to a pool through "Give to a learner" on the Plans page. Free learners draw from the pool only after their allowance and bank are empty. Pools start at **0** and hold only what people give, or what an operator adds with `topup_credit_pool` (permission `finance:credit_pool`). Nothing is added automatically.
+- **Learnora Access.** Learners apply in the app with a reason category, an optional statement and an optional referrer such as a school or NGO. An administrator with `access:review` approves or declines in Platform governance. Approval creates a free 12-month `learner_access` subscription.
+
+## Competitor reference
+
+Public prices checked on 16 December 2026. Re-check them before launch.
+
+| Product (market) | Price |
+|---|---|
+| Student AI (SA) | R99 / R199 / R299 a month |
+| Sgela (SA) | R0 / R50 / R100 a month |
+| ExamAce (SA) | about R150–R190 a month |
+| SummariesSA (SA) | R149 a month or R699 a year |
+| Learnable (SA) | R149 / R249 a month |
+| Saving Grace AI (SA) | R275–R650 a month |
+| Siyavula Explorer (SA, teacher) | about R169 a month |
+| HelloAida (SA, schools) | about R25 per learner a month |
+| Teachable (international, creators) | about USD 29 + 7.5% fee, or USD 69 with 0% |
+
+Learner Plus at R59 sits between Sgela and the R99+ tools. Learner Pro at R119 costs less than the middle tiers of most SA tools. Institution Growth works out to about R13 per learner a month at 150 learners, about half the HelloAida reference. Educator Professional at R199 is about a fifth of Teachable's entry plan.
+
+## Unit economics at the limit
+
+Rates are Cloudflare Workers AI's published price for `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, LiveKit Cloud's published overage rate, and an exchange rate of USD/ZAR 17.4.
+
+| Unit | Basis | Cost |
+|---|---|---|
+| Tutor message | ~1 500 input + 400 output tokens ≈ 122 neurons | ≈ R0.023 |
+| Practice set | ~800 input + 1 500 output tokens ≈ 328 neurons | ≈ R0.063 |
+| Teacher draft | ~1 500 input + 1 000 output tokens ≈ 245 neurons | ≈ R0.047 |
+| Hosted class | 45 min × 30 participants at USD 0.0005/participant-minute | ≈ R11.70 |
+
+Net revenue per subscription is price ÷ 1.15 (VAT), less an assumed PayFast fee of 3.5% + R2.
+
+| Plan | Cost if every allowance is used every day for 30 days | Net revenue | Margin at limit |
 |---|---|---|---|
-| Learner Free | learner | 0 | AI tutor 15/day, practice sets 3/day, study plan 1/month |
-| Learner Plus | learner | 79 / month, or 790 / year | AI tutor 60/day, practice 20/day, study plans 8/month, exam preparation |
-| Learner Pro | learner | 149 / month, or 1 490 / year | AI tutor 250/day, practice 100/day, unlimited study plans, advanced analytics |
-| Parent Free | parent/guardian | 0 | Linked-learner overview, notifications |
-| Family | parent/guardian | 99 / month | Academic insights |
-| Family Plus | parent/guardian | 179 / month | Insights plus explained academic risk alerts |
-| Educator Starter | educator | 0 | AI teaching assistant 10/day, host 8 live classes/month |
-| Educator Professional | educator | 199 / month | Assistant 100/day, 60 live classes/month, publish paid courses |
-| Educator Academy | educator | 449 / month | Assistant 400/day, unlimited live classes, paid courses |
-| Institution Essential | institution | 0 | Core management |
-| Institution Professional | institution | 6 500 / month (invoiced) | Institution analytics, unlimited live classes |
-| Institution Enterprise | institution | Quoted | Integrations, governance, custom terms |
+| Learner Free | R12.70 (cost of access, capped) | R0 | −R12.70 |
+| Learner Plus | R43.10 | R47.20 | +R4.10 |
+| Learner Pro | R92.60 | R97.30 | +R4.70 |
+| Family (3 children on Plus) | R129 at the limit, R64 at 50% use | R72.30 | positive up to about 55% average use |
+| Family Plus (3 children on Pro) | R278 at the limit, R139 at 50% use | R139 | positive up to about 50% average use |
+| Educator Professional | R42 AI + R117 video = R159 | R164 | +R5 |
+| Educator Academy | R112 AI + R293 video = R405 | R414 | +R9 |
+| Institution Growth | R702 video (60 classes) | R1 626 | +R924 |
 
-Every plan includes joining live classes the user is a member of. For a host, only the first token per session counts as usage, so reconnecting is free.
+Typical use is well below the limits, so real margins should be higher. Family plans are the one place priced on expected use rather than the limit: they assume children use, on average, at most half of their allowance. Watch them first.
 
-## Marketplace
+The first-launch adjustment (`20261216111746_pricing_unit_economics.sql`) lowered practice caps, set Learner Pro's tutor limit to 100 a day, and covered 3 rather than 4 children in Family Plus. It raised Educator Professional from R149 to R199 and Academy from R399 to R499, and turned unlimited institution hosting into a 60-class fair-use cap. Without these changes, Plus, Pro and both paid educator plans lost money at their limits, mainly through practice sets and video minutes.
 
-Paid courses are sold per course through the existing PayFast checkout (`payfast-checkout`). Publishing a paid course requires Educator Professional or Academy. The marketplace commission, payout schedule and handling of third-party funds still need legal and PayFast approval. Educator payouts stay disabled until they have it.
+## Operating levers
 
-## Unit-cost assumptions to validate
-
-- AI: Cloudflare Workers AI, using `@cf/meta/llama-3.3-70b-instruct-fp8-fast` by default. The cost per message must be measured once the account is live, before the free limits are confirmed.
-- Video: LiveKit Cloud, billed per participant-minute. Starter's 8 hosted sessions per month assume about 45 minutes and 30 participants each. Measure this before launch.
-- Payments: PayFast transaction fees apply to each recurring charge. Annual plans reduce the number of fees charged.
+- **Measure.** Platform governance shows Workers AI requests, tokens, estimated neurons and estimated USD per day (`platform_ai_usage_summary`). Compare it with the Cloudflare invoice each month.
+- **Adjust without a release.** If average AI cost per paid subscriber goes above 60% of net revenue, lower that plan's daily limit or bank cap in `plan_features`.
+- **Fund access.** Budget the cost of Learnora Access learners (up to about R43 a month each at full use) and any pool top-ups from paid-plan margin or sponsorship. Sponsorship has its own provider value, `sponsorship`, so it can be reported separately.
+- **Cheaper models.** A smaller Workers AI model for practice-set generation would lower the largest learner cost. Test it for quality before switching.
 
 ## Not decided
 
-- VAT treatment, refund and cooling-off terms for subscriptions (Consumer Protection Act), and discounts for schools or learners in need.
-- Whether Family plans should include more than one guardian per household.
+- VAT treatment, refund and cooling-off terms for subscriptions (Consumer Protection Act).
+- Marketplace commission, payouts and third-party funds need legal and PayFast approval. `marketplace_commission_bps` is policy data only; earnings posting does not apply it yet.
+- How many children Family plans should cover after real usage data is in.
 - The Enterprise pricing method.
-
-## Operating cost and profitability model (assumption-based)
-
-All figures below are **planning assumptions**, not measured costs or revenue. No users, payments or revenue exist yet. Before any pricing decision, replace each assumption with a measured value from provider invoices.
-
-### Variable cost per active user per month
-
-| Driver | Assumption | How to measure |
-|---|---|---|
-| AI messages | Free learner ≈ 60 messages/month. Plus ≈ 300. Pro ≈ 900. Each message ≈ 1 500 input + 400 output tokens | Workers AI usage dashboard; `feature_usage` counts by plan |
-| AI cost per message | **Unknown.** Take it from Cloudflare's published per-neuron pricing for the chosen model at launch. | Cloudflare invoice ÷ `feature_usage` rows with allowed = true |
-| Live video | A hosted class ≈ 45 min × 30 participants ≈ 1 350 participant-minutes | LiveKit Cloud usage report; `live_session_attendance` |
-| Payments | PayFast fee per successful charge (percentage plus a fixed fee per the merchant agreement) | PayFast statements; `subscription_payments` |
-| Database and functions | A fixed Supabase plan plus Edge Function invocations | Supabase usage page |
-
-### Fixed monthly costs to budget
-
-Supabase plan, Cloudflare (Pages and Workers AI base), LiveKit Cloud plan, domain and email delivery, support staff, legal and POPIA compliance (information officer, DPIA), safeguarding operations, and accounting.
-
-### Gross margin per plan
-
-For each paid plan, monthly margin = price excluding VAT − PayFast fee − (expected AI messages × measured cost per message) − (expected participant-minutes × LiveKit rate).
-
-A plan is only viable if margin stays positive at its **limit**, not just at average use. The limits in `plan_features` exist to guarantee this. If the measured AI cost per message × 250 × 30 exceeds the Learner Pro price, lower the Pro daily limit before launch.
-
-### Break-even
-
-Break-even subscribers = fixed monthly costs ÷ weighted average margin per paid subscriber. Track it monthly from real `subscription_payments` once the sandbox becomes production. Do not project revenue publicly until there is at least one quarter of real data.
+- Fixed costs (Supabase, Cloudflare, LiveKit Ship plan at USD 50/month with 150 000 participant-minutes included, staff, POPIA compliance, safeguarding, accounting). Break-even = fixed monthly cost ÷ weighted average margin per paid subscriber. Do not project revenue publicly until there is a quarter of real data.
