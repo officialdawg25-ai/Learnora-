@@ -29,6 +29,8 @@ const calls=[];
   if(path.endsWith('/plan_features'))return j(pf);
   if(path.endsWith('/platform_features'))return j(feats);
   if(path.endsWith('/rpc/my_entitlements'))return j(ents);
+  if(path.endsWith('/rpc/learner_risk_overview'))return j({allowed:true,capacity:'learner',note:'These signals are prompts for a supportive conversation. They are not judgements and do not affect grades or progression.',signals:[{id:'s1',type:'inactivity',severity:'medium',explanation:'No lesson activity for 16 days while enrolled in at least one active course.',suggested_action:'Agree on a small, specific next lesson.',status:'open'}]});
+  if(path.endsWith('/learner_competency_mastery'))return j([{mastery_state:'demonstrated',rationale:'Based on 3 piece(s) of evidence; recent weighted average 72%, most recent 90%.',evidence_count:3,competencies:{title:'Functions and graphs'}}]);
   if(path.endsWith('/live_class_sessions'))return j([{id:'22222222-2222-4222-8222-222222222222',title:'Grade 12 Functions',description:'Revision',scheduled_start:soon,scheduled_end:later,status:'scheduled',meeting_url:null,provider:'external',class_id:'c',course_id:null,institution_classes:{name:'12A',grade_or_level:'Grade 12'}}]);
   if(path.endsWith('/functions/v1/livekit-token'))return j({error:'Waiting for the educator to start the class.',reason:'waiting_for_host'},409);
   if(path.endsWith('/functions/v1/learnora-ai'))return j({conversation_id:'c1',answer:'A function maps each input to exactly one output.',sources:[],usage:{remaining:10,limit:15,period:'day',plan:'Learner Free'}});
@@ -40,6 +42,8 @@ const calls=[];
  const plansText=await p.innerText('main');
  expect('plans list from database', /Learner Plus/.test(plansText) && /R79/.test(plansText)); expect('usage meter', /4 of 15 today/.test(plansText)); expect('current plan marked', /Your plan/.test(plansText));
  
+ await nav('Progress & awards');
+ const prog=await p.innerText('main'); expect('mastery with rationale', /Functions and graphs/.test(prog) && /Demonstrated/.test(prog) && /weighted average 72%/.test(prog)); expect('explained risk signal', /No lesson activity for 16 days/.test(prog) && /not judgements/.test(prog));
  await nav('Live classes');
  await p.getByRole('button',{name:/Enter waiting room/}).click(); await p.waitForTimeout(2500);
  const live=await p.innerText('main'); expect('live class waiting room', /Waiting room/.test(live) && /Waiting for the educator/.test(live));

@@ -62,7 +62,7 @@ jobs:
           for f in */index.ts; do echo "check $f"; deno check "$f"; done
       - name: Unit-test Edge Function helpers
         working-directory: supabase/functions
-        run: deno test --allow-none */*_test.ts
+        run: deno test */*_test.ts
       - name: Shared PayFast helper copies are identical
         working-directory: supabase/functions
         run: cmp subscription-checkout/payfast.ts subscription-notify/payfast.ts

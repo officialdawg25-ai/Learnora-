@@ -33,6 +33,9 @@ export default function LearnoraAssistant({role='learner'}:{role?:'learner'|'edu
  async function explainDifferently(style:string,label:string){if(busy)return;const msg=`Explain your last answer again: ${label.toLowerCase()}.`;setError('');setMessages(old=>[...old,{role:'user',content:msg}]);await ask(msg,style)}
  function changeMode(next:Mode){setMode(next);setConversationId(null);setMessages([]);setError('')}
  const tool=LEARNER_TOOLS.find(t=>t.mode===mode)
+ async function fillFromProgress(){if(!supabase)return;const {data}=await supabase.rpc('my_study_focus');const f:any=data??{};const weak=(f.weak_topics??[]).map((x:any)=>x.competency),strong=f.strong_topics??[],courses=f.active_courses??[]
+  // Topic and course names only: no names, ages or school details are sent to the AI provider.
+  setDraft([courses.length?`Courses: ${courses.join(', ')}.`:'',weak.length?`Topics I need to work on: ${weak.join(', ')}.`:'',strong.length?`Topics I am confident in: ${strong.join(', ')}.`:'','Test or exam dates: ','Time I have each day: '].filter(Boolean).join('\n'))}
  return <section className="ai-workspace">
   <div className="ai-heading"><div><p className="eyebrow">LEARNORA INTELLIGENCE</p><h1>{mode==='teacher'?'Teach with intention.':mode==='practice'?'Practise with purpose.':mode==='study_plan'?'Plan your study.':'Understand more.'}</h1><p>{mode==='teacher'?'A teaching assistant for lesson planning, differentiation and resource preparation. Review everything before use.':'A guided learning companion that helps you work through difficult ideas.'}</p></div><div className="ai-symbol"><BrainCircuit size={27}/></div></div>
   {role==='learner'?<div className="ai-mode-switch">{LEARNER_TOOLS.map(t=><button key={t.mode} className={mode===t.mode?'selected':''} onClick={()=>changeMode(t.mode)}>{t.mode==='tutor'?<BookOpen size={15}/>:<Sparkles size={15}/>} {t.label}</button>)}</div>:<div className="ai-mode-switch"><button className="selected"><Sparkles size={15}/> Teacher Intelligence</button></div>}
@@ -43,6 +46,7 @@ export default function LearnoraAssistant({role='learner'}:{role?:'learner'|'edu
   {mode!=='teacher'&&messages.some(m=>m.role==='assistant')&&!busy&&<div className="ai-explain" role="group" aria-label="Explain it differently"><span>Explain it differently:</span>{STYLES.map(([k,l])=><button key={k} onClick={()=>void explainDifferently(k,l)}>{l}</button>)}</div>}
   {error&&<p className="ai-error" role="alert">{error}</p>}
   {usage&&usage.limit!==null&&<p className="ai-usage">{usage.remaining} of {usage.limit} {usage.period==='month'?'this month':'today'} left on {usage.plan}</p>}
+  {mode==='study_plan'&&<button className="text-button ai-prefill" onClick={()=>void fillFromProgress()} disabled={busy}>Fill in from my progress</button>}
   <form className="ai-composer" onSubmit={send}><textarea rows={3} maxLength={6000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder={mode==='teacher'?'Ask Teacher Intelligence…':mode==='practice'?'Subject, grade and topic…':mode==='study_plan'?'Subjects, dates, weak topics, time available…':'Ask Learnora Tutor…'} disabled={busy}/><button type="submit" disabled={busy||!draft.trim()} aria-label="Send message">{busy?<LoaderCircle size={18}/>:<ArrowUp size={18}/>}</button></form>
   <p className="ai-disclaimer">AI-generated educational assistance can contain errors. Verify important information with educators and authoritative learning materials.</p>
  </section>
