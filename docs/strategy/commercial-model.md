@@ -44,3 +44,31 @@ Paid courses are sold per course through the existing PayFast checkout (`payfast
 - VAT treatment, refund and cooling-off terms for subscriptions (Consumer Protection Act), and discounts for schools or learners in need.
 - Whether Family plans should include more than one guardian per household.
 - The Enterprise pricing method.
+
+## Operating cost and profitability model (assumption-based)
+
+All figures below are **planning assumptions**, not measured costs or revenue. No users, payments or revenue exist yet. Before any pricing decision, replace each assumption with a measured value from provider invoices.
+
+### Variable cost per active user per month
+
+| Driver | Assumption | How to measure |
+|---|---|---|
+| AI messages | Free learner ≈ 60 messages/month. Plus ≈ 300. Pro ≈ 900. Each message ≈ 1 500 input + 400 output tokens | Workers AI usage dashboard; `feature_usage` counts by plan |
+| AI cost per message | **Unknown.** Take it from Cloudflare's published per-neuron pricing for the chosen model at launch. | Cloudflare invoice ÷ `feature_usage` rows with allowed = true |
+| Live video | A hosted class ≈ 45 min × 30 participants ≈ 1 350 participant-minutes | LiveKit Cloud usage report; `live_session_attendance` |
+| Payments | PayFast fee per successful charge (percentage plus a fixed fee per the merchant agreement) | PayFast statements; `subscription_payments` |
+| Database and functions | A fixed Supabase plan plus Edge Function invocations | Supabase usage page |
+
+### Fixed monthly costs to budget
+
+Supabase plan, Cloudflare (Pages and Workers AI base), LiveKit Cloud plan, domain and email delivery, support staff, legal and POPIA compliance (information officer, DPIA), safeguarding operations, and accounting.
+
+### Gross margin per plan
+
+For each paid plan, monthly margin = price excluding VAT − PayFast fee − (expected AI messages × measured cost per message) − (expected participant-minutes × LiveKit rate).
+
+A plan is only viable if margin stays positive at its **limit**, not just at average use. The limits in `plan_features` exist to guarantee this. If the measured AI cost per message × 250 × 30 exceeds the Learner Pro price, lower the Pro daily limit before launch.
+
+### Break-even
+
+Break-even subscribers = fixed monthly costs ÷ weighted average margin per paid subscriber. Track it monthly from real `subscription_payments` once the sandbox becomes production. Do not project revenue publicly until there is at least one quarter of real data.
