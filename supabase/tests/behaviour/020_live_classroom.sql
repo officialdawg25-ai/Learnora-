@@ -50,11 +50,11 @@ begin
   assert private.live_session_access(v_session,v_learner)->>'reason'='session_completed', 'no rejoin after completion';
   assert public.record_livekit_event('ev4','participant_joined','other-room',v_learner::text,now())='ignored_room';
 
-  -- Entitlement: starter educator can host 8 sessions per month.
+  -- Entitlement: starter educator can host 4 sessions per month.
   insert into public.user_roles(user_id,role,status) values (v_edu,'educator','pending');
   insert into public.educator_profiles(user_id,verification_status) values (v_edu,'verified') on conflict (user_id) do update set verification_status='verified';
   update public.user_roles set status='active' where user_id=v_edu and role='educator';
-  assert (private.resolve_entitlement(v_edu,'live.session.host')->>'limit')::int=8, 'starter host limit';
+  assert (private.resolve_entitlement(v_edu,'live.session.host')->>'limit')::int=4, 'starter host limit';
 
   raise notice 'live classroom behaviour tests passed';
 end
