@@ -40,7 +40,7 @@ begin
   insert into public.billing_subscriptions(user_id,plan_code,provider,status,amount_minor,current_period_start,current_period_end)
   values (v_learner,'learner_pro_monthly','payfast','active',14900,now(),now()+interval '30 days');
   v_r := private.resolve_entitlement(v_learner,'ai.tutor.message');
-  assert v_r->>'plan'='learner_pro_monthly' and (v_r->>'limit')::int=120 and (v_r->>'remaining')::int=110, 'pro upgrade: '||v_r;
+  assert v_r->>'plan'='learner_pro_monthly' and (v_r->>'limit')::int=100 and (v_r->>'remaining')::int=90, 'pro upgrade: '||v_r;
   assert (private.resolve_entitlement(v_learner,'learning.exam_prep')->>'allowed')::boolean, 'pro has exam prep';
   assert (private.resolve_entitlement(v_learner,'ai.study_plan.generate')->>'limit') is null, 'pro study plans unlimited';
 

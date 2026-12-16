@@ -30,6 +30,11 @@ begin
   assert (select amount_minor from public.subscription_plans where code='learner_pro_monthly')=11900, 'pro price';
   assert (select amount_minor from public.subscription_plans where code='parent_family_monthly')=8900, 'family price';
   assert (select count(*) from public.subscription_plans where amount_minor>0 and billing_interval='year')>=6, 'annual options';
+  assert (select amount_minor from public.subscription_plans where code='educator_professional_monthly')=19900, 'educator professional price';
+  -- Unit economics: practice sets and hosted classes stay within the price at the limit.
+  assert (select usage_limit from public.plan_features where plan_code='learner_plus_monthly' and feature_code='ai.practice.generate')=8, 'plus practice cap';
+  assert (select usage_limit from public.plan_features where plan_code='learner_pro_monthly' and feature_code='ai.practice.generate')=12, 'pro practice cap';
+  assert (select usage_limit from public.plan_features where plan_code='institution_professional_monthly' and feature_code='live.session.host')=60, 'institution fair use';
   assert not (select self_serve from public.subscription_plans where code='learner_access'), 'access is by application';
 
   -- 1. Banking: yesterday the learner used 3 of 10, so 7 are banked tonight.
@@ -120,7 +125,8 @@ begin
   end loop;
   assert not (private.resolve_entitlement(v_kids[4],'learning.exam_prep')->>'allowed')::boolean, '4th child not covered by Family';
   update public.billing_subscriptions set plan_code='parent_family_plus_monthly' where user_id=v_parent;
-  assert private.resolve_entitlement(v_kids[4],'learning.analytics.advanced')->>'plan'='learner_pro_monthly', 'Family Plus covers 4 with Pro';
+  assert private.resolve_entitlement(v_kids[3],'learning.analytics.advanced')->>'plan'='learner_pro_monthly', 'Family Plus covers 3 with Pro';
+  assert not (private.resolve_entitlement(v_kids[4],'learning.analytics.advanced')->>'allowed')::boolean, '4th child not covered by Family Plus';
   update public.guardian_relationships set status='revoked',revoked_at=now(),revoked_by=v_admin where learner_user_id=v_kids[1];
   assert not (private.resolve_entitlement(v_kids[1],'learning.exam_prep')->>'allowed')::boolean, 'revoked link loses cover';
 
