@@ -164,9 +164,9 @@ erDiagram
 |---|---|---|---|
 | S1 | Leaked-password protection is off in Supabase Auth | Medium | Open; dashboard setting for the owner (Phase 0) |
 | S2 | Legal consent versions (terms, privacy, guardian consent) not finalised | High for a child-facing pilot | BLOCKED on legal review |
-| S3 | Shared staging/production database (TD1). During pricing verification on 16 Dec, a `my_credit_bank()` call wrapped in begin/rollback through the SQL tool did **not** roll back. It left 2 rows in `feature_credit_accruals`. They are harmless `last_accrued_on` markers for the existing test accounts, but they are production writes I did not intend. | Low (data); process issue | Disclosed here; delete on the owner's say-so |
+| S3 | Shared staging/production database (TD1). During pricing verification on 16 Dec, a `my_credit_bank()` call wrapped in begin/rollback through the SQL tool did **not** roll back. It left 2 rows in `feature_credit_accruals`. They were harmless `last_accrued_on` markers, but they were production writes I did not intend. | Low (data); process issue | **Fixed 20 Dec:** both rows deleted with the owner's approval. The function recreates them on first real use. |
 | S4 | The public APK is a debug build from a public repository | Low; preview only | Label it clearly; release builds need a keystore |
-| S5 | No rate limiting beyond entitlements on AI and identity endpoints | Medium | Add per-IP and per-user limits in Edge Functions (Phase 0) |
+| S5 | Rate limits exist per user (correction 20 Dec: an earlier draft wrongly said none). `learnora-ai` allows 20 requests a minute per user on top of entitlements. `family-identity` allows 5 failed learner logins per username per 15 minutes and caps learners per parent. Per-IP limits do not exist. | Low | Per-IP limits can be added later if abuse appears |
 | S6 | Community posts have no automated content screening | Medium for minors | Moderation queue plus report button (Phase 4) |
 
 ## 4.6 UX and accessibility assessment
@@ -177,7 +177,7 @@ erDiagram
   - Type sizes at least 11px after the redesign (`src/portal-refresh.css`).
   - Overflow fix on content panes.
   - Mobile tab rows scroll instead of wrapping.
-- **Minor:** the educator "Teacher Intelligence" control in `LearnoraAssistant.tsx:41` is a `<button>` with no action (a single selected mode). Screen readers announce a button that does nothing. It should be a label or status. This is the only inert control I found; all other handler-less buttons are form submits.
+- **Minor:** the educator "Teacher Intelligence" control in `LearnoraAssistant.tsx:41` is a `<button>` with no action (a single selected mode). Screen readers announce a button that does nothing. It should be a label or status. This is the only inert control I found; all other handler-less buttons are form submits. **Fixed 20 Dec:** it is now a non-interactive label.
 - **Not verified:**
   - Colour contrast across all themes.
   - Keyboard-only flows end to end.

@@ -56,12 +56,10 @@ gantt
   - set up a release keystore and a signed AAB
   - staging isolation (D5)
   - make a hosting decision and deploy (D3)
-  - add rate limits to the AI and identity functions (S5)
   - fix the inert Teacher Intelligence button
-  - delete the 2 residue rows, on the owner's say-so
 - **Dependencies:** owner credentials and decisions D2, D3 and D5, plus legal text.
-- **Database:** none beyond rate-limit bookkeeping (optional table `request_limits`, P).
-- **Backend:** rate limiting in Edge Functions.
+- **Database:** none.
+- **Backend:** none. Rate limits already exist (S5, corrected).
 - **Frontend:** the button fix, and consent screens wired to the final versions.
 - **AI:** first real provider calls, plus an evaluation baseline (20–50 items per mode).
 - **Infra:** static host, CI secrets, signing.
@@ -292,8 +290,8 @@ gantt
 | B-006 | Release keystore and signed AAB in CI | F-14 | P0 | 0 | BLOCKED (keystore) |
 | B-007 | Staging isolation (branch or CI database for all tests) | TD1 | P0 | 0 | PROPOSED |
 | B-008 | Hosting deploy | D3 | P0 | 0 | BLOCKED |
-| B-009 | Rate limits on `learnora-ai` and `family-identity` | S5 | P0 | 0 | PROPOSED |
-| B-010 | Replace the inert Teacher Intelligence button with a label | §4.6 | P0 | 0 | PROPOSED |
+| B-009 | Rate limits on `learnora-ai` and `family-identity` | S5 | P0 | 0 | VERIFIED (already present) |
+| B-010 | Replace the inert Teacher Intelligence button with a label | §4.6 | P0 | 0 | VERIFIED (done 20 Dec) |
 | B-011 | Competency import tool plus reviewer workflow | I-01 | P0 | 1 | PROPOSED |
 | B-012 | Migration: graph extension tables and columns | I-01, I-04 | P0 | 1 | PROPOSED |
 | B-013 | pgvector plus hybrid retrieval | F-12 | P0 | 1 | PROPOSED |
