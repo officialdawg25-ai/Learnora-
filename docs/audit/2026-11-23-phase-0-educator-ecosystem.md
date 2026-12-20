@@ -57,3 +57,22 @@ Migrations: `20261123125318_educator_trust_phase1_foundation`, `20261123125850_e
 - **VERIFIED:** repository structure, branch configuration, database schema, RLS state, migration ledger, storage buckets, Edge Function inventory, provider enablement responses, new migration success and schema verification query.
 - **PARTIAL:** educator application, educator operations, reviewer queue and live-session scheduling.
 - **BLOCKED:** R2, Stream, native LiveKit-equivalent conferencing, authorised identity registry APIs, active admin UAT, adversarial multi-account tests and production launch.
+
+## Phase 2 — PARTIAL educator operating system
+
+- Added an educator teaching overview to the existing educator workspace. It reads authorised institution classes, active learner enrolment counts, upcoming/live sessions and submitted assessment attempts from existing canonical tables.
+- Added a secure `get_educator_class_roster(uuid)` RPC. It is SECURITY DEFINER with an empty search path, is executable only by authenticated users, and returns only learners in classes for which the caller passes the existing `private.is_class_staff()` check.
+- Added a secure `get_educator_learner_progress(uuid, uuid)` RPC. It checks active class-staff status and active learner membership, then returns competency mastery summaries from the existing competency system without exposing assessment answers or unrelated learner records.
+- Added a secure `get_educator_course_roster(uuid)` RPC for independent educators and academy teams. It checks `private.can_manage_academy()` and returns enrolled learner names, enrolment status and dates without exposing contact details.
+- The roster returns learner display name and enrolment date only; it does not expose date of birth, contact details, guardian records or assessment answers.
+- The progress RPC is SECURITY DEFINER, callable by authenticated users only, and returned no records when called without an authenticated class-staff context. Positive-path educator access remains untested because there is no active educator/class-staff test account.
+- Reused existing class membership, live-session, assessment and educator analytics infrastructure. No duplicate class, learner or assessment system was created.
+- Individual learner academic records, intervention workflows, attendance management, recurring calendar views and the full educator navigation remain outstanding.
+
+## Build and preview evidence
+
+- GitHub Actions CI passed for the staging implementation commit `017cc4fe03ac6330af78c52b531725735dc958df`; `npm install`, dependency audit and `tsc --noEmit && vite build` completed successfully. The workflow has no configured unit/e2e test script.
+- A non-production Cloudflare Pages preview branch `preview/educator-trust-phase1` was created and allowlisted. Production deployments remain disabled.
+- The current preview deployment completed successfully at `https://56570a45.learnora-staging.pages.dev` (preview environment, commit `92a68947ee9bb2cd8503bdef9bcc5aa0b3ba160d`).
+- Automated browser-based visual inspection could not be completed: the web inspection client could not access the deployed `pages.dev` preview. Manual Android/desktop review remains required. The preview URL is provided for that review.
+- Migration history is still not reconciled: the repository currently has 71 migration files while the remote ledger has 73 applied migrations. No CLI migration push should be run until the two-version discrepancy and older timestamp/name drift are resolved.
