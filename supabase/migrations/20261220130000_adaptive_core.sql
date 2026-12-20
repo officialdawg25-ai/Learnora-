@@ -174,7 +174,9 @@ begin
              'correct', case when q.question_type in ('multiple_choice','numeric') and k.correct_answer is not null
                              then coalesce(v_att.answers -> (q.id::text) = k.correct_answer, false) end,
              'topic', (select c.title from public.question_competencies qc join public.competencies c on c.id = qc.competency_id
-                        where qc.question_id = q.id order by qc.weight desc, qc.competency_id limit 1),
+                        where qc.question_id = q.id and private.competency_is_visible(qc.competency_id) order by qc.weight desc, qc.competency_id limit 1),
+             'competency_id', (select qc.competency_id from public.question_competencies qc
+                        where qc.question_id = q.id and private.competency_is_visible(qc.competency_id) order by qc.weight desc, qc.competency_id limit 1),
              'can_check_prerequisites', exists (select 1 from public.question_competencies qc where qc.question_id = q.id
                                                   and private.competency_is_visible(qc.competency_id)))
            order by q.position)

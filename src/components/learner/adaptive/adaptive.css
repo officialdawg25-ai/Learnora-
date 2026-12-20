@@ -1,0 +1,42 @@
+/* Signature controls, Memory Forge, Coach Card, class insights, data saver. */
+.adaptive-feedback{margin-top:20px;display:grid;gap:10px}
+.adaptive-feedback h3{margin:0;font-size:1.05rem}
+.adaptive-rows{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.adaptive-rows>li{border:1px solid var(--lx-line,#e3e1da);border-radius:12px;padding:12px 14px;background:var(--lx-surface,#fff);display:grid;gap:8px;min-width:0}
+.adaptive-rows>li.wrong{border-left:4px solid var(--lx-amber,#c98a12)}
+.adaptive-rows>li.right{border-left:4px solid var(--lx-green,#2f8f5b)}
+.adaptive-row-head{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.adaptive-row-head svg{flex:none;margin-top:3px}
+.adaptive-prompt{flex:1;min-width:0;overflow-wrap:anywhere}
+.adaptive-status{font-size:.82rem;font-weight:600;white-space:nowrap}
+.adaptive-topic{font-size:.85rem}
+.adaptive-controls{display:flex;flex-wrap:wrap;gap:8px}
+.adaptive-controls button{min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.adaptive-check{margin-top:4px}
+.adaptive-check .learner-panel-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.adaptive-check .icon-button{min-width:44px;min-height:44px}
+.forge-list{display:grid;gap:14px}
+.forge-card{border:1px solid var(--lx-line,#e3e1da);border-radius:14px;padding:16px;background:var(--lx-surface,#fff);min-width:0}
+.forge-card h3{margin:0 0 6px}
+.forge-outcome{margin-top:8px;font-weight:600}
+.forge-meta{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 0}
+.forge-meta div{display:grid}
+.forge-meta strong{font-size:1.4rem}
+.glossary-beta{margin-top:10px;font-size:.9rem}
+.glossary-beta ul{margin:4px 0 0;padding-left:18px}
+.coach-card{border:1px solid var(--lx-line,#e3e1da);border-radius:16px;padding:18px;background:var(--lx-surface,#fff);display:grid;gap:12px;margin-bottom:18px}
+.coach-card h2{margin:0}
+.coach-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.coach-week div{border-radius:10px;background:var(--lx-soft,#f5f3ee);padding:10px;display:grid}
+.coach-week strong{font-size:1.3rem}
+.coach-tips{margin:0;padding-left:20px;display:grid;gap:6px}
+.insights-grid{display:grid;gap:14px}
+.insights-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--lx-soft,#f5f3ee);min-width:120px}
+.insights-bar span{display:block;height:100%}
+.s-introduced{background:#d9822b}.s-developing{background:#e8c15a}
+.s-demonstrated{background:#6aa86f}.s-mastered{background:#2f7d4f}
+.insights-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.82rem}
+.insights-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.data-meter{display:grid;gap:8px;margin-top:28px}
+.data-meter .toggle{display:flex;align-items:center;gap:10px;min-height:44px}
+@media (max-width:600px){.adaptive-row-head{flex-wrap:wrap}.adaptive-status{white-space:normal}}

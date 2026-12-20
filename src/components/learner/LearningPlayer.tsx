@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, PlayCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, HardDriveDownload, PlayCircle, WifiOff } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import AttemptFeedback from './adaptive/AttemptFeedback'
+import { queueEvent, readCoursePack, saveCoursePack } from '../../lib/offline'
 type Module={id:string;title:string;description:string|null;position:number}
 type Lesson={id:string;module_id:string;title:string;lesson_type:string;content:any;position:number;estimated_minutes:number|null}
 type Progress={lesson_id:string;status:string;progress_percent:number}
@@ -22,11 +24,20 @@ export default function LearningPlayer({courseId,userId,onBack,onNotice}:{course
  const [answers,setAnswers]=useState<Record<string,string>>({})
  const [result,setResult]=useState<Result|null>(null)
  const [busy,setBusy]=useState(false)
+ const [offlinePack,setOfflinePack]=useState<string|null>(null),[fromPack,setFromPack]=useState(false),[online,setOnline]=useState(navigator.onLine)
+ useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off)}},[])
  const completed=new Set(progress.filter(x=>x.status==='completed').map(x=>x.lesson_id))
  const activeLesson=lessons.find(x=>x.id===selectedLesson)
  const progressPercent=lessons.length?Math.round((completed.size/lessons.length)*100):0
  async function load(){
   if(!supabase||!userId)return
+  const pack=await readCoursePack(userId,courseId).catch(()=>undefined)
+  setOfflinePack(pack?.saved_at??null)
+  if(!navigator.onLine){
+   if(!pack){onNotice('You are offline and this course is not saved on this device.');return}
+   setFromPack(true);setCourse(pack.course as any);setModules(pack.modules as Module[]);const ls=pack.lessons as Lesson[];setLessons(ls);setSelectedLesson(current=>ls.some(x=>x.id===current)?current:(ls[0]?.id??''));setProgress(pack.progress as Progress[]);setAssessments([]);return
+  }
+  setFromPack(false)
   const [courseRes,moduleRes,assessmentRes]=await Promise.all([
    supabase.from('courses').select('title,summary').eq('id',courseId).maybeSingle(),
    supabase.from('course_modules').select('id,title,description,position').eq('course_id',courseId).order('position'),
@@ -51,14 +62,25 @@ export default function LearningPlayer({courseId,userId,onBack,onNotice}:{course
    setProgress((data??[]) as Progress[])
   }else setProgress([])
  }
- useEffect(()=>{void load()},[courseId,userId])
+ useEffect(()=>{void load()},[courseId,userId,online])
  useEffect(()=>{if(!supabase||!selectedAssessment){setQuestions([]);setAttempts([]);setAnswers({});setResult(null);return}let active=true;setLoadingAssessment(true);Promise.all([
   supabase.from('assessment_questions').select('id,question_type,prompt,options,points,position').eq('assessment_id',selectedAssessment).order('position'),
   supabase.from('assessment_attempts').select('id,attempt_number,status,score,submitted_at').eq('assessment_id',selectedAssessment).eq('learner_id',userId).order('attempt_number',{ascending:false})
  ]).then(([q,a])=>{if(!active)return;setLoadingAssessment(false);if(q.error)onNotice('Assessment questions could not be loaded: '+q.error.message);else setQuestions((q.data??[]) as Question[]);if(a.error)onNotice('Assessment attempts could not be loaded: '+a.error.message);else setAttempts((a.data??[]) as Attempt[])});return()=>{active=false}},[selectedAssessment,userId])
+ async function saveForOffline(){
+  if(!course)return
+  try{const p=await saveCoursePack(userId,{course_id:courseId,course,modules,lessons,progress});setOfflinePack(p.saved_at);onNotice(`Saved for offline reading (${Math.max(1,Math.round(p.bytes/1024))} KB). Assessments still need a connection.`)}
+  catch(e){onNotice('This course could not be saved on this device: '+(e as Error).message)}
+ }
  async function markComplete(){
   if(!supabase||!activeLesson)return
   setBusy(true)
+  if(!navigator.onLine){
+   await queueEvent(userId,'lesson_progress',{lesson_id:activeLesson.id,progress_percent:100}).catch(()=>null)
+   setBusy(false)
+   setProgress(rows=>[...rows.filter(x=>x.lesson_id!==activeLesson.id),{lesson_id:activeLesson.id,status:'completed',progress_percent:100}])
+   onNotice('Saved on this device. Your progress will sync when you reconnect.');return
+  }
   const {error}=await supabase.rpc('record_lesson_progress',{p_lesson_id:activeLesson.id,p_progress_percent:100})
   setBusy(false)
   if(error){onNotice('Lesson progress was not saved: '+error.message);return}
@@ -86,7 +108,8 @@ export default function LearningPlayer({courseId,userId,onBack,onNotice}:{course
  const canRetry=attempts.length<attemptLimit
  const lessonContent=useMemo(()=>{const c=activeLesson?.content;if(!c)return '';if(typeof c==='string')return c;if(typeof c.body==='string')return c.body;return JSON.stringify(c,null,2)},[activeLesson])
  return <section className="learning-player">
-  <div className="player-top"><button className="text-button" onClick={onBack}><ArrowLeft size={15}/> Back to My Learning</button><span>{progressPercent}% COURSE COMPLETION</span></div>
+  <div className="player-top"><button className="text-button" onClick={onBack}><ArrowLeft size={15}/> Back to My Learning</button><span>{progressPercent}% COURSE COMPLETION</span><button className="text-button" onClick={()=>void saveForOffline()} disabled={!online||!course}><HardDriveDownload size={15}/> {offlinePack?'Update offline copy':'Save for offline'}</button></div>
+  {fromPack&&<div className="sp-banner" role="status"><WifiOff size={16}/> You are offline. Showing the copy saved on {new Date(offlinePack??'').toLocaleDateString()}. Lessons you complete will sync when you reconnect.</div>}
   <div className="player-progress"><span style={{width:progressPercent+'%'}}/></div>
   <div className="player-heading"><p className="eyebrow">YOUR LEARNING SPACE</p><h1>{course?.title??'Learning programme'}</h1><p>{course?.summary}</p></div>
   <div className="player-layout">
@@ -98,7 +121,7 @@ export default function LearningPlayer({courseId,userId,onBack,onNotice}:{course
     {activeLesson&&<article className="lesson-content"><div className="eyebrow">{activeLesson.lesson_type.replace('_',' ')} {activeLesson.estimated_minutes?' · '+activeLesson.estimated_minutes+' MIN':''}</div><h2>{activeLesson.title}</h2><div className="lesson-body">{lessonContent}</div><div className="lesson-actions">{completed.has(activeLesson.id)?<span className="enrolled"><CheckCircle2 size={15}/>Completed</span>:<button className="button button-dark" disabled={busy} onClick={()=>void markComplete()}>Mark lesson complete <CheckCircle2 size={15}/></button>}</div><p className="form-hint">Marking a lesson complete records learner progress only. Mastery is measured separately through assessment and evidence.</p></article>}
     {selectedAssessment&&<article className="lesson-content"><div className="eyebrow">ASSESSMENT</div><h2>{assessments.find(x=>x.id===selectedAssessment)?.title}</h2><p>{assessments.find(x=>x.id===selectedAssessment)?.instructions}</p>
      {attempts.length>0&&<div className="assessment-attempt-history"><strong>Previous attempts</strong>{attempts.map(a=><div key={a.id}><span>Attempt {a.attempt_number}</span><span>{a.status==='graded'&&a.score!==null?a.score+'%':a.status.replace('_',' ')}</span></div>)}</div>}
-     {loadingAssessment?<p className="form-hint">Loading assessment…</p>:result?<div className="assessment-result"><strong>{result.status==='graded'?'Assessment marked':'Submission received'}</strong>{result.score!==null&&<span>{result.score}%</span>}<p>{result.status==='graded'?'Objective answers were marked deterministically.':'This assessment requires educator review before a final result is available.'}</p><small>Attempt {result.attempt_number} of {attemptLimit}</small>{canRetry&&<button className="button button-outline" onClick={retryAssessment}>Start another attempt</button>}</div>:questions.length===0?<p className="form-hint">This assessment has no published questions yet.</p>:!questionSupported?<p className="form-hint">This assessment contains question types that require educator review and are not supported by this learner player yet.</p>:<>{questions.map((q,i)=><div className="learner-question" key={q.id}><strong>{i+1}. {q.prompt}</strong><small>{q.points} point(s)</small>{q.question_type==='multiple_choice'?q.options.map(o=><label key={o.id}><input type="radio" name={q.id} checked={answers[q.id]===o.id} onChange={()=>setAnswers(old=>({...old,[q.id]:o.id}))}/>{o.id}. {o.text}</label>):<textarea rows={q.question_type==='long_answer'?5:2} value={answers[q.id]??''} onChange={e=>setAnswers(old=>({...old,[q.id]:e.target.value}))} placeholder={q.question_type==='numeric'?'Enter a number':'Write your response…'}/>}</div>)}<button className="button button-dark" disabled={busy||!questions.every(q=>String(answers[q.id]??'').trim())||attempts.length>=attemptLimit} onClick={()=>void submitAssessment()}>Submit assessment <ChevronRight size={15}/></button>{attempts.length>=attemptLimit&&<p className="form-hint">You have used all {attemptLimit} allowed attempts.</p>}</>}</article>}
+     {loadingAssessment?<p className="form-hint">Loading assessment…</p>:result?<div className="assessment-result"><strong>{result.status==='graded'?'Assessment marked':'Submission received'}</strong>{result.score!==null&&<span>{result.score}%</span>}<p>{result.status==='graded'?'Objective answers were marked deterministically.':'This assessment requires educator review before a final result is available.'}</p><small>Attempt {result.attempt_number} of {attemptLimit}</small>{supabase&&<AttemptFeedback supabase={supabase} attemptId={result.attempt_id} onNotice={onNotice}/>}{canRetry&&<button className="button button-outline" onClick={retryAssessment}>Start another attempt</button>}</div>:questions.length===0?<p className="form-hint">This assessment has no published questions yet.</p>:!questionSupported?<p className="form-hint">This assessment contains question types that require educator review and are not supported by this learner player yet.</p>:<>{questions.map((q,i)=><div className="learner-question" key={q.id}><strong>{i+1}. {q.prompt}</strong><small>{q.points} point(s)</small>{q.question_type==='multiple_choice'?q.options.map(o=><label key={o.id}><input type="radio" name={q.id} checked={answers[q.id]===o.id} onChange={()=>setAnswers(old=>({...old,[q.id]:o.id}))}/>{o.id}. {o.text}</label>):<textarea rows={q.question_type==='long_answer'?5:2} value={answers[q.id]??''} onChange={e=>setAnswers(old=>({...old,[q.id]:e.target.value}))} placeholder={q.question_type==='numeric'?'Enter a number':'Write your response…'}/>}</div>)}<button className="button button-dark" disabled={busy||!questions.every(q=>String(answers[q.id]??'').trim())||attempts.length>=attemptLimit} onClick={()=>void submitAssessment()}>Submit assessment <ChevronRight size={15}/></button>{attempts.length>=attemptLimit&&<p className="form-hint">You have used all {attemptLimit} allowed attempts.</p>}</>}</article>}
     {!activeLesson&&!selectedAssessment&&<div className="empty-state"><h3>Your learning path starts here.</h3><p>Choose a lesson from the course outline.</p></div>}
    </main>
   </div>

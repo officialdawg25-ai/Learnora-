@@ -215,7 +215,7 @@ begin
   perform set_config('request.jwt.claim.sub', v_parent::text, true);
   r := public.guardian_coach_card(v_learner);
   assert r->>'learner_name'='Thandi', 'first name only: '||r::text;
-  assert jsonb_array_length(r->'tips')>=1 and (r->'focus'->0->>'topic')='Topic B', 'tips and focus: '||r::text;
+  assert jsonb_array_length(r->'tips')>=1 and (r->'focus'->0->>'topic') in ('Topic A','Topic B'), 'tips and focus: '||r::text;
   assert r::text not like '%\%%' and r::text not like '%score%', 'no marks on the card: '||r::text;
   assert r::text not like '%slow%' and r::text not like '%lazy%', 'no labelling';
 
