@@ -1,0 +1,148 @@
+/* Learnora portal refresh (2026-12).
+ * A shared layer loaded after styles.css so every portal (learner, parent,
+ * educator, institution, admin) uses the same surfaces, type scale and
+ * spacing. It also fixes the parent portal overflowing the viewport and
+ * raises small text to readable sizes (nothing under 11px).
+ * The stat tiles carry a small "brick" with two studs: a quiet nod to the
+ * block-built Learnora L. */
+:root{
+ --lx-ink:#172433;--lx-muted:#5f6d78;--lx-paper:#f6f6f2;--lx-surface:#ffffff;--lx-line:#e4e7e5;
+ --lx-accent:#2f5d7c;--lx-accent-soft:#e8f0f5;
+ --lx-radius:16px;--lx-radius-sm:10px;
+ --lx-shadow:0 1px 2px rgba(23,36,51,.04),0 10px 28px rgba(23,36,51,.05);
+ --lx-brick-1:#f2b544;--lx-brick-2:#5b8fc7;--lx-brick-3:#62a87c;--lx-brick-4:#d9705f;--lx-brick-5:#8b7cc2;--lx-brick-6:#3e4c59;
+}
+
+/* ---- Layout safety: nothing inside the content column may be wider than it */
+.content>*{max-width:100%;min-width:0}
+.parent-portal,.learner-portal,.admin-workspace{width:100%}
+
+/* ---- Shell */
+.sidebar{background:#f1f2ee}
+.nav-item{border-radius:var(--lx-radius-sm);font-size:14px;padding:11px 12px;color:#4f5b64}
+.nav-item:hover{background:#e7e9e4}
+.nav-item.active{background:var(--lx-surface);color:var(--lx-ink);box-shadow:var(--lx-shadow);border-left:0}
+.side-label{font-size:11px;letter-spacing:1.4px;color:#7c878e}
+.breadcrumb{font-size:13px}
+.market-label{font-size:11px}
+.profile-chip{font-size:13px}
+
+/* ---- Type scale */
+.eyebrow{font-size:11px;letter-spacing:1.5px;color:#6b7780}
+.form-hint,.tiny{font-size:12px;line-height:1.6;color:#6e7a83}
+.muted{font-size:13px}
+.page-intro{padding:40px 0 30px}
+.page-intro h1,.learner-portal-head h1,.parent-hero h1{font:600 clamp(32px,3.6vw,48px)/1.08 var(--serif);letter-spacing:-1.3px;margin:12px 0 10px;color:var(--lx-ink)}
+.page-intro h1 em,.learner-portal-head h1 em,.parent-hero h1 em{color:var(--lx-accent);font-style:normal}
+.page-intro>p:last-child,.learner-portal-head p:not(.eyebrow),.parent-hero p:not(.eyebrow){font-size:15px;line-height:1.65;color:var(--lx-muted);max-width:640px}
+.panel-heading h2{font:600 20px/1.25 var(--serif);letter-spacing:-.3px}
+.learner-section-title h2,.parent-section-heading h2{font-weight:600;letter-spacing:-.6px}
+
+/* ---- Surfaces */
+.studio-panel,.learner-panel,.learner-note,.course-card,.learner-course-card{background:var(--lx-surface);border:1px solid var(--lx-line);border-radius:var(--lx-radius);box-shadow:var(--lx-shadow)}
+.course-card,.learner-course-card{overflow:hidden}
+.panel-heading{color:var(--lx-accent)}
+.empty-state,.learner-empty,.discover-empty{border-radius:var(--lx-radius);background:#fbfbf9}
+
+/* ---- Controls */
+.button{border-radius:var(--lx-radius-sm);font-size:13px;padding:12px 18px}
+.button.small{padding:9px 14px}
+.button-dark{background:var(--lx-ink)}
+.button-dark:hover{background:var(--lx-accent)}
+.text-button,.course-footer button{font-size:13px;color:var(--lx-accent)}
+.form-stack label{font-size:13px;color:#46525b}
+.form-stack input,.form-stack textarea,.form-stack select,.filters select,.search-box{border-radius:var(--lx-radius-sm);font-size:14px;background:var(--lx-surface)}
+.search-box input{font-size:14px}
+:focus-visible{outline:3px solid #8fb4cf;outline-offset:2px}
+
+/* ---- Stat tiles: one card per number, with a small brick */
+.learner-stats article,.parent-portal .parent-metrics article,.educator-overview-metrics>div,.admin-metrics>div,.admin-summary>div{
+ position:relative;background:var(--lx-surface);border:1px solid var(--lx-line);border-radius:var(--lx-radius);box-shadow:var(--lx-shadow)}
+.learner-stats article::before,.parent-portal .parent-metrics article::before,.admin-metrics>div::before{
+ content:"";position:absolute;top:16px;right:16px;width:26px;height:12px;border-radius:3px;background:var(--brick,var(--lx-brick-1));
+ box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
+.learner-stats article::after,.parent-portal .parent-metrics article::after,.admin-metrics>div::after{
+ content:"";position:absolute;top:11px;right:20px;width:6px;height:5px;border-radius:2px 2px 0 0;background:var(--brick,var(--lx-brick-1));
+ box-shadow:10px 0 0 var(--brick,var(--lx-brick-1))}
+:is(.learner-stats article,.parent-portal .parent-metrics article,.admin-metrics>div):nth-child(6n+2){--brick:var(--lx-brick-2)}
+:is(.learner-stats article,.parent-portal .parent-metrics article,.admin-metrics>div):nth-child(6n+3){--brick:var(--lx-brick-3)}
+:is(.learner-stats article,.parent-portal .parent-metrics article,.admin-metrics>div):nth-child(6n+4){--brick:var(--lx-brick-4)}
+:is(.learner-stats article,.parent-portal .parent-metrics article,.admin-metrics>div):nth-child(6n+5){--brick:var(--lx-brick-5)}
+:is(.learner-stats article,.parent-portal .parent-metrics article,.admin-metrics>div):nth-child(6n+6){--brick:var(--lx-brick-6)}
+
+.learner-stats{gap:12px}
+.learner-stats article{padding:18px 20px}
+.learner-stats article span{font-size:11px;letter-spacing:1.2px;color:#5f6d78}
+.learner-stats article small{font-size:12px;color:#6e7a83}
+.learner-stats article strong{font-weight:600;color:var(--lx-ink)}
+
+.parent-portal .parent-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;border:0;margin:20px 0 40px}
+.parent-portal .parent-metrics article{padding:18px 20px;border:1px solid var(--lx-line);gap:6px}
+.parent-portal .parent-metrics article>span{font-size:11px;letter-spacing:1.2px;color:#5f6d78;padding-right:40px}
+.parent-portal .parent-metrics article>strong{font-weight:600;font-size:30px;color:var(--lx-ink)}
+.parent-portal .parent-metrics article>small{font-size:12px;color:#6e7a83}
+
+.educator-overview-metrics{gap:12px;border:0;padding:16px 0}
+.educator-overview-metrics>div,.educator-overview-metrics>div:nth-child(n){padding:16px 18px;border:1px solid var(--lx-line)}
+.educator-overview-heading p:not(.eyebrow){font-size:14px}
+.educator-overview-heading>span{font-size:12px}
+.educator-overview-heading h2 em{color:var(--lx-accent)}
+.educator-overview-metrics>div{color:var(--lx-accent)}
+.educator-overview-metrics strong{font-size:24px;color:var(--lx-ink)}
+.educator-overview-metrics span{font-size:12px;color:var(--lx-muted)}
+.parent-welcome p{font-size:14px}
+
+/* ---- Parent portal: hero and tabs fit the column */
+.parent-portal{padding-top:8px}
+.parent-hero{flex-wrap:wrap;padding:24px 0 26px}
+.parent-hero>div:first-child{flex:1 1 520px;min-width:0}
+.parent-hero-actions{flex-wrap:wrap}
+.parent-tabs{flex-wrap:wrap;overflow:visible;gap:8px;padding:16px 0}
+.parent-tabs button{border-radius:999px;font-size:13px;padding:9px 14px;color:#4f5b64;border:1px solid var(--lx-line);background:var(--lx-surface)}
+.parent-tabs button.selected{background:var(--lx-ink);border-color:var(--lx-ink);color:#fff}
+.parent-tabs button.selected .parent-tab-count{background:#ffffff33;color:#fff}
+.parent-tab-count{font-size:11px}
+.parent-child-copy small{font-size:12px}
+.parent-child-select{font-size:11px}
+
+/* ---- Learner overview */
+.learner-portal-head{padding:22px 0 24px}
+.learner-head-mark{border-radius:var(--lx-radius);background:var(--lx-surface);box-shadow:var(--lx-shadow)}
+.learner-feature{border-radius:20px;background:linear-gradient(135deg,#1c3344,#24465c)}
+.learner-feature-kicker{font-size:11px;letter-spacing:1.5px}
+.learner-feature-link{font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.learner-feature p{font-size:15px}
+/* learner tiles put the number on the right, so the brick sits on the left above the label */
+.learner-stats article{padding-top:38px}
+.learner-stats article::before{left:20px;right:auto}
+.learner-stats article::after{left:24px;right:auto}
+
+/* ---- Admin */
+.admin-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0 18px;flex-wrap:wrap}
+.admin-summary>div{display:flex;align-items:baseline;gap:12px;padding:16px 20px}
+.admin-summary>div strong{font:600 30px var(--serif);color:var(--lx-ink)}
+.admin-summary>div span{font-size:13px;color:var(--lx-muted)}
+.admin-queue{margin-bottom:16px}
+.admin-row{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--lx-line)}
+.admin-row:last-of-type{border-bottom:0}
+.admin-row>div:first-child{display:grid;gap:4px;min-width:0}
+.admin-row strong{font-size:15px;color:var(--lx-ink)}
+.admin-row small{font-size:12px;color:var(--lx-muted);overflow-wrap:anywhere}
+.admin-quote{font-style:italic}
+.admin-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.admin-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.admin-metrics>div{display:grid;gap:4px;padding:16px 18px}
+.admin-metrics strong{font:600 24px var(--serif);color:var(--lx-ink)}
+.admin-metrics span{font-size:12px;color:var(--lx-muted);padding-right:40px}
+.admin-table-wrap{overflow-x:auto}
+.admin-table{width:100%;border-collapse:collapse;font-size:13px}
+.admin-table th{text-align:left;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6b7780;padding:8px 10px;border-bottom:1px solid var(--lx-line)}
+.admin-table td{padding:9px 10px;border-bottom:1px solid #eef0ee;color:#2b3944;font-variant-numeric:tabular-nums}
+
+@media(max-width:760px){
+ .page-intro h1,.learner-portal-head h1,.parent-hero h1{font-size:32px;letter-spacing:-.9px}
+ .form-stack input,.form-stack textarea,.form-stack select,.search-box input{font-size:16px}
+ .admin-row{flex-direction:column}
+ .parent-tabs{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ .parent-tabs button{scroll-snap-align:start;flex:none}
+}

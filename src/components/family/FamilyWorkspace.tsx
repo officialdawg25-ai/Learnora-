@@ -188,9 +188,9 @@ export default function FamilyWorkspace({userId,onNotice,mode='learner'}:{userId
  return <section className="family-workspace">
   <div className="page-intro family-intro"><p className="eyebrow">{mode==='learner'?'YOUR FAMILY · LEARNORA':'PARENT & GUARDIAN · LEARNORA'}</p><h1>{mode==='learner'?<>Bring your family <em>closer.</em></>:<>Education moves<br/><em>together.</em></>}</h1><p>{mode==='learner'?'Invite a parent or legal guardian to follow the parts of your learning journey you choose to share. You remain in control, and verification is required before access is enabled.':'Connect to a learner through a verified caregiving relationship. Every request is scoped, visible to the learner and independently verified before academic access is enabled.'}</p></div>
   {mode==='guardian'&&<div className="family-overview">
-   <article><span>VERIFIED CONNECTIONS</span><strong>{active.length.toString().padStart(2,'0')}</strong><small>Active, independently verified relationships</small></article>
-   <article><span>REQUESTS IN REVIEW</span><strong>{pending.length.toString().padStart(2,'0')}</strong><small>Learner response or authority review outstanding</small></article>
-   <article><span>AUTHORISED RECORDS</span><strong>{totalRecords.toString().padStart(2,'0')}</strong><small>Records available within approved scopes</small></article>
+   <article><span>VERIFIED CONNECTIONS</span><strong>{active.length}</strong><small>Active, independently verified relationships</small></article>
+   <article><span>REQUESTS IN REVIEW</span><strong>{pending.length}</strong><small>Learner response or authority review outstanding</small></article>
+   <article><span>AUTHORISED RECORDS</span><strong>{totalRecords}</strong><small>Records available within approved scopes</small></article>
   </div>}
   {notifications.length>0&&<section className="family-notifications"><div className="family-notifications-heading"><div><p className="eyebrow">LEARNORA NOTIFICATIONS</p><h2>Important family updates.</h2></div><span>{notifications.filter(n=>!n.read_at).length} unread</span></div><div className="family-notification-list">{notifications.map(n=><article className={n.read_at?'family-notification read':'family-notification'} key={n.id}><div><strong>{n.title}</strong><p>{n.body}</p><small>{new Date(n.created_at).toLocaleString()}</small></div>{!n.read_at&&<button type="button" className="text-button" onClick={()=>void markNotificationRead(n.id)}>Mark read</button>}</article>)}</div></section>}
   {mode==='guardian'&&<div className="family-grid">

@@ -1,7 +1,7 @@
 name: Learnora CI
 on:
   push:
-    branches: [main, 'foundation/**', 'staging/**']
+    branches: [main, 'foundation/**', 'staging/**', 'claude/**']
   pull_request:
     branches: [main, 'staging/**']
 jobs:
@@ -12,10 +12,126 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - name: Report dependency advisories
         run: |
           npm audit --json > /tmp/npm-audit.json || true
           npm audit --audit-level=high
           node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:x.title)}))"
       - run: npm run build
+      - run: npm test --if-present
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: learnora
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: learnora
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: Replay migrations, run security invariants and behaviour tests
+        run: supabase/tests/ci/replay_migrations.sh
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        working-directory: supabase/functions
+        run: |
+          echo '{"nodeModulesDir":"auto"}' > deno.json
+          for f in */index.ts; do echo "check $f"; deno check "$f"; done
+      - name: Unit-test Edge Function helpers
+        working-directory: supabase/functions
+        run: deno test */*_test.ts
+      - name: Shared PayFast helper copies are identical
+        working-directory: supabase/functions
+        run: cmp subscription-checkout/payfast.ts subscription-notify/payfast.ts
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build against a mocked Supabase host
+        run: npx vite build
+        env:
+          VITE_SUPABASE_URL: https://e2etest.supabase.co
+          VITE_SUPABASE_ANON_KEY: e2e-anon-key
+      - name: Mocked end-to-end flows
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
+          npm run test:e2e
+
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      # ubuntu-latest ships an Android SDK with accepted licences (ANDROID_HOME);
+      # Gradle installs any missing platform or build-tools itself.
+      - run: npm ci
+      - name: Build web app
+        run: npm run build
+        env:
+          # The publishable key is public by design (it ships in every client bundle);
+          # Row Level Security protects the data. Repository variables override these.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://gkloowmlfxfrwcxggnzl.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_fux-ZHhZySSAgKTlxOBYGA_1EBOTfNM' }}
+      - name: Check the app points at the live Supabase project
+        run: grep -lq "gkloowmlfxfrwcxggnzl.supabase.co" dist/assets/*.js
+      - run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        # Maven Central occasionally rate-limits shared runners (HTTP 429); retry once.
+        run: ./gradlew assembleDebug --no-daemon || (sleep 60 && ./gradlew assembleDebug --no-daemon)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learnora-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish preview APK (pre-release "android-preview")
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk learnora-preview.apk
+          gh release delete android-preview --cleanup-tag --yes || true
+          gh release create android-preview learnora-preview.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Learnora Android preview (${GITHUB_SHA::7})" \
+            --notes "Debug build for testing only, from branch ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Not a signed release. Install by allowing installs from unknown sources. Connects to the live Learnora Supabase project."
