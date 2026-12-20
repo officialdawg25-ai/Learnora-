@@ -16,7 +16,7 @@ const feats=[{code:'ai.tutor.message',name:'AI learning companion'},{code:'learn
 const ents={plans:['learner_free'],features:{'ai.tutor.message':{allowed:true,plan_name:'Learner Free',limit:15,used:4,remaining:11,period:'day'}}};
 const session={access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'learner@test.invalid',user_metadata:{display_name:'Test Learner'},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
 const soon=new Date(Date.now()+5*60000).toISOString(), later=new Date(Date.now()+65*60000).toISOString();
-const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[]; const exam={submitted:false,examined:false,body:null};
+const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[]; const exam={submitted:false,examined:false,body:null}; const notif=[];
 (async()=>{
  const b=await chromium.launch(); const errors=[];
  const p=await b.newPage({viewport:{width:1280,height:900}});
@@ -55,7 +55,7 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
   if(path.endsWith('/rpc/prerequisite_check_start'))return j({session_id:'s2',status:'completed',items_asked:0,max_items:3,mode:'prerequisite_check'});
   if(path.endsWith('/rpc/log_intervention'))return j('iv1');
   if(path.endsWith('/rpc/memory_forge_due'))return j({due:[{competency_id:'i1',topic:'Integer operations',due_on:new Date().toISOString().slice(0,10),repetitions:1,question:{id:'qf',type:'numeric',prompt:'Work out 7 - (-2)',options:null}}],due_count:1,scheduled_count:3,next_due_on:null});
-  if(path.endsWith('/rpc/practice_answer')){practice.push(JSON.parse(route.request().postData()||'{}'));return j({correct:true,duplicate:false,competency_id:'i1',topic:'Integer operations',next_review_on:new Date(Date.now()+3*86400000).toISOString().slice(0,10),misconception:null});}
+  if(path.endsWith('/rpc/practice_answer')){const pb=JSON.parse(route.request().postData()||'{}');practice.push(pb);return j({calibration:pb.p_confidence===1?'You were unsure but got it right. You may know more than you think.':null,correct:true,duplicate:false,competency_id:'i1',topic:'Integer operations',next_review_on:new Date(Date.now()+3*86400000).toISOString().slice(0,10),misconception:null});}
   if(path.endsWith('/rpc/my_exam_papers'))return j([{id:'pp1',title:'Demo algebra paper',subject:'Mathematics',grade_band:'Demo',exam_body:null,exam_year:null,exam_session:null,paper_number:'1',rights_status:'original',source_url:null,duration_minutes:60,items:2,total_marks:5,attempts:[]},{id:'pp2',title:'Official paper (link)',subject:'Mathematics',grade_band:null,exam_body:'Demo body',exam_year:2025,exam_session:null,paper_number:null,rights_status:'link_only',source_url:'https://example.org/paper.pdf',duration_minutes:null,items:0,total_marks:null,attempts:[]}]);
   if(path.endsWith('/rpc/exam_start')||path.endsWith('/rpc/exam_view')||path.endsWith('/rpc/exam_submit')){const done=exam.submitted||path.endsWith('/rpc/exam_submit');if(path.endsWith('/rpc/exam_submit')){exam.submitted=true;exam.body=JSON.parse(route.request().postData()||'{}');}
    const items=[{id:'it1',position:1,section:null,type:'multiple_choice',prompt:'Calculate 2 + 3.',options:['4','5','6'],marks:2,topic:'Integer operations',result:done?{result_id:'r1',awarded:2,method:'auto_exact',feedback:null,dispute:null}:null},{id:'it2',position:2,section:null,type:'expression',prompt:'Expand 2(x+3).',options:[],marks:3,topic:'Algebra',result:done?{result_id:'r2',awarded:3,method:'auto_cas',feedback:null,dispute:null}:null}];
@@ -64,6 +64,10 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
   if(path.endsWith('/functions/v1/learnora-examiner')){exam.examined=true;return j({recorded:1,undetermined:0});}
   if(path.endsWith('/rpc/exam_readiness'))return j({paper_id:'pp1',level:'not_enough_evidence',confidence:'low',headline:'Not enough evidence yet',label:'Estimated by Learnora. Not an official mark or a prediction of your exam result.',topics:[{topic:'Integer operations',marks:2,state:'no_evidence',certainty:'not_enough_evidence'}],components:{coverage:{value:0,topics:2,covered:0,explanation:'Share of the topics on this paper where Learnora has enough evidence of your work.'},mastery:{value:null,explanation:'x'},simulation:{value:null,explanation:'y'}}});
   if(path.endsWith('/glossary_terms')&&u.searchParams.get('subject')==='eq.exam_command_word')return j([{term:'Calculate',definition:'Work out a numerical answer and show the working.'}]);
+  if(path.endsWith('/rpc/my_learning_rhythm'))return j({active_days_28:6,active_today:false,days_since_previous:4,improved_topics:['Integer operations'],message:'A short session today counts. Even five minutes helps.',note:'Learnora does not count streaks you can lose. Every return is progress.'});
+  if(path.endsWith('/rpc/my_calibration'))return j({levels:[{confidence:3,label:'Sure',answers:6,correct:2,accuracy:0.33}],insight:'When you feel sure, you are right less often than you expect. Try checking one step before you answer.'});
+  if(path.endsWith('/rpc/my_knowledge_map'))return j({frameworks:[{id:'f1',name:'Demo algebra',subject:'Mathematics'}],framework_id:'f1',nodes:[{id:'i1',code:'INT',title:'Integer operations',depth:0,state:'developing',certainty:null},{id:'q1',code:'QUAD',title:'Solve quadratic equations',depth:1,state:'not_started',certainty:null}],edges:[{from:'i1',to:'q1'}]});
+  if(path.endsWith('/rpc/my_notification_preferences')||path.endsWith('/rpc/set_notification_preference')){if(path.endsWith('/rpc/set_notification_preference'))notif.push(JSON.parse(route.request().postData()||'{}'));const c=notif.at(-1);return j({preferences:['learning','exam_results','family','community'].map(k=>({category:k,in_app:!(c&&c.p_category===k&&c.p_in_app===false),email:false,push:false})),delivery:{in_app:true,email:false,push:false},note:'Email and push delivery are not switched on yet. Your choices are saved and will apply when they are.'});}
   if(path.endsWith('/rpc/sync_submit')){const body=JSON.parse(route.request().postData()||'{}');syncs.push(body);return j({batch_id:'b1',applied:body.p_events.length,duplicates:0,rejected:0,results:body.p_events.map(e=>({id:e.id,status:'applied',result:{}}))});}
   if(u.searchParams.get('select')&&one)return j(null);
   return j([]);});
@@ -132,15 +136,15 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  await p.context().setOffline(false); await p.waitForTimeout(2500);
  expect('memory forge due list', /Integer operations/.test(await p.innerText('main')) && /Work out 7 - \(-2\)/.test(await p.innerText('main')));
  await p.context().setOffline(true); await p.waitForTimeout(300);
- await p.locator('.forge-card input').fill('9'); await p.getByRole('button',{name:'Check'}).click(); await p.waitForTimeout(600);
+ await p.locator('.forge-card .sp-numeric input').fill('9'); await p.getByRole('button',{name:'Check'}).click(); await p.waitForTimeout(600);
  expect('offline: practice answer saved on device', /Saved on this device/.test(await p.innerText('main')) && practice.length===0);
  if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/forge-offline.png',fullPage:true});}
  await p.context().setOffline(false); await p.waitForTimeout(3000);
  const ev=syncs.flatMap(x=>x.p_events);
  expect('sync: queued events sent once reconnected', ev.some(e=>e.type==='lesson_progress'&&e.payload.lesson_id==='l1') && ev.some(e=>e.type==='practice_answer'&&e.payload.answer===9&&e.payload.question_id==='qf'));
  expect('sync: every event has a device-made id', ev.every(e=>/^[0-9a-f-]{36}$/.test(e.id)) && new Set(ev.map(e=>e.id)).size===ev.length);
- await p.locator('.forge-card input').waitFor({timeout:5000}).catch(()=>{});
- if(await p.locator('.forge-card input').count()){await p.locator('.forge-card input').fill('9');await p.getByRole('button',{name:'Check'}).click(); await p.waitForTimeout(800); expect('online practice marked by server', /Correct\. Next review/.test(await p.innerText('main')) && practice.at(-1)?.p_answer===9);} else expect('online practice marked by server', false);
+ await p.locator('.forge-card .sp-numeric input').waitFor({timeout:5000}).catch(()=>{});
+ if(await p.locator('.forge-card .sp-numeric input').count()){await p.locator('.forge-card .sp-numeric input').fill('9');await p.getByRole('button',{name:'Check'}).click(); await p.waitForTimeout(800); expect('online practice marked by server', /Correct\. Next review/.test(await p.innerText('main')) && practice.at(-1)?.p_answer===9);} else expect('online practice marked by server', false);
  await nav('Profile & settings');
  const st=await p.innerText('main');
  expect('settings: data saver and saved course', /Data saver/.test(st) && /Algebra recovery/.test(st) && /approximate/.test(st));
@@ -164,6 +168,27 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  expect('pass: submit sends answers and runs the examiner', exam.body?.p_answers?.it1==='5' && exam.body?.p_answers?.it2==='2(x+3)' && exam.examined);
  expect('pass: result is labelled an estimate', /Estimated by Learnora\. Not an official mark\./.test(ex) && /5 of 5 marks marked so far/.test(ex) && /Checked by the answer checker/.test(ex));
  if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/pass-result.png',fullPage:true});}
+ // Learning Lab: rhythm without streaks, daily question with a confidence rating, maths steps, knowledge map.
+ await nav('Learning Lab'); await p.waitForTimeout(1200);
+ let lab=await p.innerText('main');
+ expect('lab: rhythm has no streak to lose', /6/.test(lab) && /does not count streaks you can lose/.test(lab) && /Improving on/.test(lab));
+ expect('lab: calibration insight shown', /When you feel sure, you are right less often/.test(lab));
+ await p.locator('.confidence-picker label',{hasText:'Guessing'}).click();
+ await p.locator('.sp-numeric input').first().fill('9');
+ await p.getByRole('button',{name:'Check'}).click(); await p.waitForTimeout(800);
+ expect('lab: daily question sends confidence and shows calibration', practice.at(-1)?.p_confidence===1 && /You were unsure but got it right/.test(await p.innerText('main')));
+ await p.getByRole('tab',{name:'Maths workspace'}).click();
+ await p.locator('.maths-lines').fill('2x + 3 = 11\n2x = 14\nx = 7'); await p.getByLabel(/Expected final answer/).fill('x = 4');
+ await p.getByRole('button',{name:'Check my steps'}).click(); await p.waitForTimeout(300);
+ lab=await p.innerText('main');
+ expect('lab: maths workspace finds the first wrong step on the device', /Line 2 is the first step that does not follow/.test(lab) && /does not match the expected answer/.test(lab) && (await p.locator('.maths-steps .first-wrong').count())===1);
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/lab-maths.png',fullPage:true});}
+ await p.getByRole('tab',{name:'Knowledge map'}).click(); await p.waitForTimeout(800);
+ expect('lab: knowledge map draws topics and links', (await p.locator('svg.kmap rect').count())===2 && (await p.locator('svg.kmap line').count())===1 && /builds on Integer operations/.test(await p.innerText('main')));
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/lab-map.png',fullPage:true});}
+ await nav('Profile & settings'); await p.waitForTimeout(800);
+ await p.getByLabel('Community moderation: in Learnora').click(); await p.waitForTimeout(600);
+ expect('settings: notification choice saved; email delivery not claimed', notif.at(-1)?.p_category==='community' && notif.at(-1)?.p_in_app===false && /Email and push delivery are not switched on yet/.test(await p.innerText('main')));
  // Deep link: opening a URL directly lands on that page after sign-in.
  await p.goto(BASE.replace(/\/$/,'')+'/learner/plans',{waitUntil:'networkidle'}); await p.waitForTimeout(4200);
  expect('route: deep link opens Plans', new URL(p.url()).pathname==='/learner/plans' && /Credit bank/.test(await p.innerText('main')));
