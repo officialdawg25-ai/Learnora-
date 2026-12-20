@@ -6,7 +6,7 @@ import './visual.css';
 import Provenance, { type ReviewState } from './Provenance';
 import { format, fromDecimal, toNumber, type Fraction } from '../rational';
 import { describe, describeTransformation, features, formatEquation, samplePoints, validateParams, type QuadraticParams } from '../models/quadratic';
-import { TEMPLATES } from '../spec';
+import { CORE_TEMPLATES as TEMPLATES } from '../coreTemplates';
 
 export type QuadraticTransformerProps = { params: { a: number; p: number; q: number }; status: ReviewState };
 

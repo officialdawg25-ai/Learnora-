@@ -8,7 +8,7 @@ import {
   applyOperation, describe, equation, evaluateSides, formatEquation, formatOperation, formatSide, isSolved, solve,
   type Equation, type Operation,
 } from '../models/equationBalance';
-import { TEMPLATES } from '../spec';
+import { CORE_TEMPLATES as TEMPLATES } from '../coreTemplates';
 
 type Kind = Operation['kind'];
 type Step = { equation: Equation; op?: Operation };
