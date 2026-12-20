@@ -67,14 +67,25 @@ The brief listed nine visual controls. They become the blueprint's journey and i
 - **Visual Spec v2** (`src/visual/spec.ts`): `competency_id` (a live `competencies.id`, or null) replaces `concept_key`; `mode` is `visual` or `interactive`; `provenance` cannot be `official_source`; unknown fields and parameters are rejected; 4 KB limit.
 - Live database: 84 migrations in the ledger and in the repository; the intelligence-foundation tables exist with 0 rows of curriculum content.
 
-## 6. Status of DVIE features
+## 6. Status of DVIE features (updated 20 Dec 2026, after the owner approved Phase 2 work)
 
-| Feature | Status | Note |
+| Feature | Status | Evidence |
 |---|---|---|
-| Visual Spec contract (types + validator) | **VERIFIED** (unit tests) | `src/visual/spec.ts`; not yet called by any screen |
-| Equation-balance model | **VERIFIED** (unit tests) | Exact fractions; one-side operations impossible; solution invariant across steps |
-| Quadratic-transformer model | **VERIFIED** (unit tests) | Exact discriminant; vertex/axis/roots/intercept; `describe()` |
-| Widget views in the app | **ABSENT** | Phase 2. No visual is shown to learners yet, so nothing is claimed as interactive |
-| Curriculum alignment of the widgets | **UNVERIFIED** | Needs the pilot competencies imported and a subject specialist |
-| Visual tables in the database | **ABSENT** | Draft only; needs approval |
+| Visual Spec v2 (types + validator) | **VERIFIED** | `tests/unit/spec.test.ts` |
+| Equation-balance and quadratic models | **VERIFIED** | `tests/unit/*` incl. a 2,000-step invariant test |
+| Visual registry in the database | **VERIFIED, live** | Migration `20261220070857_visual_registry` applied to production; live SQL is byte-identical to the file (md5 `f83d9603…`). 5 tables, all RLS; both widgets seeded as **draft**. Behaviour test `090_visual_registry.sql` passes on a fresh replay of all migrations (PostgreSQL 17); a mutation check confirms it fails if the author-cannot-self-approve rule is removed |
+| Widget screens | **VERIFIED, reviewer-only** | Shown only in Administration → *Visual widget review*, behind `visual:review` / `visual:author`. Lazy chunks of about 3 kB gzip each, downloaded only when a reviewer opens a preview. `tests/e2e/visual-widgets.cjs`: 30 checks covering every control, keyboard use, text-only mode, axe (WCAG 2.0/2.1/2.2 A/AA tags, 0 serious or critical), no sideways scroll at 360 px, and the review request |
+| Learner access to the widgets | **Not released, by design** | Learners see a widget only after a specialist approves it *and* an author maps it to a published competency. Until then the database hides it (`visual_templates_read_approved`) |
+| Curriculum alignment of the widgets | **UNVERIFIED** | Needs a specialist review; the (x + p) notation must be confirmed |
+| "Show me" entry in learner screens | **ABSENT** | Next step once a widget is approved. `teaching_interventions.intervention_type` (from `adaptive_core`) has no visual value yet; adding `show_me_visual` needs a small migration at that time |
 | Official DBE resources | **BLOCKED** | Licence terms not obtained |
+
+### What a specialist needs to do
+
+1. A platform owner grants the reviewer `visual:review` (in `platform_administrators.permissions`).
+2. The reviewer opens Administration → Visual widget review → *Open preview and review*, tries the widget, ticks the eight checklist items, cites the source checked against, and approves, requests changes or withdraws.
+3. An author with `visual:author` maps the approved widget to a published competency (`set_visual_template_competency`). Only then can learners be offered it.
+
+### Coordination note
+
+The other active session's branch (`claude/stoic-clarke-ko83zo`) was merged again at its commit `5b8a174`. It contains `20261220140000_pass_exam_preparation`, which is **not applied** in production; that is that branch's work and was left for it to apply.

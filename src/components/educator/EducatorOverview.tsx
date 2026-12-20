@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import ClassInsights from './ClassInsights'
+import ExamMarkingQueue from './ExamMarkingQueue'
 import { BookOpen, CalendarDays, ClipboardCheck, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
@@ -132,6 +134,7 @@ export default function EducatorOverview({userId,academyId,onNotice}:{userId:str
         {loading?<p className="form-hint">Loading sessions…</p>:sessions.length===0?<p className="form-hint">No scheduled or live sessions are currently connected to your account.</p>:sessions.map(item=><article className="educator-overview-row" key={item.id}><div><strong>{item.title}</strong><small>{className(item.class_id)} · {new Date(item.scheduled_start).toLocaleString()}</small></div><span>{item.status}</span></article>)}
       </section>
     </div>
+    {!loading&&classes.length>0&&<ClassInsights classes={classes} onNotice={onNotice}/>}{!loading&&<ExamMarkingQueue onNotice={onNotice}/>}
     {academyId&&<section className="studio-panel educator-course-roster-panel">
       <div className="panel-heading"><div><p className="eyebrow">ACADEMY LEARNERS</p><h3>Enrolments across your programmes</h3></div><BookOpen size={20}/></div>
       {courses.length===0?<p className="form-hint">Create a programme in your academy to begin receiving learner enrolments.</p>:<>

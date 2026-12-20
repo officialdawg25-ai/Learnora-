@@ -68,6 +68,9 @@ jobs:
       - name: Shared PayFast helper copies are identical
         working-directory: supabase/functions
         run: cmp subscription-checkout/payfast.ts subscription-notify/payfast.ts
+      - name: Examiner answer checker matches the tested copy
+        working-directory: supabase/functions
+        run: cmp _shared/cas.ts learnora-examiner/cas.ts
 
   e2e:
     runs-on: ubuntu-latest

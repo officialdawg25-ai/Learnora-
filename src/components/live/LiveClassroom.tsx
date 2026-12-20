@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isDataSaverOn } from '../../lib/dataSaver'
 import type { FormEvent } from 'react'
 import { Hand, LoaderCircle, LogOut, MessageSquare, Mic, MicOff, MonitorUp, Video, VideoOff, Wifi, WifiOff } from 'lucide-react'
 import { ConnectionState, Room, RoomEvent, Track } from 'livekit-client'
@@ -37,10 +38,10 @@ export default function LiveClassroom({ sessionId, title, onLeave }: { sessionId
   const [canPublish, setCanPublish] = useState(false)
   const [version, setVersion] = useState(0)
   const [mic, setMic] = useState(false), [cam, setCam] = useState(false), [sharing, setSharing] = useState(false)
-  const [lowBandwidth, setLowBandwidth] = useState(false)
+  const [lowBandwidth, setLowBandwidth] = useState(() => isDataSaverOn())
   const [hands, setHands] = useState<Record<string, boolean>>({})
   const [chat, setChat] = useState<ChatLine[]>([]), [draft, setDraft] = useState(''), [showChat, setShowChat] = useState(true)
-  const roomRef = useRef<Room | null>(null), audioRoot = useRef<HTMLDivElement>(null), lowBandwidthRef = useRef(false)
+  const roomRef = useRef<Room | null>(null), audioRoot = useRef<HTMLDivElement>(null), lowBandwidthRef = useRef(isDataSaverOn())
   const bump = () => setVersion(v => v + 1)
 
   useEffect(() => {
