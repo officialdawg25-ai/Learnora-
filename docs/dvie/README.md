@@ -1,9 +1,9 @@
 # Learnora 2.0 — Dynamic Visual Intelligence Engine (DVIE): audit and architecture
 
-**Stage:** audit and architecture only (Part 15 of the brief). No application code, database or deployment was changed.
+**Stage:** architecture done and re-based on the blueprint; blueprint Phase 0 groundwork in the repository (tests, bundle budget, pure widget models). No database, deployment or learner-facing screen was changed.
 **Date:** 20 December 2026 · **Audited branch:** `staging/learnora-platform-v1` (merged into `claude/relaxed-carson-mke8me`)
 
-> **Update 20 Dec 2026:** migrations and functions are reconciled with the live project ([00-reconciliation-2026-12-20.md](./00-reconciliation-2026-12-20.md)). The audit missed the branch `claude/stoic-clarke-ko83zo`, which already contains a PWA, Android, routing, tests and an overlapping curriculum-graph migration. The DVIE roadmap must be re-based on that work before Phase 0 starts.
+> **Start with [07-blueprint-alignment.md](./07-blueprint-alignment.md).** `claude/stoic-clarke-ko83zo` (the product blueprint and the live intelligence foundation) is merged into this branch. The DVIE is now the detailed design of blueprint **L-02 Concept Visualiser** and **L-03 Virtual Experiment Studio** and is delivered inside the blueprint's phases. Document 07 overrides 01–06 where they disagree. Migrations and functions are reconciled with the live project ([00](./00-reconciliation-2026-12-20.md)).
 
 ## Deliverable map
 
@@ -15,7 +15,7 @@
 | 4 | Subject-specific examples (8 worked) | [03-subject-examples.md §B](./03-subject-examples.md) |
 | 5 | Interactive simulation architecture | [03 §A](./03-subject-examples.md) |
 | 6 | Visual accuracy and verification framework; rendering architecture | [02 §3–4](./02-engine-architecture.md) |
-| 7 | Curriculum and visual-resource database design | [04 §1](./04-curriculum-resources-pass.md) + [proposed-schema.sql](./proposed-schema.sql) (draft, not a migration) |
+| 7 | Curriculum and visual-resource database design | [07 §2](./07-blueprint-alignment.md) + [proposed-schema.sql](./proposed-schema.sql) (draft on the live tables, not a migration) |
 | 8 | Official resource integration assessment | [04 §2](./04-curriculum-resources-pass.md) |
 | 9 | Learnora PASS integration | [04 §3](./04-curriculum-resources-pass.md) |
 | 10 | Learner UX and interaction design | [05 §1, §3](./05-experience-accessibility-performance.md) |
@@ -23,33 +23,33 @@
 | 12 | Rural-first performance architecture; effectiveness measurement | [05 §4–5](./05-experience-accessibility-performance.md) |
 | 13 | AI and infrastructure cost analysis | [06 §1](./06-cost-security-roadmap-acceptance.md) |
 | 14 | Security and privacy assessment | [06 §2](./06-cost-security-roadmap-acceptance.md) |
-| 15 | Phased implementation roadmap | [06 §3](./06-cost-security-roadmap-acceptance.md) |
+| 15 | Phased implementation roadmap | [07 §4](./07-blueprint-alignment.md) (06 §3 is superseded) |
 | 16 | Acceptance criteria and testing strategy | [06 §4](./06-cost-security-roadmap-acceptance.md) |
 
 ## Five decisions that shape everything else
 
 1. **Deterministic first.** Scientific and mathematical visuals are reviewed code templates, driven by unit-tested models. AI chooses templates and fills validated parameters; it never draws science.
 2. **One Visual Spec contract.** It serves lessons, the tutor and PASS. Specs are about 1 KB, cacheable and work offline.
-3. **Extend the existing curriculum graph.** Reuse `competencies`, `learning_objectives` and the evidence tables. No parallel curriculum system.
-4. **Visuals are never evidence.** Only unaided checks, transfer and retention items create mastery evidence. Support fades toward exam conditions.
+3. **Extend the existing curriculum graph.** Reuse the live `competencies`, `misconceptions`, `question_misconceptions` and evidence tables from the intelligence foundation. No parallel curriculum system.
+4. **Visuals are never evidence.** Interacting with a widget writes nothing. A check answered with a visual on screen is `assisted = true` evidence. Support fades toward exam conditions.
 5. **Understanding is not paywalled.** Template visuals are free to serve, so they are not metered. Only AI-assisted paths use the existing entitlement system.
 
-## Status summary
+## Status summary (20 Dec 2026, after the merge)
 
 - **VERIFIED:**
-  - repository structure, dependencies and build
-  - live schema (97 tables, all RLS), migration ledger (83 remote vs 75 repo)
-  - Edge Function inventory (12 deployed, 4 without source)
-  - deployed `learnora-ai` v6 behaviour, entitlement tables, zero learning content, zero AI activity
-- **PARTIAL:** lesson model, curriculum graph, assessment types, AI ↔ lesson context, knowledge ingestion.
-- **ABSENT:** any visual, simulation, graphing or notation capability; PWA/offline; Android wrapper; test harness; CAPS/NSC/PASS data.
+  - repository ↔ live reconciliation: 84 migrations, 12 Edge Functions
+  - merged branch builds; entry chunk 114.9 kB gzip, within the new 125 kB budget
+  - `npm test`: Visual Spec validator, equation-balance and quadratic models (Node's built-in test runner, no new dependency)
+- **ABSENT:** any widget shown to learners (Phase 2); visual tables in the database (draft only).
+- **UNVERIFIED:** curriculum alignment of the two pilot widgets (needs imported pilot competencies and a specialist).
 - **BLOCKED:**
+  - pilot curriculum content (blueprint D1)
   - DBE website access and licence terms (host not reachable from this session)
-  - Cloudflare Pages/R2 state not re-verified (no working Cloudflare API access in this session)
   - real-account and device testing
 
-## Owner decisions needed before Phase 0
+## Owner decisions needed
 
-1. Approve reconciling repository migrations and functions with the live project. This means committing the 8 remote-only migrations and 4 function sources, and aligning 20 version timestamps.
-2. Approve sending a DBE permission request and getting legal review for the official-content use cases in Deliverable 8.
-3. Confirm the Phase 1 pilot concepts (proposed: Newton's First Law and linear equations) and name the subject specialists who will sign off.
+1. Merge strategy for this branch (blueprint TD10).
+2. Approve the Phase 2 visual tables in [proposed-schema.sql](./proposed-schema.sql) when the pilot competencies are imported.
+3. Name a Grade 10–11 Mathematics specialist to review the equation-balance and quadratic-transformer widgets.
+4. Approve sending a DBE permission request and getting legal review ([04 §2](./04-curriculum-resources-pass.md)).

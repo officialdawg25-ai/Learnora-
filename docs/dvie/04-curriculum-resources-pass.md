@@ -1,5 +1,7 @@
 # Deliverables 7, 8, 9 — Curriculum and visual-resource data model, official resource integration, Learnora PASS
 
+> **Re-based 20 Dec 2026.** Read [07-blueprint-alignment.md](./07-blueprint-alignment.md) first: it overrides this document where they disagree (schema reuse of the live intelligence foundation, Grade 10–11 Maths pilot widgets, delivery inside the blueprint phases).
+
 ## 1. Curriculum and visual-resource database design (Deliverable 7)
 
 ### 1.1 Principle: extend what exists

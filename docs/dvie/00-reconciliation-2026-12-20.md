@@ -44,3 +44,10 @@ To keep a future merge conflict-free, every migration and function file that is 
 2. `supabase/config.toml`: this branch adds `verify_jwt` entries for `livekit-token`, `livekit-webhook`, `subscription-checkout` and `subscription-notify`. **The other branch lacks them,** so a CLI redeploy from that branch would enable JWT checks on the two webhooks and break them.
 
 Not brought over: the unapplied `20261220120000_intelligence_foundation` migration, the Deno test files, and all frontend changes. Those belong to that branch's work in progress.
+
+## Addendum — later on 20 December 2026
+
+- The owner asked for `claude/stoic-clarke-ko83zo` to be merged into this branch. Done in merge `1a1252f`; the only conflict was `.gitignore` (union kept).
+- That branch's intelligence foundation is now **applied in production** as `20261220012438_intelligence_foundation` (not `20261220120000`, and no longer unapplied). Ledger and repository now hold **84** migrations each: 70 byte-identical, 13 equivalent after removing whitespace and comments, and the intelligence foundation equivalent (the repository copy keeps its comments).
+- Kept from this branch over the merged one: `config.toml` entries for `livekit-token`, `livekit-webhook`, `subscription-checkout` and `subscription-notify` (the merged branch had none, so a redeploy would have switched the two webhooks to `verify_jwt = true` and broken delivery), and the live `payfast-notify` source.
+- The DVIE plan is re-based on the blueprint in [07-blueprint-alignment.md](./07-blueprint-alignment.md).

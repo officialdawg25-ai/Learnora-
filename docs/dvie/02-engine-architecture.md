@@ -1,5 +1,7 @@
 # Deliverables 2, 3, 5, 6 — Dynamic Visual Intelligence Engine (DVIE)
 
+> **Re-based 20 Dec 2026.** Read [07-blueprint-alignment.md](./07-blueprint-alignment.md) first: it overrides this document where they disagree (schema reuse of the live intelligence foundation, Grade 10–11 Maths pilot widgets, delivery inside the blueprint phases).
+
 Covers: engine architecture (2), the visual decision and selection framework (3), visual accuracy and verification (5) and the rendering architecture (part of 6).
 
 ## 0. Core design principle

@@ -1,5 +1,7 @@
 # Deliverables 4 and 5 (simulations) — Subject-specific visual learning examples and simulation architecture
 
+> **Re-based 20 Dec 2026.** Read [07-blueprint-alignment.md](./07-blueprint-alignment.md) first: it overrides this document where they disagree (schema reuse of the live intelligence foundation, Grade 10–11 Maths pilot widgets, delivery inside the blueprint phases).
+
 > **Curriculum alignment status: UNVERIFIED.** The grade and topic placements below come from working knowledge of CAPS. The DBE site could not be reached from this session (see Deliverable 8). A curriculum specialist must confirm every objective against the current CAPS document and page before a template is marked `approved`. Until then each mapping carries `alignment_status = 'proposed'`.
 
 ## A. Simulation architecture (Deliverable 5)

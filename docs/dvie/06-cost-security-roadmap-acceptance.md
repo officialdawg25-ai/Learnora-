@@ -1,5 +1,7 @@
 # Deliverables 13, 14, 15, 16 — Cost analysis, security and privacy, phased roadmap, acceptance criteria and testing
 
+> **Re-based 20 Dec 2026.** Read [07-blueprint-alignment.md](./07-blueprint-alignment.md) first: it overrides this document where they disagree (schema reuse of the live intelligence foundation, Grade 10–11 Maths pilot widgets, delivery inside the blueprint phases).
+
 ## 1. AI and infrastructure cost analysis (Deliverable 13)
 
 ### 1.1 Why the architecture is cheap by design
@@ -55,6 +57,8 @@ monthly_cost ≈ CDN/static (≈ free tier on Pages)
 | Availability on poor networks | Offline-first design. Server-authoritative reconciliation |
 
 ## 3. Phased implementation roadmap (Deliverable 15)
+
+> **Superseded.** The table below is the original DVIE-only roadmap, kept for the record. The roadmap that applies is in [07 §4](./07-blueprint-alignment.md): DVIE work is delivered inside blueprint Phases 0, 2, 3 and 4. "Equation balance" and the quadratic transformer replace Newton's First Law as the first widgets.
 
 Every phase ends with VERIFIED / PARTIAL / BLOCKED reporting and owner sign-off. Estimates assume one full-stack engineer plus part-time subject specialists.
 

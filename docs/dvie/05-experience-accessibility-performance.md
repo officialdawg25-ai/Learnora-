@@ -1,5 +1,7 @@
 # Deliverables 10, 11, 12 + Part 4 and Part 12 — Learner UX, accessibility, rural-first performance, the pedagogy engine and effectiveness measurement
 
+> **Re-based 20 Dec 2026.** Read [07-blueprint-alignment.md](./07-blueprint-alignment.md) first: it overrides this document where they disagree (schema reuse of the live intelligence foundation, Grade 10–11 Maths pilot widgets, delivery inside the blueprint phases).
+
 ## 1. Learner UX and interaction design (Deliverable 10)
 
 ### 1.1 Layout: the visual sits inside the explanation
