@@ -37,6 +37,7 @@
 ## Status summary (20 Dec 2026)
 
 - **VERIFIED:** Visual Spec v2 and both pilot widget models (unit tests); the visual registry is **live in production** (`20261220070857_visual_registry`); the two widget screens work for reviewers (30 browser checks, axe clean, 360 px). **Grades 1–12 catalogue:** 20 more widgets (Mathematics, Physical Sciences, Life Sciences, Geography) are registered as drafts in production (`20261220190319_visual_catalogue`), with science and maths unit tests and 130 browser checks.
+- **"Show me" is built and live but dormant:** learners see it only for a topic that has a specialist-approved widget mapped to it.
 - **Not released to learners, by design:** all 22 widgets are drafts until a specialist approves them in the review panel. Details and steps: [07 §6](./07-blueprint-alignment.md).
 - **UNVERIFIED:** curriculum alignment and grade ranges of every widget (each says "not yet checked against CAPS").
 - **BLOCKED:** pilot curriculum content (blueprint D1); DBE licence terms; real-device testing.

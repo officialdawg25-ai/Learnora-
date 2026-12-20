@@ -2,38 +2,11 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Shapes } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import type { ReviewState } from '../../visual/widgets/Provenance'
-import type { View } from '../../visual/views/kit'
 
 // Widgets load only when a reviewer opens a preview. Until a specialist
 // approves a widget, this panel is the only place it can be seen: learners
-// have no route to it, and the database hides unapproved widgets from them.
-const EquationBalance=lazy(()=>import('../../visual/widgets/visual-EquationBalance'))
-const QuadraticTransformer=lazy(()=>import('../../visual/widgets/visual-QuadraticTransformer'))
-
-// Catalogue widgets: each view is its own small chunk, fetched on demand.
-const VIEWS:Record<string,()=>Promise<{default:View}>>={
- 'math.place_value':()=>import('../../visual/views/visual-placeValue'),
- 'math.number_line':()=>import('../../visual/views/visual-numberLine'),
- 'math.fraction_bars':()=>import('../../visual/views/visual-fractionBars'),
- 'math.area_perimeter':()=>import('../../visual/views/visual-areaPerimeter'),
- 'math.linear_function':()=>import('../../visual/views/visual-linearFunction'),
- 'math.pythagoras':()=>import('../../visual/views/visual-pythagoras'),
- 'math.unit_circle':()=>import('../../visual/views/visual-unitCircle'),
- 'phys.newton_first_law':()=>import('../../visual/views/visual-newtonFirstLaw'),
- 'phys.circuit_series_parallel':()=>import('../../visual/views/visual-circuits'),
- 'phys.transverse_wave':()=>import('../../visual/views/visual-waves'),
- 'phys.vertical_projectile':()=>import('../../visual/views/visual-verticalProjectile'),
- 'phys.density_float_sink':()=>import('../../visual/views/visual-density'),
- 'life.photosynthesis_limiting_factors':()=>import('../../visual/views/visual-photosynthesis'),
- 'life.monohybrid_cross':()=>import('../../visual/views/visual-punnett'),
- 'life.population_growth':()=>import('../../visual/views/visual-populationGrowth'),
- 'life.surface_area_volume':()=>import('../../visual/views/visual-surfaceVolume'),
- 'geo.longitude_time':()=>import('../../visual/views/visual-timeZones'),
- 'geo.map_scale':()=>import('../../visual/views/visual-mapScale'),
- 'geo.gradient':()=>import('../../visual/views/visual-gradient'),
- 'geo.sun_angle_day_length':()=>import('../../visual/views/visual-sunAngle'),
-}
-const HOSTS:Record<string,ReturnType<typeof lazy>>=Object.fromEntries(Object.entries(VIEWS).map(([k,load])=>[k,lazy(async()=>{const [{default:view},{default:Host}]=await Promise.all([load(),import('../../visual/widgets/WidgetHost')]);return {default:(p:{status:ReviewState})=><Host view={view} status={p.status}/>}})]))
+// get a widget only through "Show me", and the database hides unapproved ones.
+const VisualWidget=lazy(()=>import('../../visual/VisualWidget'))
 type Review={decision:string;reviewer:string|null;cited_source:string;notes:string|null;created_at:string}
 type Template={id:string;subject:string|null;grade_min:number|null;grade_max:number|null;title:string|null;template_key:string;semver:string;review_status:ReviewState;assumptions:string[];bundle_kb:number;competencies:number;checklist_items:string[];created_by:string|null;reviews:Review[]}
 
@@ -47,20 +20,11 @@ const ITEM_TEXT:Record<string,string>={
  accessibility:'Works with keyboard only, and the text description is accurate',
  fallback:'"Text only" mode teaches the same idea without the picture',
 }
-const PREVIEW_PARAMS:Record<string,Record<string,number>>={
- 'math.equation_balance':{a:2,b:3,c:0,d:11},
- 'math.quadratic_transformer':{a:2,p:-1,q:-8},
-}
 const SUBJECTS:Array<[string,string]>=[['mathematics','Mathematics'],['physical_sciences','Physical Sciences'],['life_sciences','Life Sciences'],['geography','Geography']]
 const DECISION_TEXT:Record<string,string>={approve:'Approved',request_changes:'Changes requested',withdraw:'Withdrawn'}
 
 function Preview({t}:{t:Template}){
- const params=PREVIEW_PARAMS[t.template_key]
- if(t.template_key==='math.equation_balance')return <EquationBalance params={params as {a:number;b:number;c:number;d:number}} status={t.review_status}/>
- if(t.template_key==='math.quadratic_transformer')return <QuadraticTransformer params={params as {a:number;p:number;q:number}} status={t.review_status}/>
- const Host=HOSTS[t.template_key]
- if(Host)return <Host status={t.review_status}/>
- return <p className="form-hint">No preview is built into this version of the app for {t.template_key}.</p>
+ return <Suspense fallback={<p className="form-hint" role="status">Loading the widget…</p>}><VisualWidget templateKey={t.template_key} status={t.review_status}/></Suspense>
 }
 
 /** Specialist review of visual widgets. The database enforces visual:review,

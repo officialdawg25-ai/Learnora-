@@ -16,7 +16,7 @@ const feats=[{code:'ai.tutor.message',name:'AI learning companion'},{code:'learn
 const ents={plans:['learner_free'],features:{'ai.tutor.message':{allowed:true,plan_name:'Learner Free',limit:15,used:4,remaining:11,period:'day'}}};
 const session={access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'learner@test.invalid',user_metadata:{display_name:'Test Learner'},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
 const soon=new Date(Date.now()+5*60000).toISOString(), later=new Date(Date.now()+65*60000).toISOString();
-const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[]; const exam={submitted:false,examined:false,body:null};
+const calls=[]; const interventions=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[]; const exam={submitted:false,examined:false,body:null};
 (async()=>{
  const b=await chromium.launch(); const errors=[];
  const p=await b.newPage({viewport:{width:1280,height:900}});
@@ -53,7 +53,8 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
   if(path.endsWith('/rpc/submit_assessment_attempt'))return j({attempt_id:'att1',attempt_number:1,status:'graded',score:0,feedback:{marking:'deterministic_objective'}});
   if(path.endsWith('/rpc/attempt_question_results'))return j({attempt_id:'att1',hidden:false,questions:[{question_id:'qa',position:0,prompt:'What is -3 - (-5)?',type:'multiple_choice',correct:false,topic:'Integer operations',competency_id:'i1',can_check_prerequisites:true}]});
   if(path.endsWith('/rpc/prerequisite_check_start'))return j({session_id:'s2',status:'completed',items_asked:0,max_items:3,mode:'prerequisite_check'});
-  if(path.endsWith('/rpc/log_intervention'))return j('iv1');
+  if(path.endsWith('/rpc/log_intervention')){interventions.push(JSON.parse(route.request().postData()||'{}'));return j('iv1');}
+  if(path.endsWith('/rpc/visuals_for_competency'))return j([{template_key:'math.number_line',semver:'0.1.0',teaching_modes:['visual','interactive'],provenance_class:'programmatic_diagram',min_device_tier:0,preset:{start:-3,change:5}}]);
   if(path.endsWith('/rpc/memory_forge_due'))return j({due:[{competency_id:'i1',topic:'Integer operations',due_on:new Date().toISOString().slice(0,10),repetitions:1,question:{id:'qf',type:'numeric',prompt:'Work out 7 - (-2)',options:null}}],due_count:1,scheduled_count:3,next_due_on:null});
   if(path.endsWith('/rpc/practice_answer')){practice.push(JSON.parse(route.request().postData()||'{}'));return j({correct:true,duplicate:false,competency_id:'i1',topic:'Integer operations',next_review_on:new Date(Date.now()+3*86400000).toISOString().slice(0,10),misconception:null});}
   if(path.endsWith('/rpc/my_exam_papers'))return j([{id:'pp1',title:'Demo algebra paper',subject:'Mathematics',grade_band:'Demo',exam_body:null,exam_year:null,exam_session:null,paper_number:'1',rights_status:'original',source_url:null,duration_minutes:60,items:2,total_marks:5,attempts:[]},{id:'pp2',title:'Official paper (link)',subject:'Mathematics',grade_band:null,exam_body:'Demo body',exam_year:2025,exam_session:null,paper_number:null,rights_status:'link_only',source_url:'https://example.org/paper.pdf',duration_minutes:null,items:0,total_marks:null,attempts:[]}]);
@@ -117,7 +118,12 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  await p.getByRole('button',{name:'Why am I wrong?'}).click(); await p.waitForTimeout(1500);
  at=await p.innerText('main');
  expect('prerequisite check shows where to start', calls.some(c=>c.endsWith('/rpc/prerequisite_check_start')) && /Start here/.test(at));
+ await p.getByRole('button',{name:'Show me visually'}).click(); await p.locator('.vw svg.vw-stage').waitFor({timeout:10000}).catch(()=>{});
+ at=await p.innerText('main');
+ expect('show me opens the approved picture at its preset and logs it', /-3 \+ 5 = 2/.test(at) && interventions.some(b=>b.p_type==='show_me_visual'&&b.p_competency==='i1'&&b.p_source==='visual:math.number_line@0.1.0'), interventions);
+ expect('show me picture is labelled as not an official DBE illustration', /Not an official DBE illustration/.test(at));
  await p.getByRole('button',{name:'Explain it another way'}).click(); await p.waitForTimeout(1500);
+ expect('explain another way is logged as an approach', interventions.some(b=>b.p_type==='explain_another_way'&&b.p_competency==='i1'));
  expect('explain another way opens AI with the question only', new URL(p.url()).pathname==='/learner/ai' && /Question: What is -3 - \(-5\)\?/.test(await p.inputValue('.ai-composer textarea')) && !/Test Learner|learner@test/.test(await p.inputValue('.ai-composer textarea')));
  // Offline: saved course opens without a connection; completion and practice queue and sync later.
  await nav('My learning');
