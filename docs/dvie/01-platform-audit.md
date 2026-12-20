@@ -1,5 +1,7 @@
 # Deliverable 1 — Existing Learnora platform audit (evidence-based)
 
+> **Correction (20 Dec 2026, later the same day).** This audit covers `staging/learnora-platform-v1` only. The statement that the 16 Dec migrations and four functions "exist on no branch" is **wrong**: they are on `claude/stoic-clarke-ko83zo`. That branch also already has a PWA shell, a Capacitor Android project, routing with deep links, e2e tests and a curriculum-graph migration (not yet applied). The ABSENT findings for PWA, Android, routing and tests are true of staging, not of that branch. Migrations and functions are now reconciled with the live project; see [00-reconciliation-2026-12-20.md](./00-reconciliation-2026-12-20.md).
+
 **Audited:** 20 December 2026
 **Repository:** `officialdawg25-ai/Learnora-`
 **Branch audited:** `staging/learnora-platform-v1` (head `343bff2`, 259 commits), merged into the working branch `claude/relaxed-carson-mke8me` for this work.

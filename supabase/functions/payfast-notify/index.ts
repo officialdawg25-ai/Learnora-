@@ -19,7 +19,8 @@ Deno.serve(async(req:Request)=>{
  const merchantPaymentId=params.get("m_payment_id")??"";
  const providerReference=params.get("pf_payment_id")??"";
  if(!merchantPaymentId||!providerReference)return json(400,{error:"Missing payment references"});
- const validation=await fetch("https://sandbox.payfast.co.za/eng/query/validate",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:raw});
+ const validationUrl="https://sandbox.payfast.co.za/eng/query/validate";
+ const validation=await fetch(validationUrl,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:raw});
  const validationText=(await validation.text()).trim();
  if(!validation.ok||validationText!=="VALID")return json(400,{error:"PayFast server validation failed"});
  const admin=createClient(url,service);

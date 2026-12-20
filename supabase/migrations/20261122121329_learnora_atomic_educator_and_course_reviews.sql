@@ -51,8 +51,8 @@ as $function$
 declare
  v_course_id uuid;
  v_next_status text;
- v_module_count bigint;
- v_lesson_count bigint;
+ v_module_count integer;
+ v_lesson_count integer;
 begin
  if p_decision is null or p_decision not in ('approved','changes_requested','rejected') then
   raise exception 'Invalid publication decision' using errcode='22023';

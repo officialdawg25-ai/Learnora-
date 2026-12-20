@@ -3,6 +3,8 @@
 **Stage:** audit and architecture only (Part 15 of the brief). No application code, database or deployment was changed.
 **Date:** 20 December 2026 · **Audited branch:** `staging/learnora-platform-v1` (merged into `claude/relaxed-carson-mke8me`)
 
+> **Update 20 Dec 2026:** migrations and functions are reconciled with the live project ([00-reconciliation-2026-12-20.md](./00-reconciliation-2026-12-20.md)). The audit missed the branch `claude/stoic-clarke-ko83zo`, which already contains a PWA, Android, routing, tests and an overlapping curriculum-graph migration. The DVIE roadmap must be re-based on that work before Phase 0 starts.
+
 ## Deliverable map
 
 | # | Deliverable | Where |

@@ -20,8 +20,9 @@ Deno.serve(async(req:Request)=>{
  const validation=await fetch("https://sandbox.payfast.co.za/eng/query/validate",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:raw});
  if(!validation.ok||(await validation.text()).trim()!=="VALID")return json(400,{error:"PayFast server validation failed"});
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- const {data:payment,error}=await admin.from("family_tuition_payments").select("id,amount_minor,currency,status").eq("id",paymentId).maybeSingle();
+ const {data:payment,error}=await admin.from("family_tuition_payments").select("id,amount_minor,currency,status,provider_reference").eq("id",paymentId).maybeSingle();
  if(error||!payment)return json(404,{error:"Payment reference not found"});
+ if((params.get("m_payment_id")??"")!==payment.provider_reference)return json(400,{error:"Merchant payment reference mismatch"});
  const gross=Math.round(Number(params.get("amount_gross"))*100);
  if(gross!==Number(payment.amount_minor)||payment.currency!=="ZAR")return json(400,{error:"Payment amount or currency mismatch"});
  if(status!=="COMPLETE"){
