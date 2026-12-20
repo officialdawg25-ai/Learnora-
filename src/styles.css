@@ -1031,3 +1031,6 @@ body{background:var(--paper);color:var(--ink)}
 @media(max-width:760px){.access-panel{grid-template-columns:1fr}}
 .question-topic{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--muted)}
 .question-topic select{min-height:36px;max-width:100%;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
+
+/* Data saver: no decorative motion. */
+html[data-data-saver="on"] *,html[data-data-saver="on"] *::before,html[data-data-saver="on"] *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowUp, BookOpen, BrainCircuit, LoaderCircle, Sparkles } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -16,6 +16,7 @@ export default function LearnoraAssistant({role='learner'}:{role?:'learner'|'edu
  const [draft,setDraft]=useState('')
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
+ useEffect(()=>{try{const p=sessionStorage.getItem('learnora.assistant.prefill');if(p){sessionStorage.removeItem('learnora.assistant.prefill');setDraft(p)}}catch{/* storage unavailable */}},[])
  async function send(event:FormEvent<HTMLFormElement>){
   event.preventDefault();const message=draft.trim();if(!message||busy||!supabase)return
   setDraft('');setError('');setMessages(old=>[...old,{role:'user',content:message}]);setBusy(true)
