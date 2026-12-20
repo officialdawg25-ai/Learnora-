@@ -3,6 +3,7 @@ import { ShieldCheck, CheckCircle2, FileSearch, Building2, GraduationCap, AlertT
 import { supabase } from '../../lib/supabase'
 import AccessAndAiPanels from './AccessAndAiPanels'
 import CurriculumPanel from './CurriculumPanel'
+import VisualReviewPanel from './VisualReviewPanel'
 type QueueItem=Record<string,any>
 type Dashboard={educator_verifications:QueueItem[];publication_reviews:QueueItem[];guardian_requests:QueueItem[];institutions:QueueItem[];refunds:QueueItem[];safeguarding_cases:QueueItem[];competency_evidence:QueueItem[];opportunities:QueueItem[];knowledge_sources:QueueItem[]}
 const empty:Dashboard={educator_verifications:[],publication_reviews:[],guardian_requests:[],institutions:[],refunds:[],safeguarding_cases:[],competency_evidence:[],opportunities:[],knowledge_sources:[]}
@@ -63,6 +64,7 @@ export default function PlatformAdminWorkspace({onNotice}:{onNotice:(s:string)=>
     {dashboard.opportunities.length===0?<p className="form-hint">No opportunities are awaiting publication.</p>:dashboard.opportunities.map(x=><article className="admin-row" key={x.id}><div><strong>{x.title}</strong><small>{x.provider_name} · {x.verification_source}</small><a href={x.source_url} target="_blank" rel="noreferrer">Review source</a></div><div className="admin-actions"><Action label="Publish" action={()=>void act(x.id,{action:'opportunity_publish',opportunity_id:x.id})}/></div></article>)}
    </section>
    <CurriculumPanel onNotice={onNotice}/>
+   <VisualReviewPanel onNotice={onNotice}/>
    <AccessAndAiPanels onNotice={onNotice}/>
    <section className="studio-panel admin-queue"><div className="panel-heading"><div><p className="eyebrow">TRUST AND SAFETY</p><h2>Safeguarding cases</h2></div><AlertTriangle size={22}/></div>
     {dashboard.safeguarding_cases.length===0?<p className="form-hint">No open safeguarding cases are assigned to this permission set.</p>:dashboard.safeguarding_cases.map(x=><article className="admin-row" key={x.id}><div><strong>{x.category.replace('_',' ')} · {x.severity}</strong><small>{x.description}</small></div><div className="admin-actions"><Action label="Triage" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'triage'})}/><Action label="Investigate" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'investigating'})}/><Action label="Resolve" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'resolved',notes:'Resolved by authorised safeguarding reviewer.'})}/></div></article>)}

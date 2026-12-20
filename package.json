@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test \"tests/unit/**/*.test.ts\"",
     "check:bundle": "node scripts/check-bundle-budget.mjs",
-    "test:e2e": "node tests/e2e/logo-pieces.cjs && node tests/e2e/mocked-flows.cjs"
+    "test:e2e": "node tests/e2e/logo-pieces.cjs && node tests/e2e/mocked-flows.cjs && node tests/e2e/visual-widgets.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
@@ -25,6 +25,7 @@
     "@types/react": "19.1.8",
     "@types/react-dom": "19.1.7",
     "@vitejs/plugin-react": "4.7.0",
+    "axe-core": "^4.14.1",
     "playwright": "^1.63.0",
     "typescript": "5.8.3",
     "vite": "6.4.6"

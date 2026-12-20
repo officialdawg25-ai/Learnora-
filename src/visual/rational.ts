@@ -65,3 +65,16 @@ export function exactSqrt(a: Fraction): Fraction | null {
   const rd = Math.round(Math.sqrt(a.d));
   return rn * rn === a.n && rd * rd === a.d ? frac(rn, rd) : null;
 }
+
+/** Parses learner input such as "3", "-2", "1/2" or "0.25". Returns null when it is not a number. */
+export function parseFraction(text: string): Fraction | null {
+  const t = text.trim().replace(/\u2212/g, '-');
+  const m = /^(-?\d{1,9})\s*\/\s*(-?\d{1,9})$/.exec(t);
+  try {
+    if (m) return frac(Number(m[1]), Number(m[2]));
+    if (/^-?\d{1,9}(\.\d{1,6})?$/.test(t)) return fromDecimal(Number(t));
+  } catch {
+    return null;
+  }
+  return null;
+}
