@@ -6,6 +6,8 @@ import { ENGINE_VERSION, buretteLevel, createLab, idealResults, replay, stepLab,
 import type { EngineEvent, HazardEvent, LabAction, LabState } from '../engine/types';
 import { CALC_FIELDS, PROCEDURES, autoRubric, checkCalculations, titresFromRecords } from '../learning/guide';
 import { clearAttempt, loadAttempt, newSeed, saveAttempt, type SavedAttempt } from '../learning/store';
+import { startRemote, submitForVerification } from '../learning/sync';
+import { supabase } from '../../lib/supabase';
 import { affordances, displayName, globalAffordances, type Affordance, type Target } from './affordances';
 import { MeniscusCloseUp } from './MeniscusCloseUp';
 import type { LabScene } from '../three/LabScene';
@@ -21,18 +23,34 @@ export default function ChemLabWorkspace({ userId }: { userId: string }) {
   const [expId, setExpId] = useState('CL-01');
   const [attempt, setAttempt] = useState<SavedAttempt | null>(null);
   const [saved, setSaved] = useState<Record<string, SavedAttempt | null>>({});
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  useEffect(() => { if (!supabase) return; void supabase.rpc('chemlab_my_assignments').then(({ data }) => setAssignments((data ?? []) as Assignment[])); }, []);
 
   useEffect(() => { void Promise.all(GUIDED.map(async (id) => [id, await loadAttempt(userId, id)] as const)).then((rows) => setSaved(Object.fromEntries(rows))); }, [userId, phase]);
 
-  const start = (resume: boolean) => {
+  const start = async (resume: boolean) => {
+    setStartError(null);
+    if (assignment) {
+      // Assigned practicals start on the server, which issues the seed.
+      const prevA = await loadAttempt(userId, `asg:${assignment.id}`);
+      if (resume && prevA && !prevA.submittedAt) { setAttempt(prevA); setPhase('lab'); return; }
+      const clientAttemptId = crypto.randomUUID(); const now = new Date().toISOString();
+      const r = await startRemote(assignment.experiment_id, clientAttemptId, newSeed(), assignment.id);
+      if (!r.ok || !r.data) { setStartError(r.message); return; }
+      const a: SavedAttempt = { experimentId: assignment.experiment_id, seed: Number(r.data.seed), actions: [], packVersion: PACK.version, engineVersion: ENGINE_VERSION, calcs: {}, conclusion: '', startedAt: now, savedAt: now, clientAttemptId, assignmentId: assignment.id, remoteId: String(r.data.attempt_id), hints: {}, storageKey: `asg:${assignment.id}`, hintPolicy: (assignment.hint_policy as SavedAttempt['hintPolicy']) ?? 'full' };
+      await saveAttempt(userId, a); setAttempt(a); setPhase('lab'); return;
+    }
     const prev = saved[expId];
     const now = new Date().toISOString();
-    const a: SavedAttempt = resume && prev && prev.packVersion === PACK.version ? prev : { experimentId: expId, seed: newSeed(), actions: [], packVersion: PACK.version, engineVersion: ENGINE_VERSION, calcs: {}, conclusion: '', startedAt: now, savedAt: now };
+    const a: SavedAttempt = resume && prev && prev.packVersion === PACK.version ? prev : { experimentId: expId, seed: newSeed(), actions: [], packVersion: PACK.version, engineVersion: ENGINE_VERSION, calcs: {}, conclusion: '', startedAt: now, savedAt: now, clientAttemptId: crypto.randomUUID(), hints: {} };
+    if (!a.clientAttemptId) a.clientAttemptId = crypto.randomUUID();
     setAttempt(a); setPhase('lab');
   };
 
-  if (phase === 'choose') return <Chooser saved={saved} onPick={(id) => { setExpId(id); setPhase('brief'); }} />;
-  if (phase === 'brief') return <Brief expId={expId} saved={saved[expId]} onBack={() => setPhase('choose')} onStart={start} />;
+  if (phase === 'choose') return <Chooser saved={saved} assignments={assignments} onPick={(id) => { setExpId(id); setAssignment(null); setPhase('brief'); }} onAssignment={(a) => { setExpId(a.experiment_id); setAssignment(a); setPhase('brief'); }} />;
+  if (phase === 'brief') return <Brief expId={expId} saved={assignment ? null : saved[expId]} assignment={assignment} error={startError} onBack={() => setPhase('choose')} onStart={(r) => void start(r)} />;
   if (phase === 'lab' && attempt) return <LabView userId={userId} attempt={attempt} onExit={() => setPhase('choose')} onReport={(a) => { setAttempt(a); setPhase('report'); }} />;
   if (phase === 'report' && attempt) return <Report userId={userId} attempt={attempt} onBack={() => setPhase('lab')} onDone={() => setPhase('choose')} onChange={setAttempt} />;
   return null;
@@ -42,12 +60,22 @@ function DraftNotice() {
   return <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content ({REVIEW_STATUS}). Scientific values and curriculum links are awaiting review by a chemistry educator. Results come from the ChemLab engine's validated models; some technique effects are educational approximations and are labelled as such.</p>;
 }
 
-function Chooser({ saved, onPick }: { saved: Record<string, SavedAttempt | null>; onPick: (id: string) => void }) {
+interface Assignment { id: string; class_name: string; experiment_id: string; opens_at: string; closes_at: string; hint_policy: string; assessed: boolean; instructions: string; attempt_status: string | null }
+
+function Chooser({ saved, assignments, onPick, onAssignment }: { saved: Record<string, SavedAttempt | null>; assignments: Assignment[]; onPick: (id: string) => void; onAssignment: (a: Assignment) => void }) {
   return <section className="cl-page">
     <p className="eyebrow"><span className="eyebrow-line" />LEARNORA CHEMLAB</p>
     <h1 className="cl-title">Virtual chemistry laboratory</h1>
     <p className="cl-lede">Walk up to the bench, collect apparatus from the cupboard, assemble it and run real procedures. Every reading comes from the simulation engine, and your technique changes your results.</p>
     <DraftNotice />
+    {assignments.length > 0 && <><h2 className="cl-subhead">Set by your teacher</h2><div className="cl-cards">
+      {assignments.map((a) => { const open = Date.now() >= Date.parse(a.opens_at) && Date.now() <= Date.parse(a.closes_at); return <button key={a.id} className="cl-card" disabled={!open || !EXPERIMENTS[a.experiment_id]} onClick={() => onAssignment(a)}>
+        <span className="cl-card-tag">{a.class_name} · {a.assessed ? 'Assessed practical' : 'Practice'}</span>
+        <strong>{EXPERIMENTS[a.experiment_id]?.title ?? a.experiment_id}</strong>
+        <span className="cl-card-aim">{a.instructions || EXPERIMENTS[a.experiment_id]?.aim}</span>
+        <span className="cl-card-foot">{a.attempt_status ? a.attempt_status.replace('_', ' ') : open ? `Due ${new Date(a.closes_at).toLocaleDateString()}` : 'Not open'}<ChevronRight size={14} /></span>
+      </button>; })}
+    </div><h2 className="cl-subhead">Practise on your own</h2></>}
     <div className="cl-cards">
       {GUIDED.map((id) => { const e = EXPERIMENTS[id]; const s = saved[id]; return <button key={id} className="cl-card" onClick={() => onPick(id)}>
         <span className="cl-card-tag">{e.mode === 'guided' ? `Guided · Grade ${e.curriculum.grade}` : 'Explore'}</span>
@@ -58,7 +86,7 @@ function Chooser({ saved, onPick }: { saved: Record<string, SavedAttempt | null>
   </section>;
 }
 
-function Brief({ expId, saved, onBack, onStart }: { expId: string; saved: SavedAttempt | null | undefined; onBack: () => void; onStart: (resume: boolean) => void }) {
+function Brief({ expId, saved, assignment, error, onBack, onStart }: { expId: string; saved: SavedAttempt | null | undefined; assignment: Assignment | null; error: string | null; onBack: () => void; onStart: (resume: boolean) => void }) {
   const e = EXPERIMENTS[expId];
   return <section className="cl-page">
     <button className="text-button" onClick={onBack}><ArrowLeft size={14} /> All experiments</button>
@@ -77,7 +105,10 @@ function Brief({ expId, saved, onBack, onStart }: { expId: string; saved: SavedA
         <p className="tiny">Curriculum: {e.curriculum.note}</p>
       </div>
     </div>
+    {assignment && <p className="cl-draft">Set by your teacher for {assignment.class_name}. {assignment.assessed ? 'This is an assessed practical: the unknown values are issued by the server and your attempt is verified when you submit.' : ''} {assignment.hint_policy === 'none' ? 'Hints are switched off.' : assignment.hint_policy === 'limited' ? 'Only the first hint levels are available.' : ''} You need to be online to start.</p>}
+    {error && <p className="cl-draft" role="alert">{error}</p>}
     <div className="cl-actions-row">
+      {assignment && <button className="button" onClick={() => onStart(true)}>Resume</button>}
       {saved && !saved.submittedAt && saved.packVersion === PACK.version && <button className="button button-dark" onClick={() => onStart(true)}>Resume attempt</button>}
       <button className={`button ${saved && !saved.submittedAt ? '' : 'button-dark'}`} onClick={() => onStart(false)}>{saved ? 'Start a new attempt' : 'Enter the laboratory'}</button>
     </div>
@@ -100,7 +131,9 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const [amount, setAmount] = useState(0);
   const [closeUp, setCloseUp] = useState<string | null>(null);
   const [panel, setPanel] = useState<'actions' | 'notebook' | 'guide'>('actions');
-  const [hintLevel, setHintLevel] = useState<Record<string, number>>({});
+  const [hintLevel, setHintLevelState] = useState<Record<string, number>>(() => attempt.hints ?? {});
+  const hintsRef = useRef(hintLevel);
+  const setHintLevel = (f: (m: Record<string, number>) => Record<string, number>) => { const next = f(hintsRef.current); hintsRef.current = next; setHintLevelState(next); persist(actionsRef.current); };
   const [findings, setFindings] = useState<Extract<EngineEvent, { kind: 'apparatus' }>['findings'] | null>(null);
   const toastId = useRef(0);
   const stateRef = useRef(state); stateRef.current = state;
@@ -126,7 +159,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   useEffect(() => { sceneRef.current?.setState(state); }, [state]);
 
   const persist = useCallback((actions: LabAction[]) => {
-    const a: SavedAttempt = { ...attempt, actions, savedAt: new Date().toISOString() };
+    const a: SavedAttempt = { ...attempt, actions, hints: hintsRef.current, savedAt: new Date().toISOString() };
     void saveAttempt(userId, a);
     return a;
   }, [attempt, userId]);
@@ -226,7 +259,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
         </ol>
         {findings && <div className="cl-findings"><h3>Apparatus check <button className="icon-button" onClick={() => setFindings(null)} aria-label="Close"><X size={14} /></button></h3>
           {findings.length === 0 ? <p className="ok"><Check size={14} /> Everything needed is in place.</p> : findings.map((f) => <Finding key={f.code} f={f} />)}</div>}
-        <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button>{exp.mode === 'guided' && <button className="button button-dark small" onClick={toReport}>Write up results</button>}</div>
+        <div className="cl-panel-foot">{!attempt.assignmentId && <button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button>}{exp.mode === 'guided' && <button style={{ marginLeft: 'auto' }} className="button button-dark small" onClick={toReport}>Write up results</button>}</div>
       </div>}
 
       {panel === 'guide' && <div className="cl-panel-body">
@@ -234,7 +267,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
           <span className="cl-step-mark">{stepDone[i] ? <Check size={13} /> : i + 1}</span>
           <div><strong>{s.title}</strong>
             {i === current && <>{s.hints.slice(0, lvl).map((h, k) => <p key={k} className="cl-hint"><Lightbulb size={12} /> {h}</p>)}
-              {lvl < 4 && <button className="text-button" onClick={() => setHintLevel((m) => ({ ...m, [s.id]: lvl + 1 }))}><HelpCircle size={13} /> {lvl === 0 ? 'I need a hint' : lvl === 3 ? 'Show me exactly what to do' : 'More help'}</button>}</>}
+              {lvl < (attempt.hintPolicy === 'none' ? 0 : attempt.hintPolicy === 'limited' ? 2 : 4) && <button className="text-button" onClick={() => setHintLevel((m) => ({ ...m, [s.id]: lvl + 1 }))}><HelpCircle size={13} /> {lvl === 0 ? 'I need a hint' : lvl === 3 ? 'Show me exactly what to do' : 'More help'}</button>}</>}
           </div></li>; })}</ol>
         <p className="tiny">Hints are recorded with your attempt so your educator can see where you needed help.</p>
       </div>}
@@ -310,9 +343,16 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
   const ideal = idealResults(PACK, state);
   const titres = titresFromRecords(state);
 
+  const [sync, setSync] = useState<{ kind: string; message: string } | null>(attempt.serverStatus ? { kind: attempt.serverStatus, message: attempt.serverStatus === 'verified' ? 'Verified by the server.' : 'The server could not verify this attempt.' } : null);
+  const [syncing, setSyncing] = useState(false);
+  const verify = async (a: SavedAttempt) => {
+    setSyncing(true);
+    try { const r = await submitForVerification(userId, a); setSync({ kind: r.kind, message: r.message }); onChange(r.attempt); } finally { setSyncing(false); }
+  };
   const save = (submit: boolean) => {
     const a: SavedAttempt = { ...attempt, calcs: parsed, conclusion, savedAt: new Date().toISOString(), ...(submit ? { submittedAt: new Date().toISOString() } : {}) };
     void saveAttempt(userId, a); onChange(a);
+    if (submit) void verify(a);
   };
   const auto = rubric.filter((r) => r.awarded !== null); const autoMax = auto.reduce((s, r) => s + r.marks, 0); const autoGot = auto.reduce((s, r) => s + (r.awarded ?? 0), 0);
 
@@ -334,6 +374,8 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
     <textarea className="cl-conclusion" rows={5} disabled={submitted} value={conclusion} onChange={(e) => setConclusion(e.target.value)} placeholder="State your result, justify your indicator choice and explain how each source of error would affect it." />
     {!submitted ? <div className="cl-actions-row"><button className="button" onClick={() => save(false)}>Save draft</button><button className="button button-dark" onClick={() => { if (window.confirm('Submit this report? You will not be able to change it.')) save(true); }}>Submit report</button></div>
       : <>
+        <div className={`cl-sync ${sync?.kind ?? 'local'}`} role="status">{syncing ? 'Sending your experiment to be verified…' : sync ? sync.message : 'Saved on this device.'}
+          {!syncing && (!sync || sync.kind === 'local') && <button className="text-button" onClick={() => void verify(attempt)}>Try verification again</button>}</div>
         <h2>Feedback</h2>
         <p className="muted">Automatically checked: {autoGot} / {autoMax} marks. Remaining criteria are marked by your educator.</p>
         <table className="cl-table"><thead><tr><th>Criterion</th><th>Marks</th><th>Evidence</th></tr></thead><tbody>{rubric.map((r) => <tr key={r.id}><td>{r.description}</td><td>{r.awarded === null ? `– / ${r.marks}` : `${r.awarded} / ${r.marks}`}</td><td>{r.evidence}</td></tr>)}</tbody></table>

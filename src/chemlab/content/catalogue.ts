@@ -3,8 +3,8 @@
 // reviewer against the cited reference before the pack is published
 // (docs/chemlab/04-science.md §8.3 and §12.4, gate G5).
 
-import type { EquipmentDef, SoluteDef, SubstanceDef, HazardEvent } from '../engine/types';
-import { molarMass } from '../engine/stoichiometry';
+import type { EquipmentDef, SoluteDef, SubstanceDef, HazardEvent } from '../engine/types.ts';
+import { molarMass } from '../engine/stoichiometry.ts';
 
 export const PACK_VERSION = '0.1.0-draft';
 export const REVIEW_STATUS = 'draft' as const;

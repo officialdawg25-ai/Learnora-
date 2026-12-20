@@ -4,7 +4,7 @@
 // complete mixing, indicator amounts negligible.
 // Valid range: total analytical concentrations 1e-5 to 1 mol/L.
 
-import { bisect } from './core';
+import { bisect } from './core.ts';
 
 export const KW = 1.0e-14;
 

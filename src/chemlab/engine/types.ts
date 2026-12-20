@@ -1,8 +1,8 @@
 // ChemLab engine contracts. The presentation layer (3D lab) renders
 // LabState and dispatches LabAction; it never computes a scientific outcome.
 
-import type { IndicatorId } from './acidbase';
-import type { RngState } from './core';
+import type { IndicatorId } from './acidbase.ts';
+import type { RngState } from './core.ts';
 
 export type Id = string;
 export type ModelLevel = 1 | 2 | 3;

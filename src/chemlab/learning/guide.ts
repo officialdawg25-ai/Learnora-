@@ -2,9 +2,9 @@
 // Educational intelligence: it reads engine state and the learner's own records;
 // it never changes scientific results. Step completion is detected from state.
 
-import type { Pack } from '../engine/lab';
-import { validateTitration } from '../engine/lab';
-import type { LabState } from '../engine/types';
+import type { Pack } from '../engine/lab.ts';
+import { validateTitration } from '../engine/lab.ts';
+import type { LabState } from '../engine/types.ts';
 
 export interface Step {
   id: string; title: string;

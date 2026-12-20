@@ -7,7 +7,11 @@ import type { LabAction } from '../engine/types';
 export interface SavedAttempt {
   experimentId: string; seed: number; actions: LabAction[]; packVersion: string; engineVersion: string;
   calcs: Record<string, number | null>; conclusion: string; startedAt: string; savedAt: string;
-  submittedAt?: string; syncedAt?: string; remoteId?: string;
+  submittedAt?: string; syncedAt?: string; remoteId?: string; serverStatus?: string;
+  clientAttemptId: string; assignmentId?: string; hints?: Record<string, number>;
+  /** Storage key override (assigned practicals are stored per assignment). */
+  storageKey?: string;
+  hintPolicy?: 'full' | 'limited' | 'none';
 }
 
 const DB = 'learnora-chemlab'; const STORE = 'attempts';
@@ -37,7 +41,7 @@ export async function loadAttempt(userId: string, experimentId: string): Promise
 }
 
 export async function saveAttempt(userId: string, a: SavedAttempt): Promise<boolean> {
-  try { await tx('readwrite', (s) => s.put(a, key(userId, a.experimentId))); return true; } catch { return false; }
+  try { await tx('readwrite', (s) => s.put(a, key(userId, a.storageKey ?? a.experimentId))); return true; } catch { return false; }
 }
 
 export async function clearAttempt(userId: string, experimentId: string): Promise<void> {

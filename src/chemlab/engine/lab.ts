@@ -2,9 +2,9 @@
 // stepLab(pack, state, action) → { state, events } is a pure function of its
 // inputs: the same pack, seed and action list always produce the same state.
 
-import { canonical, hash64, roundTo, seedRng, uniform } from './core';
-import { solvePH, mixedColour, type AcidBaseMixture, type Colour, type IndicatorId } from './acidbase';
-import type { ApparatusFinding, EngineEvent, EquipmentDef, HazardEvent, Instance, LabAction, LabState, Measurement, SoluteDef, SubstanceDef, VesselState } from './types';
+import { canonical, hash64, roundTo, seedRng, uniform } from './core.ts';
+import { solvePH, mixedColour, type AcidBaseMixture, type Colour, type IndicatorId } from './acidbase.ts';
+import type { ApparatusFinding, EngineEvent, EquipmentDef, HazardEvent, Instance, LabAction, LabState, Measurement, SoluteDef, SubstanceDef, VesselState } from './types.ts';
 
 export const ENGINE_VERSION = 'chemlab-engine/0.1.0';
 

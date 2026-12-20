@@ -68,6 +68,8 @@ jobs:
       - name: Shared PayFast helper copies are identical
         working-directory: supabase/functions
         run: cmp subscription-checkout/payfast.ts subscription-notify/payfast.ts
+      - name: ChemLab engine copies for server replay are identical
+        run: node scripts/chemlab/sync-shared.mjs --check
 
   e2e:
     runs-on: ubuntu-latest

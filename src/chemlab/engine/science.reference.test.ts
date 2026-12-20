@@ -1,9 +1,9 @@
 // Golden reference cases from docs/chemlab/04-science.md §12.3, computed by an
 // independent charge-balance solver (scripts/chemlab/reference/ph_reference.py).
 import { describe, expect, it } from 'vitest';
-import { solvePH, indicatorColour, acidAnionCharge, type AcidBaseMixture } from './acidbase';
-import { molarMass, parseFormula, checkBalance, limiting, dilute } from './stoichiometry';
-import { canonical, hash64, roundTo, seedRng, nextUint32 } from './core';
+import { solvePH, indicatorColour, acidAnionCharge, type AcidBaseMixture } from './acidbase.ts';
+import { molarMass, parseFormula, checkBalance, limiting, dilute } from './stoichiometry.ts';
+import { canonical, hash64, roundTo, seedRng, nextUint32 } from './core.ts';
 
 const mix = (p: Partial<AcidBaseMixture>): AcidBaseMixture => ({ strongAcidEq: 0, strongBaseEq: 0, weakAcids: [], weakBases: [], ...p });
 

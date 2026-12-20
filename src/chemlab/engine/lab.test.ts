@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PACK } from '../content/pack';
-import { createLab, idealResults, replay, stateHash, stepLab, validateTitration, vesselView } from './lab';
-import type { EngineEvent, LabAction, LabState } from './types';
+import { PACK } from '../content/pack.ts';
+import { createLab, idealResults, replay, stateHash, stepLab, validateTitration, vesselView } from './lab.ts';
+import type { EngineEvent, LabAction, LabState } from './types.ts';
 
 type Run = { state: LabState; events: EngineEvent[][] };
 
