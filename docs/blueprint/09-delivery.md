@@ -300,18 +300,18 @@ gantt
 | B-016 | Foundation Recovery path | I-05 | P0 | 1 | PARTIAL (works in CI; needs curriculum content) |
 | B-017 | Admin content review queue | AD-01 | P0 | 1 | VERIFIED (20 Dec: curriculum review panel) |
 | B-018 | Pilot content load (one subject band) | — | P0 | 1 | BLOCKED (D1) |
-| B-019 | Orchestrator routing plus minimal context builder | AG-01 | P1 | 2 | PROPOSED |
-| B-020 | CAS validator spike and integration | AG-02 | P0 | 2 | PROPOSED |
-| B-021 | Five signature controls | A-02 to A-06 | P0 | 2 | PROPOSED |
-| B-022 | Intervention log plus bandit | A-07 | P1 | 2 | PROPOSED |
-| B-023 | Prerequisite Detective | L-16 | P0 | 2 | PROPOSED |
-| B-024 | Memory Forge | L-05 | P1 | 2 | PROPOSED |
-| B-025 | IndexedDB layer, pack manager, `pack-build` | R-01 | P0 | 2 | PROPOSED |
-| B-026 | `sync_submit` plus offline e2e tests | R-01 | P0 | 2 | PROPOSED |
-| B-027 | Data saver and data meter | R-04 | P0 | 2 | PROPOSED |
-| B-028 | i18n layer plus Xitsonga glossary (Beta) | M-01, M-02 | P1 | 2 | PROPOSED |
-| B-029 | Parent Coach Card | G-01 | P1 | 2 | PROPOSED |
-| B-030 | Educator class insights on mastery | E-01 | P1 | 2 | PROPOSED |
+| B-019 | Orchestrator routing plus minimal context builder | AG-01 | P1 | 2 | DEFERRED (needs Cloudflare AI credentials; explain-another-way sends only the question text) |
+| B-020 | CAS validator spike and integration | AG-02 | P0 | 2 | PARTIAL (spike VERIFIED by 45 Deno tests; not yet wired into marking) |
+| B-021 | Five signature controls | A-02 to A-06 | P0 | 2 | PARTIAL (four deterministic controls VERIFIED; explain-another-way needs AI credentials) |
+| B-022 | Intervention log plus bandit | A-07 | P1 | 2 | VERIFIED (log and measured outcome; best-so-far rule, not a bandit yet) |
+| B-023 | Prerequisite Detective | L-16 | P0 | 2 | VERIFIED (applied to prod) |
+| B-024 | Memory Forge | L-05 | P1 | 2 | VERIFIED (applied to prod) |
+| B-025 | IndexedDB layer, pack manager, `pack-build` | R-01 | P0 | 2 | PARTIAL (client packs and precache VERIFIED; no server `pack-build` or storage bucket) |
+| B-026 | `sync_submit` plus offline e2e tests | R-01 | P0 | 2 | VERIFIED (applied to prod) |
+| B-027 | Data saver and data meter | R-04 | P0 | 2 | VERIFIED |
+| B-028 | i18n layer plus Xitsonga glossary (Beta) | M-01, M-02 | P1 | 2 | PARTIAL (layer and reviewed-glossary workflow done; Xitsonga BLOCKED on native-speaker reviewers) |
+| B-029 | Parent Coach Card | G-01 | P1 | 2 | PARTIAL (DB VERIFIED; screen not covered by e2e) |
+| B-030 | Educator class insights on mastery | E-01 | P1 | 2 | PARTIAL (DB VERIFIED; screen not covered by e2e) |
 
 ## 40. Acceptance criteria
 
