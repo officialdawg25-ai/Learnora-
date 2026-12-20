@@ -430,7 +430,7 @@ function apply(c: Ctx, a: LabAction): void {
     }
     case 'tare': {
       const bal = c.inst(a.balance); if (bal.equipment !== 'balance') refuse('Only the balance can be tared.');
-      bal.tareG = panMass(c, bal.id); return;
+      bal.tareG = panMass(c.s, bal.id); return;
     }
     case 'add-solid': {
       const jar = c.inst(a.substance); const to = c.inst(a.to); c.reachable(jar); c.reachable(to);
@@ -497,7 +497,7 @@ function apply(c: Ctx, a: LabAction): void {
         effects.unshift({ source: 'resolution', delta: displayed - (trueValue + parallax), note: `scale read to ${eq.reading.resolution} mL` });
         pushMeasurement(c, i.id, 'burette reading', 'mL', trueValue, displayed, effects);
       } else if (i.equipment === 'balance') {
-        const net = panMass(c, i.id) - (i.tareG ?? 0);
+        const net = panMass(c.s, i.id) - (i.tareG ?? 0);
         trueValue = net;
         const withCal = net + i.calibration;
         const displayed = roundTo(withCal, eq.reading.resolution);
@@ -565,9 +565,9 @@ function dissolve(c: Ctx, inst: Instance) {
   }
 }
 
-function panMass(c: Ctx, balanceId: string): number {
+function panMass(state: LabState, balanceId: string): number {
   let m = 0;
-  for (const i of Object.values(c.s.instances)) {
+  for (const i of Object.values(state.instances)) {
     if (i.location.kind === 'on-balance' && i.location.balance === balanceId) {
       m += i.equipment === 'weighing-boat' ? TECH.boatMassG : 0;
       m += Object.values(i.vessel?.solidsG ?? {}).reduce((a, b) => a + b, 0);
@@ -648,4 +648,23 @@ export function replay(pack: Pack, experimentId: string, seed: number, actions: 
   const hashes: string[] = [];
   for (const a of actions) { state = stepLab(pack, state, a).state; hashes.push(stateHash(state)); }
   return { state, hashes };
+}
+
+/** What a digital instrument's display shows right now (no measurement is recorded). */
+export function instrumentDisplay(pack: Pack, s: LabState, id: string): string | null {
+  const i = s.instances[id]; if (!i) return null;
+  const eq = pack.equipment[i.equipment];
+  if (i.equipment === 'balance') return roundTo(panMass(s, id) - (i.tareG ?? 0) + i.calibration, eq.reading!.resolution).toFixed(2) + ' g';
+  if (i.equipment === 'ph-meter') {
+    if (i.location.kind !== 'in-top') return '---';
+    const v = s.instances[i.location.vessel]?.vessel; const pH = v ? vesselPH(pack, v) : null;
+    return pH === null ? '---' : roundTo(pH + i.calibration, eq.reading!.resolution).toFixed(2);
+  }
+  return null;
+}
+
+/** Burette level in scale units, for drawing the meniscus close-up (the learner reads it themselves). */
+export function buretteLevel(pack: Pack, s: LabState, id: string): number | null {
+  const i = s.instances[id];
+  return i?.equipment === 'burette-50' && i.vessel ? buretteTrueReading(pack, i) : null;
 }

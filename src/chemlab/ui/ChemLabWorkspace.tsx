@@ -1,0 +1,347 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, ChevronRight, Hand, HelpCircle, Lightbulb, RotateCcw, ShieldAlert, X } from 'lucide-react';
+import { PACK } from '../content/pack';
+import { EXPERIMENTS, REVIEW_STATUS } from '../content/catalogue';
+import { ENGINE_VERSION, buretteLevel, createLab, idealResults, replay, stepLab, vesselView } from '../engine/lab';
+import type { EngineEvent, HazardEvent, LabAction, LabState } from '../engine/types';
+import { CALC_FIELDS, PROCEDURES, autoRubric, checkCalculations, titresFromRecords } from '../learning/guide';
+import { clearAttempt, loadAttempt, newSeed, saveAttempt, type SavedAttempt } from '../learning/store';
+import { affordances, displayName, globalAffordances, type Affordance, type Target } from './affordances';
+import { MeniscusCloseUp } from './MeniscusCloseUp';
+import type { LabScene } from '../three/LabScene';
+import './chemlab.css';
+
+type Phase = 'choose' | 'brief' | 'lab' | 'report';
+interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
+
+const GUIDED = ['CL-01', 'CL-02', 'EXPLORE'];
+
+export default function ChemLabWorkspace({ userId }: { userId: string }) {
+  const [phase, setPhase] = useState<Phase>('choose');
+  const [expId, setExpId] = useState('CL-01');
+  const [attempt, setAttempt] = useState<SavedAttempt | null>(null);
+  const [saved, setSaved] = useState<Record<string, SavedAttempt | null>>({});
+
+  useEffect(() => { void Promise.all(GUIDED.map(async (id) => [id, await loadAttempt(userId, id)] as const)).then((rows) => setSaved(Object.fromEntries(rows))); }, [userId, phase]);
+
+  const start = (resume: boolean) => {
+    const prev = saved[expId];
+    const now = new Date().toISOString();
+    const a: SavedAttempt = resume && prev && prev.packVersion === PACK.version ? prev : { experimentId: expId, seed: newSeed(), actions: [], packVersion: PACK.version, engineVersion: ENGINE_VERSION, calcs: {}, conclusion: '', startedAt: now, savedAt: now };
+    setAttempt(a); setPhase('lab');
+  };
+
+  if (phase === 'choose') return <Chooser saved={saved} onPick={(id) => { setExpId(id); setPhase('brief'); }} />;
+  if (phase === 'brief') return <Brief expId={expId} saved={saved[expId]} onBack={() => setPhase('choose')} onStart={start} />;
+  if (phase === 'lab' && attempt) return <LabView userId={userId} attempt={attempt} onExit={() => setPhase('choose')} onReport={(a) => { setAttempt(a); setPhase('report'); }} />;
+  if (phase === 'report' && attempt) return <Report userId={userId} attempt={attempt} onBack={() => setPhase('lab')} onDone={() => setPhase('choose')} onChange={setAttempt} />;
+  return null;
+}
+
+function DraftNotice() {
+  return <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content ({REVIEW_STATUS}). Scientific values and curriculum links are awaiting review by a chemistry educator. Results come from the ChemLab engine's validated models; some technique effects are educational approximations and are labelled as such.</p>;
+}
+
+function Chooser({ saved, onPick }: { saved: Record<string, SavedAttempt | null>; onPick: (id: string) => void }) {
+  return <section className="cl-page">
+    <p className="eyebrow"><span className="eyebrow-line" />LEARNORA CHEMLAB</p>
+    <h1 className="cl-title">Virtual chemistry laboratory</h1>
+    <p className="cl-lede">Walk up to the bench, collect apparatus from the cupboard, assemble it and run real procedures. Every reading comes from the simulation engine, and your technique changes your results.</p>
+    <DraftNotice />
+    <div className="cl-cards">
+      {GUIDED.map((id) => { const e = EXPERIMENTS[id]; const s = saved[id]; return <button key={id} className="cl-card" onClick={() => onPick(id)}>
+        <span className="cl-card-tag">{e.mode === 'guided' ? `Guided · Grade ${e.curriculum.grade}` : 'Explore'}</span>
+        <strong>{e.title}</strong><span className="cl-card-aim">{e.aim}</span>
+        <span className="cl-card-foot">{s ? (s.submittedAt ? 'Submitted' : `In progress · ${s.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
+      </button>; })}
+    </div>
+  </section>;
+}
+
+function Brief({ expId, saved, onBack, onStart }: { expId: string; saved: SavedAttempt | null | undefined; onBack: () => void; onStart: (resume: boolean) => void }) {
+  const e = EXPERIMENTS[expId];
+  return <section className="cl-page">
+    <button className="text-button" onClick={onBack}><ArrowLeft size={14} /> All experiments</button>
+    <h1 className="cl-title">{e.title}</h1>
+    <p className="cl-lede">{e.aim}</p>
+    <DraftNotice />
+    <div className="cl-brief-grid">
+      <div><h2>Objectives</h2><ul>{e.objectives.map((o) => <li key={o}>{o}</li>)}</ul><h2>Background</h2><ul>{e.background.map((o) => <li key={o}>{o}</li>)}</ul></div>
+      <div><h2>Safety</h2><ul className="cl-safety">{e.safety.map((o) => <li key={o}>{o}</li>)}</ul>
+        <h2>Controls</h2><ul className="cl-controls">
+          <li><b>Look:</b> drag with the mouse, or double-click the view for mouse-look (Esc to release). On touch, drag on the right.</li>
+          <li><b>Move:</b> W A S D or arrow keys. On touch, use the left side as a joystick.</li>
+          <li><b>Act:</b> aim at an item and choose from the action panel, or press 1–9. Use the item list to work without aiming.</li>
+          <li><b>Notebook:</b> press N. Your raw readings cannot be overwritten; record a correction instead.</li>
+        </ul>
+        <p className="tiny">Curriculum: {e.curriculum.note}</p>
+      </div>
+    </div>
+    <div className="cl-actions-row">
+      {saved && !saved.submittedAt && saved.packVersion === PACK.version && <button className="button button-dark" onClick={() => onStart(true)}>Resume attempt</button>}
+      <button className={`button ${saved && !saved.submittedAt ? '' : 'button-dark'}`} onClick={() => onStart(false)}>{saved ? 'Start a new attempt' : 'Enter the laboratory'}</button>
+    </div>
+  </section>;
+}
+
+// ---------------------------------------------------------------------------
+function LabView({ userId, attempt, onExit, onReport }: { userId: string; attempt: SavedAttempt; onExit: () => void; onReport: (a: SavedAttempt) => void }) {
+  const exp = EXPERIMENTS[attempt.experimentId];
+  const hostRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<LabScene | null>(null);
+  const [state, setState] = useState<LabState>(() => replay(PACK, attempt.experimentId, attempt.seed, attempt.actions).state);
+  const actionsRef = useRef<LabAction[]>([...attempt.actions]);
+  const [target, setTarget] = useState<Target>(null);
+  const [locked, setLocked] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [hazard, setHazard] = useState<HazardEvent | null>(null);
+  const [amountFor, setAmountFor] = useState<Affordance | null>(null);
+  const [amount, setAmount] = useState(0);
+  const [closeUp, setCloseUp] = useState<string | null>(null);
+  const [panel, setPanel] = useState<'actions' | 'notebook' | 'guide'>('actions');
+  const [hintLevel, setHintLevel] = useState<Record<string, number>>({});
+  const [findings, setFindings] = useState<Extract<EngineEvent, { kind: 'apparatus' }>['findings'] | null>(null);
+  const toastId = useRef(0);
+  const stateRef = useRef(state); stateRef.current = state;
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+    const id = ++toastId.current; setToasts((t) => [...t.slice(-3), { id, text, tone }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4200);
+  }, []);
+
+  // Scene lifecycle (three.js is loaded only when the lab opens).
+  useEffect(() => {
+    let alive = true; let scene: LabScene | null = null;
+    import('../three/LabScene').then(({ LabScene }) => {
+      if (!alive || !hostRef.current) return;
+      try {
+        scene = new LabScene(hostRef.current, PACK, { onTarget: (t) => setTarget(t), onSelect: (t) => setTarget(t), onLockChange: setLocked });
+        sceneRef.current = scene; scene.setState(stateRef.current);
+      } catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
+    }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
+    return () => { alive = false; scene?.dispose(); sceneRef.current = null; };
+  }, []);
+
+  useEffect(() => { sceneRef.current?.setState(state); }, [state]);
+
+  const persist = useCallback((actions: LabAction[]) => {
+    const a: SavedAttempt = { ...attempt, actions, savedAt: new Date().toISOString() };
+    void saveAttempt(userId, a);
+    return a;
+  }, [attempt, userId]);
+
+  const dispatch = useCallback((action: LabAction) => {
+    if (action.type === 'read' && stateRef.current.instances[action.instrument]?.equipment === 'burette-50' && closeUp !== action.instrument) { setCloseUp(action.instrument); return; }
+    const before = stateRef.current;
+    const { state: next, events } = stepLab(PACK, before, action);
+    actionsRef.current = [...actionsRef.current, action];
+    setState(next); persist(actionsRef.current);
+    const sc = sceneRef.current;
+    if (sc) {
+      if (action.type === 'pour' || action.type === 'pipette-deliver' || action.type === 'add-indicator' || action.type === 'transfer-solid') sc.gesture('pour', before.held ?? '');
+      if (action.type === 'swirl') sc.gesture('swirl', action.vessel);
+      if (action.type === 'burette-drop' || action.type === 'burette-run') sc.gesture('drop', action.burette);
+    }
+    for (const e of events) {
+      if (e.kind === 'refused') toast(e.reason, 'error');
+      else if (e.kind === 'hazard') { if (e.severity === 'notice') toast(e.what, 'warn'); else setHazard(e); }
+      else if (e.kind === 'observation') toast(e.text);
+      else if (e.kind === 'measurement' && e.measurement.instrument.startsWith('balance')) toast(`The balance shows ${e.measurement.displayedValue.toFixed(2)} g. Record it in your notebook (N).`, 'ok');
+      else if (e.kind === 'measurement' && e.measurement.quantity === 'pH') toast(`The pH meter shows ${e.measurement.displayedValue.toFixed(2)}.`, 'ok');
+      else if (e.kind === 'reaction') toast(`Reaction in the flask: ${e.equation}`, 'ok');
+      else if (e.kind === 'not-modelled') toast(e.message, 'warn');
+      else if (e.kind === 'apparatus') { setFindings(e.findings); setPanel('actions'); }
+    }
+  }, [closeUp, persist, toast]);
+
+  const list = useMemo(() => [...affordances(PACK, state, target), ...globalAffordances(state)], [state, target]);
+
+  const choose = useCallback((a: Affordance) => {
+    if (a.amount) { setAmountFor(a); setAmount(a.amount.initial); return; }
+    dispatch(a.build(0));
+  }, [dispatch]);
+
+  // Keyboard shortcuts: 1–9 choose an action, N notebook, G guide.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select') || amountFor || closeUp || hazard) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= 9 && list[n - 1]) { e.preventDefault(); choose(list[n - 1]); }
+      else if (e.key === 'n' || e.key === 'N') setPanel((p) => (p === 'notebook' ? 'actions' : 'notebook'));
+      else if (e.key === 'g' || e.key === 'G') setPanel((p) => (p === 'guide' ? 'actions' : 'guide'));
+      else if (e.key === 'f' || e.key === 'F' || e.key === 'Enter') { const p = list.find((x) => x.kind === 'primary') ?? list[0]; if (p && e.key !== 'Enter') choose(p); }
+    };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  }, [list, choose, amountFor, closeUp, hazard]);
+
+  const held = state.held ? state.instances[state.held] : null;
+  const tInst = target?.kind === 'instance' ? state.instances[target.id] : null;
+  const tView = tInst ? vesselView(PACK, state, tInst.id) : null;
+  const targetLabel = target ? (tInst ? displayName(PACK, tInst) : target.kind === 'slot' ? `Bench position ${target.slot}` : 'Apparatus cupboard') : null;
+  const steps = PROCEDURES[attempt.experimentId] ?? [];
+  const stepDone = steps.map((s) => s.done(state, PACK));
+  const current = stepDone.indexOf(false);
+  const reachable = Object.values(state.instances).filter((i) => i.location.kind !== 'worn' && i.location.kind !== 'broken' && i.location.kind !== 'hand');
+
+  const toReport = () => { const a = persist(actionsRef.current); onReport(a); };
+  const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; void clearAttempt(userId, attempt.experimentId); actionsRef.current = []; const s = createLab(PACK, attempt.experimentId, newSeed()); setState(s); attempt.seed = s.seed; attempt.actions = []; persist([]); };
+
+  return <div className={`cl-lab${state.ppe.includes('goggles') ? ' goggles' : ''}`}>
+    <div className="cl-viewport" ref={hostRef}>
+      {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the lab with the item list and action panel.</p></div>}
+      {locked && <div className="cl-crosshair" aria-hidden />}
+      <div className="cl-topbar">
+        <button className="cl-chip" onClick={onExit}><ArrowLeft size={14} /> Exit</button>
+        <span className="cl-exp-title">{exp.title}</span>
+        <span className={`cl-chip ${state.ppe.includes('goggles') ? 'ok' : 'warn'}`}><ShieldAlert size={14} /> {state.ppe.length ? state.ppe.join(', ') : 'No PPE'}</span>
+        {state.spills > 0 && <span className="cl-chip warn">Spill on bench</span>}
+      </div>
+      {targetLabel && <div className="cl-aim" role="status"><b>{targetLabel}</b>{tView && <span> · {tView.notModelled ?? `${tView.observation}${tView.volumeMl > 0 && !tInst?.stock ? ` · about ${tView.volumeMl < 10 ? tView.volumeMl.toFixed(1) : Math.round(tView.volumeMl)} mL` : ''}`}</span>}</div>}
+      <div className="cl-held"><Hand size={14} /> {held ? displayName(PACK, held) : 'Hands empty'}{held?.pipetteLoaded ? ' (filled to the mark)' : ''}</div>
+      <div className="cl-toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`cl-toast ${t.tone}`}>{t.text}</div>)}</div>
+    </div>
+
+    <aside className="cl-panel" aria-label="Laboratory controls">
+      <div className="cl-tabs" role="tablist">
+        <button role="tab" aria-selected={panel === 'actions'} className={panel === 'actions' ? 'active' : ''} onClick={() => setPanel('actions')}><Hand size={14} /> Actions</button>
+        {steps.length > 0 && <button role="tab" aria-selected={panel === 'guide'} className={panel === 'guide' ? 'active' : ''} onClick={() => setPanel('guide')}><Lightbulb size={14} /> Guide</button>}
+        <button role="tab" aria-selected={panel === 'notebook'} className={panel === 'notebook' ? 'active' : ''} onClick={() => setPanel('notebook')}><BookOpen size={14} /> Notebook</button>
+      </div>
+
+      {panel === 'actions' && <div className="cl-panel-body">
+        <label className="cl-field">Go to item
+          <select value={tInst?.id ?? ''} onChange={(e) => { const id = e.target.value; if (!id) return; sceneRef.current?.lookAt(id); setTarget({ kind: 'instance', id }); }}>
+            <option value="">Choose an item…</option>
+            {reachable.map((i) => <option key={i.id} value={i.id}>{displayName(PACK, i)}{i.location.kind === 'storage' ? ' (cupboard)' : ''}</option>)}
+          </select>
+        </label>
+        {held && <label className="cl-field">Put down at
+          <select value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (v === 'storage') dispatch({ type: 'return' }); else dispatch({ type: 'put', slot: v }); }}>
+            <option value="">Choose a place…</option>{['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8'].map((s) => <option key={s} value={s}>Bench {s}</option>)}<option value="storage">Back in the cupboard</option>
+          </select></label>}
+        <ol className="cl-actions">
+          {list.map((a, i) => <li key={a.id + i}><button className={a.kind === 'primary' ? 'primary' : ''} onClick={() => choose(a)}><kbd>{i < 9 ? i + 1 : ''}</kbd>{a.label}{a.amount ? '…' : ''}</button></li>)}
+          {list.length === 0 && <li className="cl-empty">Look at an item, a bench position or the cupboard to see what you can do.</li>}
+        </ol>
+        {findings && <div className="cl-findings"><h3>Apparatus check <button className="icon-button" onClick={() => setFindings(null)} aria-label="Close"><X size={14} /></button></h3>
+          {findings.length === 0 ? <p className="ok"><Check size={14} /> Everything needed is in place.</p> : findings.map((f) => <Finding key={f.code} f={f} />)}</div>}
+        <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button>{exp.mode === 'guided' && <button className="button button-dark small" onClick={toReport}>Write up results</button>}</div>
+      </div>}
+
+      {panel === 'guide' && <div className="cl-panel-body">
+        <ol className="cl-steps">{steps.map((s, i) => { const lvl = hintLevel[s.id] ?? 0; return <li key={s.id} className={stepDone[i] ? 'done' : i === current ? 'current' : ''}>
+          <span className="cl-step-mark">{stepDone[i] ? <Check size={13} /> : i + 1}</span>
+          <div><strong>{s.title}</strong>
+            {i === current && <>{s.hints.slice(0, lvl).map((h, k) => <p key={k} className="cl-hint"><Lightbulb size={12} /> {h}</p>)}
+              {lvl < 4 && <button className="text-button" onClick={() => setHintLevel((m) => ({ ...m, [s.id]: lvl + 1 }))}><HelpCircle size={13} /> {lvl === 0 ? 'I need a hint' : lvl === 3 ? 'Show me exactly what to do' : 'More help'}</button>}</>}
+          </div></li>; })}</ol>
+        <p className="tiny">Hints are recorded with your attempt so your educator can see where you needed help.</p>
+      </div>}
+
+      {panel === 'notebook' && <Notebook state={state} expId={attempt.experimentId} onRecord={(key, value, corrects) => dispatch({ type: 'record', key, value, corrects })} onObserve={(text) => dispatch({ type: 'observe', text })} />}
+    </aside>
+
+    {amountFor?.amount && <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={amountFor.label}>
+      <form className="cl-dialog" onSubmit={(e) => { e.preventDefault(); const a = amountFor; setAmountFor(null); dispatch(a.build(amount)); }}>
+        <h2>{amountFor.label}</h2>
+        <label className="cl-field">{amountFor.amount.label} ({amountFor.amount.unit})
+          <input type="number" autoFocus min={amountFor.amount.min} max={amountFor.amount.max} step={amountFor.amount.step} value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+          <input type="range" min={amountFor.amount.min} max={amountFor.amount.max} step={amountFor.amount.step} value={amount} onChange={(e) => setAmount(Number(e.target.value))} aria-hidden />
+        </label>
+        <div className="cl-actions-row"><button type="button" className="button" onClick={() => setAmountFor(null)}>Cancel</button><button className="button button-dark">Do it</button></div>
+      </form></div>}
+
+    {closeUp && <MeniscusCloseUp level={buretteLevel(PACK, state, closeUp) ?? 50} colour={vesselView(PACK, state, closeUp)?.colour} onCancel={() => setCloseUp(null)} onRead={(eyeOffset) => { const id = closeUp; dispatch({ type: 'read', instrument: id, eyeOffset }); setCloseUp(null); }} />}
+
+    {hazard && <div className="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="cl-hz-title">
+      <div className={`cl-dialog hazard ${hazard.severity}`}>
+        <h2 id="cl-hz-title"><ShieldAlert size={18} /> {hazard.severity === 'stop' ? 'Stop: safety incident' : 'Safety warning'}</h2>
+        <p><b>What happened.</b> {hazard.what}</p><p><b>Principle.</b> {hazard.principle}</p><p><b>Why it matters.</b> {hazard.why}</p>
+        <p><b>What to do instead.</b> {hazard.shouldHave}</p><p><b>How to recognise it next time.</b> {hazard.recognise}</p>
+        <div className="cl-actions-row"><button className="button button-dark" autoFocus onClick={() => setHazard(null)}>I understand</button></div>
+      </div></div>}
+  </div>;
+}
+
+function Finding({ f }: { f: { code: string; severity: string; message: string; hint: string; reveal: string } }) {
+  const [lvl, setLvl] = useState(0);
+  return <div className={`cl-finding ${f.severity}`}><p>{f.message}</p>{lvl >= 1 && <p className="cl-hint">{f.hint}</p>}{lvl >= 2 && <p className="cl-hint"><b>{f.reveal}</b></p>}
+    {lvl < 2 && <button className="text-button" onClick={() => setLvl(lvl + 1)}>{lvl === 0 ? 'Hint' : 'Show the fix'}</button>}</div>;
+}
+
+function Notebook({ state, expId, onRecord, onObserve }: { state: LabState; expId: string; onRecord: (k: string, v: number, corrects?: number) => void; onObserve: (t: string) => void }) {
+  const exp = EXPERIMENTS[expId];
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [obs, setObs] = useState('');
+  const byKey = (k: string) => state.records.filter((r) => r.key === k);
+  const groups = [...new Set(exp.dataKeys.map((d) => d.group ?? ''))];
+  const titres = titresFromRecords(state);
+  return <div className="cl-panel-body cl-notebook">
+    <p className="tiny">Raw readings are permanent. If you made a mistake, record a correction: both values are kept.</p>
+    {groups.map((g) => <fieldset key={g}><legend>{g || 'Data'}</legend>
+      {exp.dataKeys.filter((d) => (d.group ?? '') === g).map((d) => { const rec = byKey(d.key); const last = rec[rec.length - 1]; return <div key={d.key} className="cl-record">
+        <span className="cl-record-label">{d.label}{d.unit ? ` (${d.unit})` : ''}</span>
+        {rec.map((r, i) => <span key={r.seq} className={i < rec.length - 1 ? 'struck' : 'value'}>{r.value}</span>)}
+        <form onSubmit={(e) => { e.preventDefault(); const v = Number(drafts[d.key]); if (drafts[d.key] === undefined || drafts[d.key] === '' || !Number.isFinite(v)) return; onRecord(d.key, v, last?.seq); setDrafts((x) => ({ ...x, [d.key]: '' })); }}>
+          <input inputMode="decimal" aria-label={d.label} placeholder={last ? 'Correction' : 'Value'} value={drafts[d.key] ?? ''} onChange={(e) => setDrafts((x) => ({ ...x, [d.key]: e.target.value }))} />
+          <button className="text-button">{last ? 'Correct' : 'Record'}</button>
+        </form></div>; })}
+    </fieldset>)}
+    {titres.length > 0 && <table className="cl-table"><thead><tr><th>Titration</th><th>Initial</th><th>Final</th><th>Titre</th></tr></thead><tbody>{titres.map((t) => <tr key={t.n}><td>{t.n}</td><td>{t.initial?.toFixed(2) ?? '–'}</td><td>{t.final?.toFixed(2) ?? '–'}</td><td>{t.titre?.toFixed(2) ?? '–'}</td></tr>)}</tbody></table>}
+    <fieldset><legend>Observations</legend>
+      <ul className="cl-obs">{state.observations.slice(-12).map((o, i) => <li key={i} className={o.author}>{o.author === 'learner' ? 'You: ' : ''}{o.text}</li>)}</ul>
+      <form onSubmit={(e) => { e.preventDefault(); if (obs.trim()) { onObserve(obs); setObs(''); } }}><textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="What do you see?" aria-label="Write an observation" /><button className="text-button">Add observation</button></form>
+    </fieldset>
+    <fieldset><legend>Instrument log</legend><ul className="cl-obs">{state.measurements.slice(-8).map((m) => <li key={m.id}>{m.quantity}: read at step {m.seq}{m.instrument.startsWith('burette') ? ' (read the scale in the close-up)' : `: ${m.displayedValue} ${m.unit}`}</li>)}</ul></fieldset>
+  </div>;
+}
+
+// ---------------------------------------------------------------------------
+function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string; attempt: SavedAttempt; onBack: () => void; onDone: () => void; onChange: (a: SavedAttempt) => void }) {
+  const exp = EXPERIMENTS[attempt.experimentId];
+  const state = useMemo(() => replay(PACK, attempt.experimentId, attempt.seed, attempt.actions).state, [attempt]);
+  const [calcs, setCalcs] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(attempt.calcs).map(([k, v]) => [k, v === null ? '' : String(v)])));
+  const [conclusion, setConclusion] = useState(attempt.conclusion);
+  const parsed = Object.fromEntries(Object.entries(calcs).map(([k, v]) => [k, v === '' || !Number.isFinite(Number(v)) ? null : Number(v)]));
+  const checks = checkCalculations(attempt.experimentId, state, parsed);
+  const rubric = autoRubric(PACK, state, exp.rubric, checks);
+  const submitted = !!attempt.submittedAt;
+  const ideal = idealResults(PACK, state);
+  const titres = titresFromRecords(state);
+
+  const save = (submit: boolean) => {
+    const a: SavedAttempt = { ...attempt, calcs: parsed, conclusion, savedAt: new Date().toISOString(), ...(submit ? { submittedAt: new Date().toISOString() } : {}) };
+    void saveAttempt(userId, a); onChange(a);
+  };
+  const auto = rubric.filter((r) => r.awarded !== null); const autoMax = auto.reduce((s, r) => s + r.marks, 0); const autoGot = auto.reduce((s, r) => s + (r.awarded ?? 0), 0);
+
+  return <section className="cl-page cl-report">
+    <button className="text-button" onClick={onBack} disabled={submitted}><ArrowLeft size={14} /> Back to the bench</button>
+    <h1 className="cl-title">Report: {exp.title}</h1>
+    <DraftNotice />
+    <h2>Results</h2>
+    <table className="cl-table"><thead><tr><th>Quantity</th><th>Recorded</th></tr></thead><tbody>
+      {exp.dataKeys.filter((d) => !d.key.startsWith('titre-')).map((d) => { const v = state.records.filter((r) => r.key === d.key).pop()?.value; return <tr key={d.key}><td>{d.label} ({d.unit})</td><td>{v ?? '–'}</td></tr>; })}
+    </tbody></table>
+    {titres.length > 0 && <table className="cl-table"><thead><tr><th>Titration</th><th>Initial / mL</th><th>Final / mL</th><th>Titre / mL</th></tr></thead><tbody>{titres.map((t) => <tr key={t.n}><td>{t.n}</td><td>{t.initial?.toFixed(2) ?? '–'}</td><td>{t.final?.toFixed(2) ?? '–'}</td><td>{t.titre?.toFixed(2) ?? '–'}</td></tr>)}</tbody></table>}
+    <h2>Calculations</h2>
+    <div className="cl-calcs">{(CALC_FIELDS[attempt.experimentId] ?? []).map((f) => { const c = checks.find((x) => x.field === f.key); return <div key={f.key} className="cl-calc">
+      <label className="cl-field">{f.label} ({f.unit})<input inputMode="decimal" disabled={submitted} value={calcs[f.key] ?? ''} onChange={(e) => setCalcs((x) => ({ ...x, [f.key]: e.target.value }))} /></label>
+      {submitted && c && <p className={c.ok ? 'ok' : 'bad'}>{c.ok === null ? 'Not answered.' : c.ok ? 'Correct from your data.' : 'Not consistent with your data.'} <span className="tiny">{c.working}</span></p>}
+    </div>; })}</div>
+    <h2>Conclusion and sources of error</h2>
+    <textarea className="cl-conclusion" rows={5} disabled={submitted} value={conclusion} onChange={(e) => setConclusion(e.target.value)} placeholder="State your result, justify your indicator choice and explain how each source of error would affect it." />
+    {!submitted ? <div className="cl-actions-row"><button className="button" onClick={() => save(false)}>Save draft</button><button className="button button-dark" onClick={() => { if (window.confirm('Submit this report? You will not be able to change it.')) save(true); }}>Submit report</button></div>
+      : <>
+        <h2>Feedback</h2>
+        <p className="muted">Automatically checked: {autoGot} / {autoMax} marks. Remaining criteria are marked by your educator.</p>
+        <table className="cl-table"><thead><tr><th>Criterion</th><th>Marks</th><th>Evidence</th></tr></thead><tbody>{rubric.map((r) => <tr key={r.id}><td>{r.description}</td><td>{r.awarded === null ? `– / ${r.marks}` : `${r.awarded} / ${r.marks}`}</td><td>{r.evidence}</td></tr>)}</tbody></table>
+        <h2>How close were you?</h2>
+        <table className="cl-table"><tbody>{Object.entries(ideal.values).map(([k, v]) => <tr key={k}><td>{k}</td><td>{v.toFixed(4)}</td></tr>)}</tbody></table>
+        {ideal.notes.map((n) => <p key={n} className="tiny">{n}</p>)}
+        <p className="tiny">The true concentration was set randomly for this attempt within a realistic range, so it cannot be copied from another learner.</p>
+        <div className="cl-actions-row"><button className="button button-dark" onClick={onDone}>Finish</button></div>
+      </>}
+  </section>;
+}

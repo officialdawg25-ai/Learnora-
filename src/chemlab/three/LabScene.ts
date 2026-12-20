@@ -1,0 +1,425 @@
+// The 3D first-person laboratory. It renders the engine's LabState and turns
+// looking/clicking into pick targets. It never decides a scientific outcome:
+// colours, volumes and displays all come from engine view functions.
+
+import * as THREE from 'three';
+import type { Pack } from '../engine/lab';
+import { buretteLevel, instrumentDisplay, vesselView } from '../engine/lab';
+import type { Instance, LabState } from '../engine/types';
+import type { Target } from '../ui/affordances';
+import { BURETTE, GLASS, buildHand, buildModel, drawDisplay, heightForVolume, liquidGeometry, type ModelInfo } from './models';
+
+const BENCH_TOP = 0.9;
+const BENCH_Z = -0.6;
+const EYE = 1.62;
+const SLOT_X = (i: number) => -2.1 + i * 0.6;
+const CELL: [number, number][] = [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.12], [0.14, 0.12], [0, 0]];
+const REACH = 2.4;
+
+interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; liquid: THREE.Mesh | null; solid: THREE.Mesh | null; liquidKey: string }
+
+export interface SceneCallbacks {
+  onTarget: (t: Target, name: string | null) => void;
+  onSelect: (t: Target) => void;
+  onLockChange: (locked: boolean) => void;
+}
+
+export class LabScene {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera: THREE.PerspectiveCamera;
+  private items = new Map<string, ItemNode>();
+  private pickables: THREE.Object3D[] = [];
+  private raycaster = new THREE.Raycaster();
+  private yaw = 0.25; private pitch = -0.38;
+  private pos = new THREE.Vector3(-0.6, EYE, 0.95);
+  private keys = new Set<string>();
+  private touchMove = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
+  private touchLook = { id: -1, x: 0, y: 0, moved: 0 };
+  private mouse = { x: 0, y: 0, inside: false, down: false, dragged: 0 };
+  private hands: { right: ReturnType<typeof buildHand>; left: ReturnType<typeof buildHand> };
+  private raf = 0; private last = 0;
+  private state: LabState | null = null;
+  private target: Target = null; private targetName: string | null = null;
+  private gestures: { id: string; kind: 'pour' | 'swirl' | 'drop'; t: number }[] = [];
+  private spill: THREE.Mesh; private shards: THREE.Group;
+  private focus: { yaw: number; pitch: number } | null = null;
+  private disposed = false;
+  private highlight: THREE.BoxHelper | null = null;
+  readonly reducedMotion: boolean;
+
+  constructor(private host: HTMLElement, private pack: Pack, private cb: SceneCallbacks) {
+    this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.domElement.className = 'chemlab-canvas';
+    this.renderer.domElement.tabIndex = 0;
+    this.renderer.domElement.setAttribute('aria-label', '3D laboratory view. Use the action panel or the item list to work without a mouse.');
+    host.appendChild(this.renderer.domElement);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.02, 40);
+    this.scene.add(this.camera);
+    this.scene.background = new THREE.Color(0xdfe5ea);
+    this.buildRoom();
+    this.hands = { right: buildHand(1), left: buildHand(-1) };
+    this.hands.right.group.position.set(0.2, -0.24, -0.42); this.hands.right.group.rotation.set(0.15, -0.15, 0);
+    this.hands.left.group.position.set(-0.22, -0.27, -0.45); this.hands.left.group.rotation.set(0.15, 0.2, 0);
+    this.camera.add(this.hands.right.group, this.hands.left.group);
+    const spillMat = new THREE.MeshStandardMaterial({ color: 0xbfd8e8, transparent: true, opacity: 0.55, roughness: 0.05 });
+    this.spill = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), spillMat); this.spill.rotation.x = -Math.PI / 2; this.spill.position.set(-0.3, BENCH_TOP + 0.002, BENCH_Z + 0.15); this.spill.visible = false; this.scene.add(this.spill);
+    this.shards = new THREE.Group();
+    for (let k = 0; k < 9; k++) { const s = new THREE.Mesh(new THREE.TetrahedronGeometry(0.012 + (k % 3) * 0.006), GLASS); s.position.set(Math.cos(k * 2.1) * 0.09, 0.006, Math.sin(k * 1.7) * 0.07); s.rotation.set(k, k * 2, k * 3); this.shards.add(s); }
+    this.shards.position.set(0.3, BENCH_TOP, BENCH_Z + 0.1); this.shards.visible = false; this.scene.add(this.shards);
+    this.bindInput();
+    this.resize();
+    this.loop = this.loop.bind(this);
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  // ---------------------------------------------------------------- room
+  private buildRoom() {
+    const s = this.scene;
+    s.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.1));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1.5, 3.5, 2); s.add(sun);
+    for (const x of [-1.6, 1.6]) { const p = new THREE.PointLight(0xfff6e8, 6, 6, 2); p.position.set(x, 2.7, -0.2); s.add(p); }
+    const mat = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), mat(0x9aa3a8)); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.8); s.add(floor);
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), mat(0xf3f3f0)); ceiling.rotation.x = Math.PI / 2; ceiling.position.set(0, 3, 0.8); s.add(ceiling);
+    const wall = (w: number, x: number, z: number, ry: number, c = 0xe9ece6) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 3), mat(c)); m.position.set(x, 1.5, z); m.rotation.y = ry; s.add(m); };
+    wall(7, 0, -1.7, 0); wall(5, -3.3, 0.8, Math.PI / 2); wall(5, 3.3, 0.8, -Math.PI / 2); wall(7, 0, 3.3, Math.PI, 0xdfe3dc);
+    for (const x of [-1.6, 1.6]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.03, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff })); l.position.set(x, 2.98, -0.2); s.add(l); }
+    // Bench with a resin top and cupboards beneath.
+    const top = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 0.85), mat(0x2d3338, 0.5)); top.position.set(0, BENCH_TOP - 0.02, BENCH_Z); s.add(top);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.1, BENCH_TOP - 0.04, 0.8), mat(0xc9b48e)); base.position.set(0, (BENCH_TOP - 0.04) / 2, BENCH_Z); s.add(base);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 0.05), mat(0xd9dcd6)); back.position.set(0, BENCH_TOP + 0.25, -1.04); s.add(back);
+    // Sink and labelled waste at the right-hand end.
+    const sink = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.35), mat(0x9aa0a6, 0.3)); sink.position.set(2.45, BENCH_TOP + 0.002, BENCH_Z); s.add(sink);
+    const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xb0b6bc, metalness: 0.8, roughness: 0.3 })); tap.position.set(2.45, BENCH_TOP + 0.15, BENCH_Z - 0.2); s.add(tap);
+    const waste = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.22, 16), mat(0xe8a33d)); waste.position.set(-2.5, BENCH_TOP + 0.11, BENCH_Z - 0.2); s.add(waste);
+    s.add(this.sign('LABELLED WASTE', -2.5, BENCH_TOP + 0.3, BENCH_Z - 0.12, 0.22, 0.06, '#e8a33d'));
+    s.add(this.sign('Eyewash station', 3.28, 1.7, 1.9, 0.4, 0.12, '#1b8a4a', -Math.PI / 2));
+    s.add(this.sign('Safety equipment', 3.28, 1.7, 0.6, 0.45, 0.1, '#1b8a4a', -Math.PI / 2));
+    s.add(this.sign('Reagents and apparatus', -3.28, 2.25, 0.2, 0.6, 0.1, '#2d4a7a', Math.PI / 2));
+    // Storage cupboard on the left wall.
+    const cup = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.1, 2.8), mat(0xb59a6e)); frame.position.set(-3.1, 1.05, 0.2); cup.add(frame);
+    for (const y of [0.4, 0.85, 1.3, 1.75]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 2.75), mat(0xd8c7a3)); sh.position.set(-2.88, y, 0.2); cup.add(sh); }
+    s.add(cup);
+    const cupProxy = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.0, 2.8), new THREE.MeshBasicMaterial()); cupProxy.position.set(-3.0, 1.05, 0.2); cupProxy.visible = false; cupProxy.userData.pick = { kind: 'storage' }; s.add(cupProxy); this.pickables.push(cupProxy);
+    // PPE rack on the right wall.
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.0), mat(0x7a7f86)); rack.position.set(3.25, 1.35, 0.6); s.add(rack);
+    // Bench slots (invisible pick zones for putting things down).
+    for (let i = 0; i < 8; i++) {
+      const zone = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.01, 0.7), new THREE.MeshBasicMaterial()); zone.position.set(SLOT_X(i), BENCH_TOP + 0.005, BENCH_Z + 0.02); zone.visible = false;
+      zone.userData.pick = { kind: 'slot', slot: `B${i + 1}` }; s.add(zone); this.pickables.push(zone);
+      const tag = this.sign(`B${i + 1}`, SLOT_X(i), BENCH_TOP + 0.001, BENCH_Z + 0.37, 0.06, 0.03, '#3a4048'); tag.rotation.x = -Math.PI / 2; s.add(tag);
+    }
+  }
+
+  private sign(text: string, x: number, y: number, z: number, w: number, h: number, bg: string, ry = 0) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
+    const g = c.getContext('2d')!; g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#fff'; g.font = `bold ${Math.round(c.height * 0.5)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, c.height / 2);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; return m;
+  }
+
+  // ---------------------------------------------------------------- state
+  setState(state: LabState) {
+    this.state = state;
+    for (const inst of Object.values(state.instances)) {
+      let node = this.items.get(inst.id);
+      if (!node) node = this.createItem(inst);
+      node.inst = inst;
+    }
+    this.layout(state);
+    this.spill.visible = state.spills > 0;
+    this.shards.visible = Object.values(state.instances).some((i) => i.location.kind === 'broken');
+    const gloves = state.ppe.includes('gloves'); const coat = state.ppe.includes('coat');
+    for (const h of [this.hands.left, this.hands.right]) { h.skin.color.set(gloves ? 0x4a7bd8 : 0xb98a6a); h.sleeve.color.set(coat ? 0xf2f2ef : 0x3c4a5d); }
+  }
+
+  private createItem(inst: Instance): ItemNode {
+    const sub = inst.stock ? this.pack.substances[inst.stock] : undefined;
+    const hazard = sub?.hazards.filter((h) => h !== 'none').join(', ').toUpperCase() || undefined;
+    const info = buildModel(inst.equipment, sub ? { name: sub.name.replace(/\s*\(.*?\)/g, '').replace(/,.*$/, ''), hazard } : undefined);
+    const root = info.group; root.userData.id = inst.id;
+    const box = new THREE.Box3().setFromObject(root); const size = box.getSize(new THREE.Vector3()); const centre = box.getCenter(new THREE.Vector3());
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(Math.max(size.x, 0.05) + 0.02, Math.max(size.y, 0.03) + 0.02, Math.max(size.z, 0.05) + 0.02), new THREE.MeshBasicMaterial());
+    proxy.position.copy(centre); proxy.visible = false; proxy.userData.pick = { kind: 'instance', id: inst.id };
+    root.add(proxy); this.pickables.push(proxy);
+    this.scene.add(root);
+    const node: ItemNode = { inst, info, root, proxy, liquid: null, solid: null, liquidKey: '' };
+    this.items.set(inst.id, node);
+    return node;
+  }
+
+  /** World placement from engine locations. */
+  private layout(state: LabState) {
+    const placed = new Map<string, THREE.Vector3>();
+    const storageIdx = { n: 0 }; const ppeIdx = { n: 0 };
+    const slotCount = new Map<string, number>();
+    const all = Object.values(state.instances);
+    const resolve = (inst: Instance, depth = 0): THREE.Vector3 => {
+      const cached = placed.get(inst.id); if (cached) return cached;
+      const L = inst.location; let p = new THREE.Vector3();
+      const node = this.items.get(inst.id)!;
+      if (depth > 6) return p;
+      switch (L.kind) {
+        case 'storage': {
+          if (this.pack.equipment[inst.equipment].category === 'safety') { const k = ppeIdx.n++; p.set(3.18, 1.1, 0.25 + k * 0.32); }
+          else { const k = storageIdx.n++; const shelf = Math.floor(k / 12); const col = k % 12; p.set(-2.82, [0.415, 0.865, 1.315, 1.765][Math.min(shelf, 3)], -1.0 + col * 0.215); }
+          break;
+        }
+        case 'bench': {
+          const i = Math.max(0, Number(L.slot.slice(1)) - 1); const n = slotCount.get(L.slot) ?? 0; slotCount.set(L.slot, n + 1);
+          const [dx, dz] = CELL[Math.min(n, CELL.length - 1)]; p.set(SLOT_X(i) + dx, BENCH_TOP, BENCH_Z + dz); break;
+        }
+        case 'on-stand': { const st = state.instances[L.stand]; p = resolve(st, depth + 1).clone().add(new THREE.Vector3(0, 0.6, -0.06)); break; }
+        case 'in-clamp': { const cl = state.instances[L.clamp]; p = resolve(cl, depth + 1).clone().add(new THREE.Vector3(0, -0.42, 0.1)); break; }
+        case 'under': {
+          const b = state.instances[L.burette]; const bp = resolve(b, depth + 1);
+          const tile = all.find((o) => o.location.kind === 'under' && o.location.burette === b.id && o.equipment === 'white-tile');
+          const onTile = tile && tile.id !== inst.id ? 0.008 : 0;
+          p.set(bp.x, BENCH_TOP + onTile, bp.z); break;
+        }
+        case 'in-top': {
+          const v = state.instances[L.vessel]; const vp = resolve(v, depth + 1); const vn = this.items.get(v.id)!;
+          p = vp.clone().add(new THREE.Vector3(inst.equipment === 'ph-meter' ? 0.12 : 0, inst.equipment === 'ph-meter' ? 0 : vn.info.topY, 0));
+          if (inst.equipment === 'ph-meter') p.y = BENCH_TOP; break;
+        }
+        case 'on-balance': { const bal = state.instances[L.balance]; p = resolve(bal, depth + 1).clone().add(new THREE.Vector3(0, 0.088, -0.02)); break; }
+        default: p.set(0, -10, 0);
+      }
+      placed.set(inst.id, p);
+      void node; return p;
+    };
+    for (const inst of all) {
+      const node = this.items.get(inst.id)!;
+      const L = inst.location;
+      if (L.kind === 'hand') {
+        if (node.root.parent !== this.hands.right.grip) this.hands.right.grip.add(node.root);
+        node.root.position.set(0, -node.info.topY * (inst.equipment === 'burette-50' ? 0.5 : 0.35), 0);
+        node.root.rotation.set(0, 0, 0); node.root.visible = true;
+      } else {
+        if (node.root.parent !== this.scene) this.scene.add(node.root);
+        const p = resolve(inst); node.root.position.copy(p); node.root.rotation.set(0, inst.equipment === 'retort-stand' || inst.equipment === 'burette-clamp' ? 0 : 0, 0);
+        node.root.visible = L.kind !== 'worn' && L.kind !== 'broken';
+      }
+      this.updateLiquid(node, state);
+      if (node.info.display) { const text = instrumentDisplay(this.pack, state, inst.id); if (text) drawDisplay(node.info.display, text); }
+    }
+    this.hands.right.group.visible = true;
+  }
+
+  private updateLiquid(node: ItemNode, state: LabState) {
+    const { inst, info } = node;
+    if (!info.profile || !inst.vessel) return;
+    const view = vesselView(this.pack, state, inst.id);
+    if (!view) return;
+    let h: number;
+    if (inst.equipment === 'burette-50') {
+      const level = buretteLevel(this.pack, state, inst.id);
+      h = level === null || view.volumeMl <= 0 ? 0 : BURETTE.tipToFifty + ((50 - Math.min(Math.max(level, -4), 50)) / 50) * (BURETTE.tipToZero - BURETTE.tipToFifty);
+    } else if (info.fixedFill !== undefined && inst.stock) {
+      const sub = this.pack.substances[inst.stock];
+      h = sub.form === 'solid' ? 0 : info.profile[info.profile.length - 1][1] * info.fixedFill;
+    } else h = heightForVolume(info.profile, view.volumeMl);
+    const c = view.colour; const solidG = view.solidG;
+    const key = `${h.toFixed(4)}|${c.rgb.join(',')}|${c.alpha.toFixed(3)}|${solidG.toFixed(3)}|${inst.stock ?? ''}`;
+    if (key === node.liquidKey) return;
+    node.liquidKey = key;
+    if (node.liquid) { node.root.remove(node.liquid); node.liquid.geometry.dispose(); node.liquid = null; }
+    const geo = liquidGeometry(info.profile, h);
+    if (geo) {
+      const base = new THREE.Color(0.62, 0.8, 0.95); const ind = new THREE.Color(c.rgb[0] / 255, c.rgb[1] / 255, c.rgb[2] / 255);
+      const col = base.lerp(ind, Math.min(1, c.alpha * 1.1));
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: (inst.equipment === 'burette-50' || inst.equipment === 'pipette-25' ? 0.7 : 0.45) + 0.45 * c.alpha, roughness: 0.1, depthWrite: false }));
+      m.renderOrder = 2; node.root.add(m); node.liquid = m;
+    }
+    const isSolidJar = inst.stock && this.pack.substances[inst.stock].form === 'solid';
+    if (node.solid) { node.root.remove(node.solid); node.solid = null; }
+    if (solidG > 0.001 || isSolidJar) {
+      const r = isSolidJar ? 0.03 : Math.min(0.02, 0.006 + Math.cbrt(solidG) * 0.008);
+      const mound = new THREE.Mesh(new THREE.ConeGeometry(r, isSolidJar ? 0.05 : r * 0.8, 14), new THREE.MeshStandardMaterial({ color: 0xf7f7f7, roughness: 0.95 }));
+      mound.position.y = (info.profile[0][1] + (isSolidJar ? 0.025 : r * 0.4)); node.root.add(mound); node.solid = mound;
+    }
+  }
+
+  /** Brief visual gesture; purely cosmetic. */
+  gesture(kind: 'pour' | 'swirl' | 'drop', id: string) { if (!this.reducedMotion) this.gestures.push({ id, kind, t: 0 }); }
+
+  /** Turn the view towards an item (keyboard and screen-reader path). */
+  lookAt(id: string) {
+    const node = this.items.get(id); if (!node) return;
+    const wp = node.root.getWorldPosition(new THREE.Vector3()); wp.y += node.info.topY * 0.5;
+    const d = wp.sub(this.pos);
+    const flat = Math.hypot(d.x, d.z);
+    if (flat > 1.6) { const k = (flat - 0.9) / flat; this.pos.x += d.x * k; this.pos.z += d.z * k; this.clampPos(); }
+    const d2 = node.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, node.info.topY * 0.5, 0)).sub(this.pos);
+    this.focus = { yaw: Math.atan2(-d2.x, -d2.z), pitch: Math.atan2(d2.y, Math.hypot(d2.x, d2.z)) };
+    this.setTarget({ kind: 'instance', id }, null);
+  }
+
+  // ---------------------------------------------------------------- input
+  private bindInput() {
+    const el = this.renderer.domElement;
+    const onKey = (e: KeyboardEvent, down: boolean) => {
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'].includes(k)) { if (down) this.keys.add(k); else this.keys.delete(k); }
+    };
+    const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+    const blur = () => this.keys.clear(); window.addEventListener('blur', blur);
+    el.addEventListener('click', () => {
+      if (this.mouse.dragged > 6) return;
+      if (document.pointerLockElement === el) { this.cb.onSelect(this.target); return; }
+      this.pickAt(this.mouse.x, this.mouse.y); this.cb.onSelect(this.target);
+    });
+    el.addEventListener('dblclick', () => { if (document.pointerLockElement !== el) el.requestPointerLock?.(); });
+    const lockChange = () => this.cb.onLockChange(document.pointerLockElement === el);
+    document.addEventListener('pointerlockchange', lockChange);
+    el.addEventListener('mousemove', (e) => {
+      const r = el.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true;
+      if (document.pointerLockElement === el) { this.look(e.movementX, e.movementY); return; }
+      if (this.mouse.down) { this.mouse.dragged += Math.abs(e.movementX) + Math.abs(e.movementY); this.look(e.movementX, e.movementY); }
+    });
+    el.addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouse.down = true; this.mouse.dragged = 0; } });
+    window.addEventListener('mouseup', () => { this.mouse.down = false; });
+    el.addEventListener('mouseleave', () => { this.mouse.inside = false; });
+    el.addEventListener('touchstart', (e) => {
+      const r = el.getBoundingClientRect();
+      for (const t of Array.from(e.changedTouches)) {
+        const x = t.clientX - r.left;
+        if (x < r.width * 0.4 && this.touchMove.id < 0) this.touchMove = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
+        else if (this.touchLook.id < 0) this.touchLook = { id: t.identifier, x: t.clientX, y: t.clientY, moved: 0 };
+      }
+      e.preventDefault();
+    }, { passive: false });
+    el.addEventListener('touchmove', (e) => {
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.identifier === this.touchMove.id) { this.touchMove.dx = t.clientX - this.touchMove.x0; this.touchMove.dy = t.clientY - this.touchMove.y0; }
+        if (t.identifier === this.touchLook.id) { const dx = t.clientX - this.touchLook.x, dy = t.clientY - this.touchLook.y; this.touchLook.moved += Math.abs(dx) + Math.abs(dy); this.look(dx * 1.6, dy * 1.6); this.touchLook.x = t.clientX; this.touchLook.y = t.clientY; }
+      }
+      e.preventDefault();
+    }, { passive: false });
+    const end = (e: TouchEvent) => {
+      const r = el.getBoundingClientRect();
+      for (const t of Array.from(e.changedTouches)) {
+        if (t.identifier === this.touchMove.id) this.touchMove = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
+        if (t.identifier === this.touchLook.id) {
+          if (this.touchLook.moved < 10) { this.pickAt(t.clientX - r.left, t.clientY - r.top); this.cb.onSelect(this.target); }
+          this.touchLook = { id: -1, x: 0, y: 0, moved: 0 };
+        }
+      }
+    };
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+    const ro = new ResizeObserver(() => this.resize()); ro.observe(this.host);
+    this.unbind = () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); document.removeEventListener('pointerlockchange', lockChange); ro.disconnect(); };
+  }
+  private unbind: () => void = () => {};
+
+  private look(dx: number, dy: number) {
+    this.focus = null;
+    this.yaw -= dx * 0.0028; this.pitch -= dy * 0.0028;
+    this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch));
+  }
+
+  private clampPos() { this.pos.x = Math.max(-2.55, Math.min(2.9, this.pos.x)); this.pos.z = Math.max(0.05, Math.min(2.9, this.pos.z)); }
+
+  private resize() {
+    const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
+    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+
+  private pickAt(x: number, y: number) {
+    const el = this.renderer.domElement;
+    const ndc = new THREE.Vector2((x / el.clientWidth) * 2 - 1, -(y / el.clientHeight) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera); this.applyPick();
+  }
+
+  private applyPick() {
+    this.raycaster.far = REACH;
+    const hits = this.raycaster.intersectObjects(this.pickables, false);
+    for (const h of hits) {
+      const p = h.object.userData.pick as Target | undefined; if (!p) continue;
+      if (p.kind === 'instance') {
+        const inst = this.state?.instances[p.id];
+        if (!inst || inst.location.kind === 'hand' || inst.location.kind === 'worn' || inst.location.kind === 'broken') continue;
+        this.setTarget(p, null); return;
+      }
+      this.setTarget(p, null); return;
+    }
+    this.setTarget(null, null);
+  }
+
+  private setTarget(t: Target, _name: string | null) {
+    const same = JSON.stringify(t) === JSON.stringify(this.target);
+    if (same) return;
+    this.target = t;
+    if (this.highlight) { this.scene.remove(this.highlight); this.highlight.dispose(); this.highlight = null; }
+    if (t?.kind === 'instance') { const n = this.items.get(t.id); if (n) { this.highlight = new THREE.BoxHelper(n.root, 0x2fb37a); this.scene.add(this.highlight); } }
+    this.targetName = t ? (t.kind === 'instance' ? t.id : t.kind === 'slot' ? `Bench ${t.slot}` : 'Cupboard') : null;
+    this.cb.onTarget(t, this.targetName);
+  }
+
+  // ---------------------------------------------------------------- loop
+  private loop(now: number) {
+    if (this.disposed) return;
+    const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
+    if (!document.hidden) {
+      const speed = 1.6 * dt;
+      let fx = 0, fz = 0;
+      if (this.keys.has('w') || this.keys.has('arrowup')) fz -= 1;
+      if (this.keys.has('s') || this.keys.has('arrowdown')) fz += 1;
+      if (this.keys.has('a')) fx -= 1;
+      if (this.keys.has('d')) fx += 1;
+      if (this.keys.has('arrowleft') || this.keys.has('q')) this.look(-260 * dt, 0);
+      if (this.keys.has('arrowright') || this.keys.has('e')) this.look(260 * dt, 0);
+      if (this.touchMove.id >= 0) { fx += Math.max(-1, Math.min(1, this.touchMove.dx / 60)); fz += Math.max(-1, Math.min(1, this.touchMove.dy / 60)); }
+      if (fx || fz) {
+        const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+        this.pos.x += (fx * cos + fz * sin) * speed; this.pos.z += (-fx * sin + fz * cos) * speed; this.clampPos();
+      }
+      if (this.focus) {
+        const k = this.reducedMotion ? 1 : Math.min(1, dt * 6);
+        let dy = this.focus.yaw - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        this.yaw += dy * k; this.pitch += (this.focus.pitch - this.pitch) * k;
+        if (Math.abs(dy) < 0.002 && Math.abs(this.focus.pitch - this.pitch) < 0.002) this.focus = null;
+      }
+      this.camera.position.copy(this.pos);
+      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+      // Aim: crosshair when pointer-locked, mouse when hovering.
+      if (document.pointerLockElement === this.renderer.domElement) { this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera); this.applyPick(); }
+      else if (this.mouse.inside && !this.mouse.down) this.pickAt(this.mouse.x, this.mouse.y);
+      this.animateGestures(dt);
+      if (this.highlight) this.highlight.update();
+      this.renderer.render(this.scene, this.camera);
+    }
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  private animateGestures(dt: number) {
+    const bob = this.reducedMotion ? 0 : Math.sin(performance.now() / 700) * 0.004;
+    this.hands.right.group.position.y = -0.24 + bob; this.hands.left.group.position.y = -0.27 + bob * 0.8;
+    this.hands.right.group.rotation.z = 0;
+    this.gestures = this.gestures.filter((g) => {
+      g.t += dt; const node = this.items.get(g.id); const p = Math.min(1, g.t / 0.9);
+      const wave = Math.sin(p * Math.PI);
+      if (g.kind === 'pour') this.hands.right.group.rotation.z = wave * 1.1;
+      if (g.kind === 'swirl' && node) { node.root.rotation.x = Math.sin(g.t * 18) * 0.06 * (1 - p); node.root.rotation.z = Math.cos(g.t * 18) * 0.06 * (1 - p); }
+      if (g.kind === 'drop') this.hands.left.group.rotation.z = wave * 0.4;
+      if (p >= 1 && node) node.root.rotation.set(0, 0, 0);
+      return p < 1;
+    });
+  }
+
+  dispose() {
+    this.disposed = true; cancelAnimationFrame(this.raf); this.unbind();
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
+    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose(); });
+    this.renderer.dispose(); this.renderer.domElement.remove();
+  }
+}
