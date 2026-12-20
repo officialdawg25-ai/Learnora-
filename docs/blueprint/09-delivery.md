@@ -292,13 +292,13 @@ gantt
 | B-008 | Hosting deploy | D3 | P0 | 0 | BLOCKED |
 | B-009 | Rate limits on `learnora-ai` and `family-identity` | S5 | P0 | 0 | VERIFIED (already present) |
 | B-010 | Replace the inert Teacher Intelligence button with a label | §4.6 | P0 | 0 | VERIFIED (done 20 Dec) |
-| B-011 | Competency import tool plus reviewer workflow | I-01 | P0 | 1 | PROPOSED |
-| B-012 | Migration: graph extension tables and columns | I-01, I-04 | P0 | 1 | PROPOSED |
-| B-013 | pgvector plus hybrid retrieval | F-12 | P0 | 1 | PROPOSED |
-| B-014 | Diagnostic function plus UI | I-02 | P0 | 1 | PROPOSED |
-| B-015 | Mastery evaluator v2 with certainty labels | I-03, I-06 | P0 | 1 | PROPOSED |
-| B-016 | Foundation Recovery path | I-05 | P0 | 1 | PROPOSED |
-| B-017 | Admin content review queue | AD-01 | P0 | 1 | PROPOSED |
+| B-011 | Competency import tool plus reviewer workflow | I-01 | P0 | 1 | VERIFIED (20 Dec: CI + production) |
+| B-012 | Migration: graph extension tables and columns | I-01, I-04 | P0 | 1 | VERIFIED (20 Dec: applied to production) |
+| B-013 | pgvector plus hybrid retrieval | F-12 | P0 | 1 | DEFERRED (needs Cloudflare AI credentials for embeddings) |
+| B-014 | Diagnostic function plus UI | I-02 | P0 | 1 | PARTIAL (works in CI; no real questions in production yet) |
+| B-015 | Mastery evaluator v2 with certainty labels | I-03, I-06 | P0 | 1 | VERIFIED (20 Dec) |
+| B-016 | Foundation Recovery path | I-05 | P0 | 1 | PARTIAL (works in CI; needs curriculum content) |
+| B-017 | Admin content review queue | AD-01 | P0 | 1 | VERIFIED (20 Dec: curriculum review panel) |
 | B-018 | Pilot content load (one subject band) | — | P0 | 1 | BLOCKED (D1) |
 | B-019 | Orchestrator routing plus minimal context builder | AG-01 | P1 | 2 | PROPOSED |
 | B-020 | CAS validator spike and integration | AG-02 | P0 | 2 | PROPOSED |
