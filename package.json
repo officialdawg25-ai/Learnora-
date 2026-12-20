@@ -7,6 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test \"tests/unit/**/*.test.ts\"",
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
     "test:e2e": "node tests/e2e/logo-pieces.cjs && node tests/e2e/mocked-flows.cjs"
   },
   "dependencies": {

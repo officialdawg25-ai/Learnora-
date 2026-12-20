@@ -23,3 +23,15 @@ verify_jwt = true
 
 [functions.family-tuition-notify]
 verify_jwt = false
+
+[functions.livekit-token]
+verify_jwt = true
+
+[functions.livekit-webhook]
+verify_jwt = false
+
+[functions.subscription-checkout]
+verify_jwt = true
+
+[functions.subscription-notify]
+verify_jwt = false

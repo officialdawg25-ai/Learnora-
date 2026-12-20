@@ -13,7 +13,7 @@
 - The staging branch contains the React 19, TypeScript and Vite application, official SVG mark, learner/parent/educator/institution/admin workspaces, educator application, course builder, assessment builder, family messaging and live-class scheduler.
 - Supabase is ACTIVE_HEALTHY on PostgreSQL 17.
 - Before this Phase 1 migration, the public schema had 82 base tables and all 82 had RLS enabled. The Phase 1 audit-event table is also RLS-enabled.
-- The database had 69 applied migrations before this Phase 1 work. Two Phase 1 migrations are now applied, bringing the remote ledger to 71.
+- The database had 69 applied migrations before this Phase 1 work. Three Phase 1 migrations are now applied, bringing the remote ledger to 72.
 - Four Auth users, one educator profile, zero educator verification submissions, zero live-class sessions and zero active platform administrators were present at audit time. No account IDs are reproduced here.
 - Existing private storage buckets: `learnora-verification`, `learnora-family-documents`, and `learnora-profile-media`.
 - Existing Edge Functions: `learnora-ai`, `learnora-knowledge-ingest`, `payfast-checkout`, `payfast-notify`, and `learnora-admin`.
@@ -32,7 +32,7 @@
 
 ## Phase 1 — IMPLEMENTED database foundation
 
-Migrations: `20261123125318_educator_trust_phase1_foundation` and `20261123125850_educator_trust_remove_duplicate_role_gate`
+Migrations: `20261123125318_educator_trust_phase1_foundation`, `20261123125850_educator_trust_remove_duplicate_role_gate`, and `20261123130223_educator_role_gate_rls_safe_lookup`
 
 - Added self-declared professional category, professional country code and teaching philosophy to the existing `educator_profiles` table.
 - Added issuer country, reviewer verification method/source/reference and validity/review dates to the existing `educator_verification_submissions` table.
@@ -40,7 +40,8 @@ Migrations: `20261123125318_educator_trust_phase1_foundation` and `2026112312585
 - Confirmed the existing `private.guard_user_role_update()` trigger already prevents educator role activation unless the educator profile is verified. A duplicate Phase 1 trigger was removed in a follow-up migration so Learnora retains one canonical gate.
 - Kept the existing Supabase Auth identity, role model, verification tables and private evidence bucket.
 - The new table has RLS enabled; authenticated users can read only their own verification events. Browser roles cannot insert, update or delete verification events.
-- A database-level activation attempt against the existing pending, unverified educator request was rejected by the pre-existing role guard; no role was activated.
+- A database-level activation attempt against the existing pending, unverified educator request was rejected by the canonical role guard; no role was activated.
+- A transaction-scoped evidence submission probe confirmed one verification event was created, then rolled the probe back; no test submission or event was retained.
 
 ## Security and compliance notes
 
