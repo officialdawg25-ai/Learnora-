@@ -1034,3 +1034,5 @@ body{background:var(--paper);color:var(--ink)}
 
 /* Data saver: no decorative motion. */
 html[data-data-saver="on"] *,html[data-data-saver="on"] *::before,html[data-data-saver="on"] *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.link-button{background:none;border:0;padding:4px 0;color:#1d4ed8;text-decoration:underline;cursor:pointer;font:inherit;display:inline-flex;gap:4px;align-items:center;min-height:32px;text-align:left}

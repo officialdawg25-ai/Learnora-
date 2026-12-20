@@ -10,7 +10,7 @@ const LANGS: [string, string][] = [['en', 'English'], ['ts', 'Xitsonga'], ['nso'
 
 export default function GlossaryPanel({ onNotice }: { onNotice: (m: string) => void }) {
   const [terms, setTerms] = useState<Term[] | null>(null), [denied, setDenied] = useState(false), [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ concept_key: '', language_code: 'ts', term: '', definition: '', source_note: '' })
+  const [form, setForm] = useState({ concept_key: '', language_code: 'ts', term: '', definition: '', source_note: '', subject: '' })
   async function load() {
     if (!supabase) return
     const { data, error } = await supabase.rpc('list_glossary_for_review', { p_language: null })
@@ -42,6 +42,7 @@ export default function GlossaryPanel({ onNotice }: { onNotice: (m: string) => v
     <form className="form-stack builder-form" onSubmit={save}>
       <div className="form-row"><label>Concept key<input required pattern="[a-z0-9][a-z0-9._\-]{1,80}" value={form.concept_key} onChange={e => setForm({ ...form, concept_key: e.target.value })} placeholder="e.g. maths.fraction"/></label>
         <label>Language<select value={form.language_code} onChange={e => setForm({ ...form, language_code: e.target.value })}>{LANGS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label></div>
+      <label>Kind<select value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })}><option value="">Subject term</option><option value="exam_command_word">Exam command word (shown in the PASS question decoder)</option></select></label>
       <label>Term<input required maxLength={200} value={form.term} onChange={e => setForm({ ...form, term: e.target.value })}/></label>
       <label>Definition (optional)<textarea rows={2} maxLength={2000} value={form.definition} onChange={e => setForm({ ...form, definition: e.target.value })}/></label>
       <label>Source<input required={form.language_code !== 'en'} maxLength={500} value={form.source_note} onChange={e => setForm({ ...form, source_note: e.target.value })} placeholder="Where this term comes from"/></label>

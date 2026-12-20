@@ -16,7 +16,7 @@ const feats=[{code:'ai.tutor.message',name:'AI learning companion'},{code:'learn
 const ents={plans:['learner_free'],features:{'ai.tutor.message':{allowed:true,plan_name:'Learner Free',limit:15,used:4,remaining:11,period:'day'}}};
 const session={access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'learner@test.invalid',user_metadata:{display_name:'Test Learner'},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
 const soon=new Date(Date.now()+5*60000).toISOString(), later=new Date(Date.now()+65*60000).toISOString();
-const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[];
+const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[]; const exam={submitted:false,examined:false,body:null};
 (async()=>{
  const b=await chromium.launch(); const errors=[];
  const p=await b.newPage({viewport:{width:1280,height:900}});
@@ -56,6 +56,14 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
   if(path.endsWith('/rpc/log_intervention'))return j('iv1');
   if(path.endsWith('/rpc/memory_forge_due'))return j({due:[{competency_id:'i1',topic:'Integer operations',due_on:new Date().toISOString().slice(0,10),repetitions:1,question:{id:'qf',type:'numeric',prompt:'Work out 7 - (-2)',options:null}}],due_count:1,scheduled_count:3,next_due_on:null});
   if(path.endsWith('/rpc/practice_answer')){practice.push(JSON.parse(route.request().postData()||'{}'));return j({correct:true,duplicate:false,competency_id:'i1',topic:'Integer operations',next_review_on:new Date(Date.now()+3*86400000).toISOString().slice(0,10),misconception:null});}
+  if(path.endsWith('/rpc/my_exam_papers'))return j([{id:'pp1',title:'Demo algebra paper',subject:'Mathematics',grade_band:'Demo',exam_body:null,exam_year:null,exam_session:null,paper_number:'1',rights_status:'original',source_url:null,duration_minutes:60,items:2,total_marks:5,attempts:[]},{id:'pp2',title:'Official paper (link)',subject:'Mathematics',grade_band:null,exam_body:'Demo body',exam_year:2025,exam_session:null,paper_number:null,rights_status:'link_only',source_url:'https://example.org/paper.pdf',duration_minutes:null,items:0,total_marks:null,attempts:[]}]);
+  if(path.endsWith('/rpc/exam_start')||path.endsWith('/rpc/exam_view')||path.endsWith('/rpc/exam_submit')){const done=exam.submitted||path.endsWith('/rpc/exam_submit');if(path.endsWith('/rpc/exam_submit')){exam.submitted=true;exam.body=JSON.parse(route.request().postData()||'{}');}
+   const items=[{id:'it1',position:1,section:null,type:'multiple_choice',prompt:'Calculate 2 + 3.',options:['4','5','6'],marks:2,topic:'Integer operations',result:done?{result_id:'r1',awarded:2,method:'auto_exact',feedback:null,dispute:null}:null},{id:'it2',position:2,section:null,type:'expression',prompt:'Expand 2(x+3).',options:[],marks:3,topic:'Algebra',result:done?{result_id:'r2',awarded:3,method:'auto_cas',feedback:null,dispute:null}:null}];
+   return j({simulation_id:'sim1',paper_id:'pp1',title:'Demo algebra paper',mode:'timed',status:done?'marked':'in_progress',deadline_at:new Date(Date.now()+3600000).toISOString(),server_now:new Date().toISOString(),submitted_late:false,instructions:'Answer all questions.',answers:done?(exam.body?.p_answers??{}):{},total_marks:5,estimated_marks:done?5:null,marked_out_of:done?5:null,label:'Estimated by Learnora. Not an official mark.',items,resumed:false});}
+  if(path.endsWith('/rpc/exam_save'))return j({saved:true});
+  if(path.endsWith('/functions/v1/learnora-examiner')){exam.examined=true;return j({recorded:1,undetermined:0});}
+  if(path.endsWith('/rpc/exam_readiness'))return j({paper_id:'pp1',level:'not_enough_evidence',confidence:'low',headline:'Not enough evidence yet',label:'Estimated by Learnora. Not an official mark or a prediction of your exam result.',topics:[{topic:'Integer operations',marks:2,state:'no_evidence',certainty:'not_enough_evidence'}],components:{coverage:{value:0,topics:2,covered:0,explanation:'Share of the topics on this paper where Learnora has enough evidence of your work.'},mastery:{value:null,explanation:'x'},simulation:{value:null,explanation:'y'}}});
+  if(path.endsWith('/glossary_terms')&&u.searchParams.get('subject')==='eq.exam_command_word')return j([{term:'Calculate',definition:'Work out a numerical answer and show the working.'}]);
   if(path.endsWith('/rpc/sync_submit')){const body=JSON.parse(route.request().postData()||'{}');syncs.push(body);return j({batch_id:'b1',applied:body.p_events.length,duplicates:0,rejected:0,results:body.p_events.map(e=>({id:e.id,status:'applied',result:{}}))});}
   if(u.searchParams.get('select')&&one)return j(null);
   return j([]);});
@@ -137,6 +145,25 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  const st=await p.innerText('main');
  expect('settings: data saver and saved course', /Data saver/.test(st) && /Algebra recovery/.test(st) && /approximate/.test(st));
  if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/settings.png',fullPage:true});await nav('Memory Forge');await p.setViewportSize({width:375,height:800});await p.waitForTimeout(500);await p.screenshot({path:process.env.E2E_SHOTS+'/forge-phone.png',fullPage:true});await p.setViewportSize({width:1280,height:900});}
+ // PASS: papers, rights-aware listing, readiness, timed attempt, decoder and estimated marking.
+ p.on('dialog',d=>d.accept());
+ await nav('Exam practice');
+ let ex=await p.innerText('main');
+ expect('pass: papers listed with link-only official source', /Demo algebra paper/.test(ex) && /Open the official paper/.test(ex) && /Learnora links to it rather than copying it/.test(ex));
+ await p.getByRole('button',{name:'Readiness'}).first().click(); await p.waitForTimeout(800);
+ expect('pass: readiness withholds below coverage threshold', /Not enough evidence yet/.test(await p.innerText('main')) && /Not an official mark or a prediction/.test(await p.innerText('main')));
+ await p.getByRole('button',{name:'Timed attempt'}).first().click(); await p.waitForTimeout(1200);
+ ex=await p.innerText('main');
+ expect('pass: timed attempt shows server timer and AI pause', /Time left/.test(ex) && /AI help is paused/.test(ex));
+ await p.getByText('What is this question asking?').first().click();
+ expect('pass: question decoder uses reviewed command words', /Work out a numerical answer/.test(await p.innerText('main')));
+ await p.getByLabel('5',{exact:true}).check(); await p.getByLabel('Answer to question 2').fill('2(x+3)');
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/pass-timed.png',fullPage:true});}
+ await p.getByRole('button',{name:'Submit for marking'}).click(); await p.waitForTimeout(1500);
+ ex=await p.innerText('main');
+ expect('pass: submit sends answers and runs the examiner', exam.body?.p_answers?.it1==='5' && exam.body?.p_answers?.it2==='2(x+3)' && exam.examined);
+ expect('pass: result is labelled an estimate', /Estimated by Learnora\. Not an official mark\./.test(ex) && /5 of 5 marks marked so far/.test(ex) && /Checked by the answer checker/.test(ex));
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/pass-result.png',fullPage:true});}
  // Deep link: opening a URL directly lands on that page after sign-in.
  await p.goto(BASE.replace(/\/$/,'')+'/learner/plans',{waitUntil:'networkidle'}); await p.waitForTimeout(4200);
  expect('route: deep link opens Plans', new URL(p.url()).pathname==='/learner/plans' && /Credit bank/.test(await p.innerText('main')));

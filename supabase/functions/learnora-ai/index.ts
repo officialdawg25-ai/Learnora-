@@ -98,6 +98,10 @@ Deno.serve(async (req: Request) => {
   const since=new Date(Date.now()-60_000).toISOString();
   const {count}=await admin.from("ai_activity").select("id",{count:"exact",head:true}).eq("user_id",user.id).gte("created_at",since);
   if((count??0)>=20) return json(429,{error:"Learnora AI request limit reached. Try again shortly."});
+  // Timed exam simulations are no-hints: the lock is decided in the database, not the browser.
+  const {data:examLocked,error:lockError}=await admin.rpc("exam_ai_lockout",{p_user_id:user.id});
+  if(lockError) return json(503,{error:"Learnora AI is briefly unavailable. Try again shortly."});
+  if(examLocked===true) return json(423,{error:"AI help is paused while your timed exam paper is in progress. It returns when you submit."});
   const {data:profile}=await userClient.from("profiles").select("date_of_birth").eq("id",user.id).maybeSingle();
   const minor=isUnder18(profile?.date_of_birth);
   if(minor){
