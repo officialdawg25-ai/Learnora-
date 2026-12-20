@@ -114,7 +114,7 @@ export const density = defineWidget({
     const rho = (mass / vol) * 1000, rhoF = FLUIDS[fluid][1];
     return { rho, rhoF, floats: rho < rhoF, submerged: Math.min(1, rho / rhoF) };
   },
-  describe: ({ mass, vol, fluid }, d) => `Density = mass ÷ volume = ${mass} g ÷ ${vol} cm³ = ${num(d.rho / 1000, 3)} g/cm³ (${num(d.rho, 0)} kg/m³). ${FLUIDS[fluid][0]} is ${num(d.rhoF, 0)} kg/m³, so the block ${d.floats ? `floats with ${num(d.submerged * 100, 0)}% of it under the surface` : d.rho === d.rhoF ? 'stays wherever it is put (same density)' : 'sinks'}.`,
+  describe: ({ mass, vol, fluid }, d) => `Density = mass ÷ volume = ${mass} g ÷ ${vol} cm³ = ${num(d.rho / 1000, 3)} g/cm³ (${num(d.rho, 0)} kg/m³). ${FLUIDS[fluid][0][0].toUpperCase() + FLUIDS[fluid][0].slice(1)} is ${num(d.rhoF, 0)} kg/m³, so the block ${d.floats ? `floats with ${num(d.submerged * 100, 0)}% of it under the surface` : d.rho === d.rhoF ? 'stays wherever it is put (same density)' : 'sinks'}.`,
   facts: (_p, d) => [['Block density', `${num(d.rho, 0)} kg/m³`], ['Liquid density', `${num(d.rhoF, 0)} kg/m³`], ['Result', d.floats ? 'Floats' : d.rho === d.rhoF ? 'Neither floats nor sinks' : 'Sinks'], ['Part under the surface', `${num(d.submerged * 100, 0)}%`]],
 });
 

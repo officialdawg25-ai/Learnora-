@@ -84,3 +84,17 @@ test('geography: time, scale, gradient, Sun', () => {
   const jhb = sunAt(-26, 172); assert.ok(jhb.dayHours < 11 && jhb.dayHours > 10); close(jhb.noonAltitude, 40.56, 0.2);
   assert.equal(dateText(1), '1 January'); assert.equal(dateText(172), '21 June'); assert.equal(dateText(365), '31 December');
 });
+
+// Regression: num() with 0 decimal places once stripped the zeros of whole
+// numbers (600 -> "6", 50 000 -> "5"), so learners saw wrong values.
+test('whole numbers keep their zeros in learner-facing text', async () => {
+  assert.equal(num(600, 0), '600'); assert.equal(num(50000, 0), '50 000'); assert.equal(num(10, 0), '10');
+  assert.equal(num(100, 1), '100'); assert.equal(num(1.5, 2), '1.5'); assert.equal(num(2, 2), '2'); assert.equal(num(0, 0), '0'); assert.equal(num(-20, 0), '-20');
+  const { density } = await import('../../src/visual/models/physicalSciences.ts');
+  const p = { ...density.defaults, mass: 600, vol: 1000, fluid: 0 };
+  const text = density.describe(p, density.compute(p)) + ' ' + density.facts(p, density.compute(p)).flat().join(' ');
+  assert.match(text, /600 kg\/m³/); assert.match(text, /1000 kg\/m³/); assert.match(text, /60%/);
+  const { mapScale } = await import('../../src/visual/models/geography.ts');
+  const q = { ...mapScale.defaults };
+  assert.match(mapScale.facts(q, mapScale.compute(q)).flat().join(' '), /1 : 50 000/);
+});

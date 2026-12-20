@@ -10,6 +10,6 @@ export default defineView(populationGrowth, ({ N0, r, K, t }, p) => {
     <path d={path(pts.map(x => [x, population(N0, r, K, x).logistic]), f)} fill="none" stroke={C.accent} strokeWidth="3" />
     <line x1={f.sx(t)} x2={f.sx(t)} y1={f.sy(0)} y2={f.sy(top)} stroke={C.muted} />
     <circle cx={f.sx(t)} cy={f.sy(p.logistic)} r="5" fill={C.accent} />
-    <text x={44} y={24} fontSize="10" fill={C.bad}>- - geometric (no limits)</text><text x={44} y={38} fontSize="10" fill={C.accent}>— logistic (limited)</text>
+    <text x={110} y={24} fontSize="10" fill={C.bad}>- - geometric (no limits)</text><text x={110} y={38} fontSize="10" fill={C.accent}>— logistic (limited)</text>
   </g>;
 });

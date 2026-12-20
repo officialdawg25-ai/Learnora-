@@ -5,7 +5,7 @@ export function num(v: number, dp = 2): string {
   const f = 10 ** dp;
   let r = Math.round(v * f) / f;
   if (Object.is(r, -0)) r = 0;
-  const [int, dec] = Math.abs(r).toFixed(dp).replace(/\.?0+$/, '').split('.');
+  const [int, dec] = Math.abs(r).toFixed(dp).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').split('.');
   const grouped = int.length > 4 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : int;
   return (r < 0 ? '-' : '') + grouped + (dec ? '.' + dec : '');
 }

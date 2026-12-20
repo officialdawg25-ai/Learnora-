@@ -36,14 +36,14 @@
 
 ## Status summary (20 Dec 2026)
 
-- **VERIFIED:** Visual Spec v2 and both pilot widget models (unit tests); the visual registry is **live in production** (`20261220070857_visual_registry`); the two widget screens work for reviewers (30 browser checks, axe clean, 360 px).
-- **Not released to learners, by design:** both widgets are drafts until a specialist approves them in the review panel. Details and steps: [07 §6](./07-blueprint-alignment.md).
-- **UNVERIFIED:** curriculum alignment of the widgets.
+- **VERIFIED:** Visual Spec v2 and both pilot widget models (unit tests); the visual registry is **live in production** (`20261220070857_visual_registry`); the two widget screens work for reviewers (30 browser checks, axe clean, 360 px). **Grades 1–12 catalogue:** 20 more widgets (Mathematics, Physical Sciences, Life Sciences, Geography) are registered as drafts in production (`20261220190319_visual_catalogue`), with science and maths unit tests and 130 browser checks.
+- **Not released to learners, by design:** all 22 widgets are drafts until a specialist approves them in the review panel. Details and steps: [07 §6](./07-blueprint-alignment.md).
+- **UNVERIFIED:** curriculum alignment and grade ranges of every widget (each says "not yet checked against CAPS").
 - **BLOCKED:** pilot curriculum content (blueprint D1); DBE licence terms; real-device testing.
 
 ## Owner decisions needed
 
 1. Merge strategy for this branch (blueprint TD10).
 2. ~~Approve the Phase 2 visual tables~~ Approved and applied 20 Dec 2026.
-3. Name a Grade 10–11 Mathematics specialist to review the equation-balance and quadratic-transformer widgets.
+3. Name specialists to review the widgets: Mathematics (Grades 1–11), Physical Sciences, Life Sciences and Geography (Grades 7–12). The review panel can filter by subject and grade.
 4. Approve sending a DBE permission request and getting legal review ([04 §2](./04-curriculum-resources-pass.md)).

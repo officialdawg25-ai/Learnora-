@@ -29,7 +29,7 @@ export function Axes({ f, xTicks, yTicks, xLabel, yLabel }: { f: ReturnType<type
     {xTicks.filter(v => v !== 0).map(v => <text key={'tx' + v} className="vw-tick" x={f.sx(v)} y={Math.min(H - 4, y0 + 13)} fontSize="10" textAnchor="middle">{v}</text>)}
     {yTicks.filter(v => v !== 0).map(v => <text key={'ty' + v} className="vw-tick" x={Math.max(26, x0 - 4)} y={f.sy(v) + 4} fontSize="10" textAnchor="end">{v}</text>)}
     {xLabel && <text x={W - 6} y={H - 4} fontSize="10" textAnchor="end" fill={C.muted}>{xLabel}</text>}
-    {yLabel && <text x={4} y={10} fontSize="10" fill={C.muted}>{yLabel}</text>}
+    {yLabel && <text x={x0 + 5} y={f.pad.t + 9} fontSize="10" fill={C.muted}>{yLabel}</text>}
   </g>;
 }
 

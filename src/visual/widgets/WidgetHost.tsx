@@ -17,26 +17,25 @@ export default function WidgetHost({ view, status, initial }: { view: View; stat
   const [playing, setPlaying] = useState(false);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const id = useId();
-  const last = useRef(0);
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const tKey = meta.time;
 
   useEffect(() => {
     if (!playing || !tKey) return;
+    // Time runs at one model unit per real second. Elapsed time is measured from
+    // when Play was pressed, so rounding to the slider step never loses the
+    // small per-frame increments (which would freeze the animation).
     let frameId = 0;
     const p = meta.params[tKey];
+    let start = NaN, from = 0;
     const tick = (now: number) => {
-      const dt = last.current ? Math.min(0.1, (now - last.current) / 1000) : 0;
-      last.current = now;
-      let stop = false;
-      setValues(v => {
-        const next = Math.min(p.max, v[tKey] + dt);
-        if (next >= p.max) stop = true;
-        return { ...v, [tKey]: Math.round(next / p.step) * p.step };
-      });
-      if (stop) { setPlaying(false); return; }
+      if (Number.isNaN(start)) { start = now; from = valuesRef.current[tKey]; }
+      const next = Math.min(p.max, from + (now - start) / 1000);
+      setValues(v => ({ ...v, [tKey]: Math.min(p.max, Math.round(next / p.step) * p.step) }));
+      if (next >= p.max) { setPlaying(false); return; }
       frameId = requestAnimationFrame(tick);
     };
-    last.current = 0;
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
   }, [playing, tKey, meta]);

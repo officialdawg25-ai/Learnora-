@@ -13,7 +13,7 @@ export default defineView(photosynthesis, (_p, r) => {
         {lim && <text x={296} y={17} fontSize="10" fontWeight="700" fill={C.bad}>limiting</text>}
       </g>;
     })}
-    <text x={10} y={178} fontSize="12" fill={C.ink}>Rate of photosynthesis</text>
+    <text x={10} y={178} fontSize="12" fill={C.ink}>Rate</text>
     <rect x={100} y={164} width={200} height={26} fill={C.grid} /><rect x={100} y={164} width={2 * r.rate} height={26} fill={C.good} />
     <text x={306} y={182} fontSize="12" fontWeight="700" fill={C.ink}>{Math.round(r.rate)}</text>
     <text x={10} y={224} fontSize="10" fill={C.muted}>Illustrative model, arbitrary units, not measured data</text>
