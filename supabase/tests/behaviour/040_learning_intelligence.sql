@@ -14,7 +14,7 @@ begin
   insert into public.user_roles(user_id,role,status) values (v_learner,'learner','active'),(v_parent,'parent_guardian','active') on conflict (user_id,role) do update set status='active';
 
   -- Mastery ------------------------------------------------------------------
-  insert into public.competency_frameworks(code,name,status) values ('test-fw-'||substr(md5(random()::text),1,6),'Test','published') returning id into v_fw;
+  insert into public.competency_frameworks(code,name,status,source_title,reviewed_at) values ('test-fw-'||substr(md5(random()::text),1,6),'Test','published','CI test source',now()) returning id into v_fw;
   insert into public.competencies(framework_id,code,title) values (v_fw,'M12.1','Functions and graphs') returning id into v_comp;
   insert into public.learner_competency_evidence(learner_user_id,competency_id,evidence_type,score_value,score_scale,created_at) values (v_learner,v_comp,'project',30,'percent',now()-interval '3 days');
   assert (select mastery_state from public.learner_competency_mastery where learner_user_id=v_learner and competency_id=v_comp)='introduced', 'one low score = introduced';
@@ -28,7 +28,7 @@ begin
   -- (0.95*5+0.9*4+0.8*3+0.3*2)/14 = 81%, latest 95% -> mastered
   select to_jsonb(m) into r from public.learner_competency_mastery m where learner_user_id=v_learner and competency_id=v_comp;
   assert r->>'mastery_state'='mastered', 'mastered: '||r;
-  assert (r->>'evidence_count')::int=4 and r->>'evaluator_version'='rules-v1' and r->>'rationale' like '%81%%', 'explained: '||r;
+  assert (r->>'evidence_count')::int=4 and r->>'evaluator_version'='rules-v2' and r->>'rationale' like '%81%%', 'explained: '||r;
   -- Rejected evidence is ignored.
   update public.learner_competency_evidence set verification_status='rejected' where learner_user_id=v_learner and score_value=95;
   assert (select mastery_state from public.learner_competency_mastery where learner_user_id=v_learner and competency_id=v_comp)='demonstrated', 'rejected evidence ignored';

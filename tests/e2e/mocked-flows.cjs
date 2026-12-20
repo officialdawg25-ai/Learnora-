@@ -16,7 +16,7 @@ const feats=[{code:'ai.tutor.message',name:'AI learning companion'},{code:'learn
 const ents={plans:['learner_free'],features:{'ai.tutor.message':{allowed:true,plan_name:'Learner Free',limit:15,used:4,remaining:11,period:'day'}}};
 const session={access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'learner@test.invalid',user_metadata:{display_name:'Test Learner'},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
 const soon=new Date(Date.now()+5*60000).toISOString(), later=new Date(Date.now()+65*60000).toISOString();
-const calls=[];
+const calls=[]; const dx={n:0,done:false,answers:[]};
 (async()=>{
  const b=await chromium.launch(); const errors=[];
  const p=await b.newPage({viewport:{width:1280,height:900}});
@@ -36,6 +36,11 @@ const calls=[];
   if(path.endsWith('/learner_competency_mastery'))return j([{mastery_state:'demonstrated',rationale:'Based on 3 piece(s) of evidence; recent weighted average 72%, most recent 90%.',evidence_count:3,competencies:{title:'Functions and graphs'}}]);
   if(path.endsWith('/live_class_sessions'))return j([{id:'22222222-2222-4222-8222-222222222222',title:'Grade 12 Functions',description:'Revision',scheduled_start:soon,scheduled_end:later,status:'scheduled',meeting_url:null,provider:'external',class_id:'c',course_id:null,institution_classes:{name:'12A',grade_or_level:'Grade 12'}}]);
   if(path.endsWith('/functions/v1/livekit-token'))return j({error:'Waiting for the educator to start the class.',reason:'waiting_for_host'},409);
+  if(path.endsWith('/rpc/list_diagnostic_targets'))return j([{framework_id:'f1',framework:'Demo algebra',subject:'Mathematics',education_level:'Demo',competency_id:'q1',code:'QUAD',topic:'Solve quadratic equations'}]);
+  if(path.endsWith('/rpc/my_learning_profile'))return j({mastery:dx.done?[{competency_id:'i1',topic:'Integer operations',framework:'Demo algebra',state:'introduced',certainty:'not_enough_evidence',confidence:0,evidence_count:1,rationale:'Based on 1 piece(s) of evidence. There is not enough evidence yet to be sure.'}]:[],misconceptions:[],diagnostics:[],goals:[]});
+  if(path.endsWith('/rpc/diagnostic_start')){dx.n=0;dx.done=false;return j({session_id:'s1',status:'in_progress',items_asked:0,max_items:12,topic:'Solve quadratic equations',question:{id:'qq1',type:'multiple_choice',prompt:'Solve x^2 - 5x + 6 = 0',options:[{id:'a',text:'x = 2 or x = 3'},{id:'b',text:'x = -2 or x = -3'}]}});}
+  if(path.endsWith('/rpc/diagnostic_answer')){dx.answers.push(JSON.parse(route.request().postData()||'{}'));dx.n++;if(dx.n===1)return j({session_id:'s1',status:'in_progress',items_asked:1,max_items:12,topic:'Integer operations',question:{id:'qq2',type:'numeric',prompt:'Work out -3 - (-5)',options:[]},last_answer_correct:false});dx.done=true;return j({session_id:'s1',status:'completed',items_asked:2,max_items:12,last_answer_correct:false});}
+  if(path.endsWith('/rpc/diagnostic_result'))return j({session_id:'s1',status:'completed',target:'Solve quadratic equations',items_asked:2,budget_exhausted:false,summary:'We found where to start before Solve quadratic equations. Begin with the first step below.',checked:[{topic:'Solve quadratic equations',result:'fail'},{topic:'Integer operations',result:'fail'}],steps:[{competency_id:'i1',code:'INT',topic:'Integer operations',is_break_point:true,misconceptions:[{title:'Subtracting a negative makes it smaller',hint:'Use a number line.'}],lessons:[{lesson_id:'l1',lesson:'Negative numbers on the number line',course:'Algebra recovery'}],practice_available:3},{competency_id:'q1',code:'QUAD',topic:'Solve quadratic equations',is_break_point:false,misconceptions:[],lessons:[],practice_available:1}],note:'Each topic was checked with one question. Results are a starting point for learning, not a mark or a judgement.'});
   if(path.endsWith('/functions/v1/learnora-ai'))return j({conversation_id:'c1',answer:'A function maps each input to exactly one output.',sources:[],usage:{remaining:10,limit:15,period:'day',plan:'Learner Free'}});
   if(u.searchParams.get('select')&&route.request().headers()['accept']?.includes('vnd.pgrst.object'))return j(null);
   return j([]);});
@@ -64,6 +69,19 @@ const calls=[];
  await p.getByRole('button',{name:/Practice questions/}).click();
  await p.fill('.ai-composer textarea','Grade 12 maths: functions'); await p.click('.ai-composer button[type=submit]'); await p.waitForTimeout(1500);
  const ai=await p.innerText('main'); expect('AI answer shown', /maps each input/.test(ai)); expect('AI usage shown', /10 of 15 today left/.test(ai)); expect('explain differently offered', /Explain it differently/.test(ai));
+ // Starting point: diagnostic, recovery path and certainty labels.
+ await nav('Starting point');
+ expect('route: starting point URL', new URL(p.url()).pathname==='/learner/starting-point');
+ await p.selectOption('#sp-target','q1'); await p.getByRole('button',{name:'Find my starting point'}).click(); await p.waitForTimeout(800);
+ expect('diagnostic question shown', /Question 1/.test(await p.innerText('main')) && /x\^2 - 5x \+ 6/.test(await p.innerText('main')));
+ await p.getByLabel('x = -2 or x = -3').check(); await p.getByRole('button',{name:'Next'}).click(); await p.waitForTimeout(800);
+ await p.fill('#sp-numeric','-8'); await p.getByRole('button',{name:'Next'}).click(); await p.waitForTimeout(1200);
+ const spt=await p.innerText('main');
+ expect('answers sent as option id and number', dx.answers[0]?.p_answer==='b' && dx.answers[1]?.p_answer===-8);
+ expect('recovery path shown', /We found where to start/.test(spt) && /Start here/.test(spt) && /Negative numbers on the number line/.test(spt) && /Common mix-up/.test(spt));
+ expect('certainty label shown', /Not enough evidence yet/.test(spt));
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/sp-desktop.png',fullPage:true});await p.setViewportSize({width:375,height:800});await p.waitForTimeout(400);await p.screenshot({path:process.env.E2E_SHOTS+'/sp-phone.png',fullPage:true});await p.setViewportSize({width:1280,height:900});}
+ expect('no judgemental wording', !/\b(slow|weak learner|dull|incapable)\b/i.test(spt));
  // Deep link: opening a URL directly lands on that page after sign-in.
  await p.goto(BASE.replace(/\/$/,'')+'/learner/plans',{waitUntil:'networkidle'}); await p.waitForTimeout(4200);
  expect('route: deep link opens Plans', new URL(p.url()).pathname==='/learner/plans' && /Credit bank/.test(await p.innerText('main')));

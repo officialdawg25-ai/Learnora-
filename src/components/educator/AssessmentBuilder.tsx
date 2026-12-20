@@ -22,6 +22,17 @@ export default function AssessmentBuilder({academyId,userId,onNotice}:{academyId
  const [points,setPoints]=useState('1')
  const [questions,setQuestions]=useState<Question[]>([])
  const [busy,setBusy]=useState(false)
+ const [topics,setTopics]=useState<{id:string;code:string;title:string;framework:string}[]>([])
+ const [tags,setTags]=useState<Record<string,string>>({})
+ useEffect(()=>{if(!supabase)return;void supabase.from('competencies').select('id,code,title,sort_order,competency_frameworks(name)').order('sort_order').then(({data})=>setTopics(((data??[]) as any[]).map(c=>({id:c.id,code:c.code,title:c.title,framework:c.competency_frameworks?.name??''}))))},[])
+ async function loadTags(ids:string[]){if(!supabase||ids.length===0){setTags({});return};const {data}=await supabase.from('question_competencies').select('question_id,competency_id').in('question_id',ids);setTags(Object.fromEntries(((data??[]) as {question_id:string;competency_id:string}[]).map(r=>[r.question_id,r.competency_id])))}
+ async function tagQuestion(questionId:string,competencyId:string){
+  if(!supabase)return
+  const {error}=await supabase.rpc('set_question_competencies',{p_question:questionId,p_links:competencyId?[{competency_id:competencyId}]:[]})
+  if(error){onNotice(error.message);return}
+  setTags(t=>({...t,[questionId]:competencyId}))
+  onNotice(competencyId?'Topic saved. Auto-marked questions in published free courses can now be used in starting-point checks.':'Topic removed.')
+ }
  async function loadCourses(){
   if(!supabase||!academyId)return
   const {data,error}=await supabase.from('courses').select('id,title,publication_status').eq('academy_id',academyId).order('created_at',{ascending:false})
@@ -40,7 +51,7 @@ export default function AssessmentBuilder({academyId,userId,onNotice}:{academyId
    supabase.from('assessment_questions').select('id,prompt,points,question_type,options').eq('assessment_id',assessmentId).order('position'),
    supabase.from('assessment_attempts').select('id,learner_id,attempt_number,answers,submitted_at').eq('assessment_id',assessmentId).eq('status','submitted').order('submitted_at')
   ])
-  if(q.error)onNotice('Assessment questions: '+q.error.message);else setQuestions((q.data??[]) as Question[])
+  if(q.error)onNotice('Assessment questions: '+q.error.message);else{setQuestions((q.data??[]) as Question[]);void loadTags(((q.data??[]) as Question[]).map(x=>x.id))}
   if(a.error)onNotice('Pending submissions: '+a.error.message);else{const rows=(a.data??[]) as Attempt[];setPendingAttempts(rows);setGrades(current=>{const next={...current};rows.forEach(x=>{if(!next[x.id])next[x.id]={score:'0',feedback:''}});return next})}
  }
  useEffect(()=>{void loadCourses()},[academyId])
@@ -96,7 +107,7 @@ export default function AssessmentBuilder({academyId,userId,onNotice}:{academyId
    <label className="builder-select">Course<select value={courseId} onChange={e=>setCourseId(e.target.value)}>{courses.map(c=><option key={c.id} value={c.id}>{c.title} · {c.publication_status}</option>)}</select></label>
    <form className="form-stack builder-form" onSubmit={createAssessment}><label>Assessment title<input required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Module knowledge check"/></label><label>Instructions<textarea rows={2} maxLength={2000} value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="Instructions for learners"/></label><button className="button button-dark" disabled={busy}>Create assessment draft <Plus size={15}/></button></form>
    {assessments.length>0&&<label className="builder-select">Assessment<select value={assessmentId} onChange={e=>setAssessmentId(e.target.value)}>{assessments.map(a=><option key={a.id} value={a.id}>{a.title} · {a.publication_status}</option>)}</select></label>}
-   {assessmentId&&<><div className="builder-subheading"><strong>Assessment questions</strong><span>{questions.length}</span></div>{questions.map((q,i)=><div className="builder-list-item static" key={q.id}><span className="builder-index">{String(i+1).padStart(2,'0')}</span><span>{q.prompt}<small>{q.points} point(s) · {q.question_type.replace('_',' ')} · {['multiple_choice','numeric'].includes(q.question_type)?'private answer key':'educator marked'}</small></span></div>)}
+   {assessmentId&&<><div className="builder-subheading"><strong>Assessment questions</strong><span>{questions.length}</span></div>{questions.map((q,i)=><div className="builder-list-item static" key={q.id}><span className="builder-index">{String(i+1).padStart(2,'0')}</span><span>{q.prompt}<small>{q.points} point(s) · {q.question_type.replace('_',' ')} · {['multiple_choice','numeric'].includes(q.question_type)?'private answer key':'educator marked'}</small>{topics.length>0&&<label className="question-topic"><span>Topic</span><select value={tags[q.id]??''} onChange={e=>void tagQuestion(q.id,e.target.value)} aria-label={`Curriculum topic for question ${i+1}`}><option value="">Not linked</option>{topics.map(t=><option key={t.id} value={t.id}>{t.framework?`${t.framework} · `:''}{t.code} {t.title}</option>)}</select></label>}</span></div>)}
     {assessments.find(a=>a.id===assessmentId)?.publication_status==='draft'&&<form className="form-stack builder-form" onSubmit={addQuestion}>
      <label>Question type<select value={questionType} onChange={e=>setQuestionType(e.target.value)}><option value="multiple_choice">Multiple choice</option><option value="numeric">Numeric</option><option value="short_answer">Short answer</option><option value="long_answer">Long answer</option></select></label>
      <label>Question prompt<textarea required rows={3} maxLength={3000} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Write a clear question…"/></label>
