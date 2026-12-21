@@ -20,7 +20,7 @@ Deno.serve(async(req:Request)=>{
  if(action==="dashboard"){
   const dashboard:any={educator_verifications:[],publication_reviews:[],guardian_requests:[],institutions:[],refunds:[],safeguarding_cases:[],competency_evidence:[],opportunities:[],knowledge_sources:[]};
   if(administrator.permissions.includes("educators:verify")){
-   const {data}=await admin.from("educator_verification_submissions").select("id,educator_user_id,credential_type,issuer,credential_reference,document_storage_path,status,submitted_at").eq("status","pending").order("submitted_at").limit(25);
+   const {data}=await admin.from("educator_verification_submissions").select("id,educator_user_id,credential_type,issuer,credential_reference,document_storage_path,status,submitted_at,notes,expires_at").eq("status","pending").order("submitted_at").limit(25);
    dashboard.educator_verifications=await Promise.all((data??[]).map(async(row:any)=>{const signed=row.document_storage_path?await admin.storage.from("learnora-verification").createSignedUrl(row.document_storage_path,120):{data:null};return {...row,evidence_url:signed.data?.signedUrl??null};}));
   }
   if(administrator.permissions.includes("courses:review")){const {data}=await admin.from("publication_reviews").select("id,course_id,requested_by,requested_at,courses(title)").eq("status","pending").order("requested_at").limit(25);dashboard.publication_reviews=data??[];}

@@ -1104,3 +1104,25 @@ html[data-data-saver="on"] *,html[data-data-saver="on"] *::before,html[data-data
 .button-spinner{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:learnora-spin .8s linear infinite;flex:none}
 @keyframes learnora-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.button-spinner{animation:none;border-right-color:currentColor;opacity:.6}}
+/* Pinned app header with portal tabs */
+.main{--app-top:113px}
+.app-top{position:sticky;top:0;z-index:25;background:#f7f7f4;box-shadow:0 1px 0 #e1e5e7;padding-top:env(safe-area-inset-top)}
+.app-top .topbar{border-bottom:0}
+.portal-tabs{position:relative;padding:0 5.5%}
+.portal-tabs-row{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.portal-tabs-row::-webkit-scrollbar{display:none}
+.portal-tab{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:0;border-bottom:2.5px solid transparent;background:transparent;color:#56626c;font:600 14px Arial,Helvetica,sans-serif;white-space:nowrap;transition:color .15s,border-color .15s,background .15s}
+.portal-tab:hover{color:#172433;background:#eef1f2}
+.portal-tab.is-active{color:#172433;border-bottom-color:#2f5a78}
+.portal-tab em{font-style:normal;font-size:11px;font-weight:700;color:#7a4a10;background:#fbeedd;border-radius:999px;padding:2px 7px}
+.portal-add{color:#2f5a78}
+.portal-menu{position:absolute;left:5.5%;top:100%;margin-top:6px;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #dce2e5;border-radius:12px;box-shadow:0 18px 50px #0b1a2626;padding:8px;z-index:30}
+.portal-menu>p{margin:6px 8px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6b7680}
+.portal-menu button{display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;padding:11px 10px;color:#172433;font:inherit}
+.portal-menu button:hover:not(:disabled){background:#f1f4f5}
+.portal-menu button svg{color:#2f5a78;flex:none;margin-top:2px}
+.portal-menu strong{display:block;font-size:15px}
+.portal-menu small{display:block;font-size:13px;color:#56626c;line-height:1.45;margin-top:2px}
+.portal-menu .button-spinner{margin-left:auto;margin-top:3px;color:#2f5a78}
+.portal-error{margin:6px 8px;font-size:13px;color:#8a2a22}
+@media(max-width:760px){.main{--app-top:109px}.portal-tabs{padding:0 12px}.portal-menu{left:12px}.portal-tab{padding:0 12px}}

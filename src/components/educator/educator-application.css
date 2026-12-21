@@ -1,0 +1,162 @@
+/* Educator verification: a two-pane app screen. Progress rail on the left (sticky under the app
+   header), the active step on the right. On phones the rail folds into a status strip and sticky
+   step tabs. */
+.eva{--ink:#172433;--sub:#4e5b66;--mute:#6b7680;--line:#e1e5e7;--soft:#f1f4f5;--accent:#2f5a78;--ok:#2f6b4b;--warn:#9a5b12;--bad:#a2352b;
+  display:grid;grid-template-columns:300px minmax(0,1fr);gap:40px;align-items:start;padding:28px 0 80px;font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
+.eva *{box-sizing:border-box}
+.eva button{font:inherit;cursor:pointer}
+.eva-rail{position:sticky;top:calc(var(--app-top,64px) + 20px);display:flex;flex-direction:column;gap:18px;max-height:calc(100vh - var(--app-top,64px) - 40px);overflow:auto;padding-bottom:6px}
+.eva-status{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.eva-status svg{color:var(--accent);flex:none}
+.eva-status span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.eva-status strong{display:block;font-size:18px;margin-top:2px}
+.eva-status.is-verified{border-color:#b9d7c6;background:#f1f8f4}.eva-status.is-verified svg{color:var(--ok)}
+.eva-status.is-action-needed{border-color:#efd2b0;background:#fdf6ee}.eva-status.is-action-needed svg{color:var(--warn)}
+.eva-meter div{height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.eva-meter span{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .5s ease}
+.eva-meter small{display:block;font-size:13px;color:var(--sub);margin-top:8px}
+.eva-steps{display:flex;flex-direction:column;gap:4px}
+.eva-steps button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:10px 12px;color:var(--ink);transition:background .15s,border-color .15s}
+.eva-steps button:hover{background:var(--soft)}
+.eva-steps button.is-active{background:#fff;border-color:var(--line);box-shadow:0 1px 2px #0b1a2610}
+.eva-step-n{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;border:1.5px solid #c5ced4;color:var(--sub)}
+.eva-steps .is-active .eva-step-n{border-color:var(--accent);color:var(--accent)}
+.eva-steps .is-done .eva-step-n{background:var(--accent);border-color:var(--accent);color:#fff}
+.eva-step-t strong{display:block;font-size:15px}
+.eva-step-t small{display:block;font-size:12.5px;color:var(--mute);margin-top:1px}
+.eva-checklist p{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:4px 0 8px}
+.eva-checklist ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.eva-checklist button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;padding:11px 2px;font-size:14px;color:var(--ink)}
+.eva-checklist button span:nth-child(2){flex:1}
+.eva-checklist em{color:var(--mute);font-style:normal}
+.eva-checklist svg{color:#9aa5ad}
+.eva-dot{width:10px;height:10px;border-radius:50%;flex:none;border:2px solid #c5ced4}
+.eva-dot.is-pending{border-color:var(--accent);background:#dbe7ef}
+.eva-dot.is-verified{border-color:var(--ok);background:var(--ok)}
+.eva-dot.is-action,.eva-dot.is-expired{border-color:var(--warn);background:#f6dfc2}
+.eva-rail-note{font-size:12.5px;line-height:1.55;color:var(--mute);margin:0}
+.eva-main{min-width:0;scroll-margin-top:calc(var(--app-top,64px) + 12px)}
+.eva-head{margin-bottom:24px}
+.eva-head h1{font:600 clamp(26px,2.2vw + 14px,36px)/1.15 Arial,Helvetica,sans-serif;letter-spacing:-.5px;margin:8px 0 8px}
+.eva-head p:last-child{font-size:15.5px;color:var(--sub);margin:0;max-width:60ch;line-height:1.55}
+/* Form controls */
+.eva-form{display:flex;flex-direction:column;gap:22px}
+.eva fieldset{border:1px solid var(--line);border-radius:12px;background:#fff;padding:20px;margin:0;min-width:0}
+.eva legend{font-size:16px;font-weight:700;padding:0 6px;margin-left:-6px}
+.eva-group{display:flex;flex-direction:column;gap:16px}
+.eva-row{display:flex;gap:14px}
+.eva-row>.eva-field{flex:1;min-width:0}
+.eva-row>.eva-field.narrow{flex:0 0 120px}
+.eva-field{display:flex;flex-direction:column;gap:6px;position:relative}
+.eva-field label,.eva-tags>label{font-size:14px;font-weight:600;color:var(--sub)}
+.eva-field label em{font-weight:400;font-style:normal;color:var(--mute);margin-left:4px}
+.eva input:not([type=file]),.eva select,.eva textarea{width:100%;min-height:48px;border:1px solid #cfd7dc;border-radius:8px;background:#fbfcfc;padding:11px 13px;font:16px/1.4 Arial,Helvetica,sans-serif;color:var(--ink);transition:border-color .15s,box-shadow .15s,background .15s}
+.eva textarea{resize:vertical;min-height:84px}
+.eva input:focus,.eva select:focus,.eva textarea:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px #2f5a7826}
+.eva-count{position:absolute;right:10px;bottom:8px;font-size:11px;color:#9aa5ad;pointer-events:none}
+.eva-hint{display:block;font-size:13px;color:var(--mute);line-height:1.5;margin:4px 0 0}
+/* Category cards */
+.eva-categories [role=radiogroup]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.eva-categories [role=radio]{display:flex;align-items:flex-start;gap:12px;text-align:left;padding:14px;border:1px solid #d5dce0;border-radius:10px;background:#fbfcfc;color:var(--ink);transition:border-color .15s,background .15s,transform .1s}
+.eva-categories [role=radio]:hover{border-color:#9fb4c2}
+.eva-categories [role=radio]:active{transform:scale(.99)}
+.eva-categories [role=radio].is-on{border-color:var(--accent);background:#eef3f6;box-shadow:inset 0 0 0 1px var(--accent)}
+.eva-categories [role=radio] strong{display:block;font-size:15px}
+.eva-categories [role=radio] small{display:block;font-size:13px;color:var(--sub);margin-top:3px;line-height:1.4}
+.eva-radio{width:20px;height:20px;flex:none;border-radius:50%;border:1.5px solid #9fb0bb;display:grid;place-items:center;color:#fff;margin-top:1px}
+.is-on .eva-radio{background:var(--accent);border-color:var(--accent)}
+.eva-plan-preview{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--soft);font-size:14px;color:var(--sub)}
+.eva-plan-preview strong{color:var(--ink)}
+.eva-plan-preview ul{margin:6px 0 0;padding-left:18px;line-height:1.7}
+/* Tags */
+.eva-tags{gap:8px}
+.eva-tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:48px;border:1px solid #cfd7dc;border-radius:8px;background:#fbfcfc;padding:6px 8px}
+.eva-tagbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #2f5a7826;background:#fff}
+.eva .eva-tagbox input{flex:1;min-width:120px;min-height:34px!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:4px!important}
+.eva-tag{display:inline-flex;align-items:center;gap:4px;background:#e4edf2;color:#1f3f55;border-radius:999px;padding:5px 6px 5px 11px;font-size:14px}
+.eva-tag button{border:0;background:transparent;color:inherit;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;padding:0}
+.eva-tag button:hover{background:#cddce5}
+.eva-suggest{display:flex;flex-wrap:wrap;gap:6px}
+.eva-suggest button{display:inline-flex;align-items:center;gap:4px;border:1px dashed #b9c6ce;background:transparent;color:var(--sub);border-radius:999px;padding:6px 11px;font-size:13px}
+.eva-suggest button:hover{border-style:solid;color:var(--ink);background:#fff}
+/* Buttons and messages */
+.eva-actionbar{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:10px;padding:14px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper,#f7f7f4) 22%)}
+.eva-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.eva-primary,.eva-secondary,.eva-add{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:8px;font-size:15px;font-weight:700;transition:background .15s,transform .1s,opacity .15s}
+.eva-primary{border:0;background:var(--ink);color:#fff}
+.eva-primary:hover:not(:disabled){background:var(--accent)}
+.eva-primary:active:not(:disabled),.eva-secondary:active:not(:disabled),.eva-add:active{transform:scale(.98)}
+.eva-primary:disabled{opacity:.45;cursor:default}
+.eva-primary.is-saved{background:var(--ok);opacity:1}
+.eva-secondary{border:1px solid #cfd7dc;background:#fff;color:var(--ink)}
+.eva-add{border:1px dashed #9fb4c2;background:#fbfcfc;color:var(--accent);width:100%;margin-top:14px}
+.eva-add:hover{border-style:solid;background:#fff}
+.eva-msg{display:flex;align-items:flex-start;gap:8px;margin:0;padding:11px 13px;border-radius:8px;font-size:14.5px;line-height:1.45}
+.eva-msg svg{flex:none;margin-top:1px}
+.eva-msg button{margin-left:auto;border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline}
+.eva-msg.is-ok{background:#eef7f1;color:#21553a;border:1px solid #c6e2d1}
+.eva-msg.is-error{background:#fbeceb;color:#8a2a22;border:1px solid #ecc2bd}
+/* Checklist items */
+.eva-items{display:flex;flex-direction:column;gap:12px}
+.eva-item{border:1px solid var(--line);border-radius:12px;background:#fff;padding:18px;transition:border-color .2s,box-shadow .2s}
+.eva-item.is-open{border-color:#9fb4c2;box-shadow:0 8px 30px #0b1a2612}
+.eva-item.is-verified{border-color:#c6e2d1}
+.eva-item-head{display:flex;justify-content:space-between;gap:16px}
+.eva-item h3{font-size:16.5px;margin:0 0 4px}
+.eva-item-head p{margin:0;font-size:14px;color:var(--sub);line-height:1.5}
+.eva-item-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.eva-need{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.eva-need.is-req{color:var(--accent);font-weight:700}
+.eva-chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--sub);white-space:nowrap}
+.eva-chip.is-pending{background:#e4edf2;color:#1f3f55}
+.eva-chip.is-verified{background:#e3f1e8;color:#21553a}
+.eva-chip.is-action,.eva-chip.is-expired{background:#fbeedd;color:#7a4a10}
+.eva-latest{font-size:13px;color:var(--mute);margin:10px 0 0}
+.eva-evidence{display:flex;flex-direction:column;gap:14px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line);animation:eva-open .25s ease both}
+@keyframes eva-open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.eva-drop{position:relative;display:flex;align-items:center;gap:14px;padding:18px;border:1.5px dashed #9fb4c2;border-radius:10px;background:#f7fafb;color:var(--accent);cursor:pointer;transition:background .15s,border-color .15s}
+.eva-drop:hover,.eva-drop:focus-within{background:#eef3f6;border-color:var(--accent)}
+.eva-drop.has-file{border-style:solid;background:#eef3f6}
+.eva-drop strong{display:block;color:var(--ink);font-size:15px;word-break:break-all}
+.eva-drop small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.eva-drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+/* History */
+.eva-timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.eva-timeline>li{border:1px solid var(--line);border-radius:12px;background:#fff;padding:16px 18px;display:flex;flex-direction:column;gap:5px}
+.eva-tl-head{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.eva-tl-head strong{font-size:15.5px}
+.eva-timeline small{font-size:13.5px;color:var(--sub);line-height:1.5}
+.eva-timeline ul{margin:6px 0 0;padding-left:16px;font-size:13px;color:var(--mute);line-height:1.6}
+.eva-warn{color:#7a4a10!important}
+.eva-empty{text-align:center;padding:44px 20px;border:1px dashed #cfd7dc;border-radius:12px;background:#fff;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:8px}
+.eva-empty svg{color:var(--accent)}
+.eva-empty h2{font-size:20px;color:var(--ink);margin:6px 0 0}
+.eva-empty p{margin:0 0 10px;font-size:15px}
+.eva-skeleton{display:flex;flex-direction:column;gap:12px}
+.eva-skeleton span{height:88px;border-radius:12px;background:linear-gradient(90deg,#eef1f2,#f7f8f8,#eef1f2);background-size:200% 100%;animation:eva-shimmer 1.2s linear infinite}
+@keyframes eva-shimmer{to{background-position:-200% 0}}
+/* Tablet and phone: the rail becomes a status strip and sticky step tabs. */
+@media(max-width:960px){
+  .eva{grid-template-columns:1fr;gap:16px;padding-top:16px}
+  .eva-rail{display:contents}
+  .eva-status{order:1;padding:12px 14px}
+  .eva-meter{order:2;margin-top:-6px}
+  .eva-steps{order:3;position:sticky;top:var(--app-top,64px);z-index:5;flex-direction:row;gap:4px;padding:6px;margin:0 -20px;background:#f7f7f4;border-bottom:1px solid var(--line)}
+  .eva-steps button{flex:1;flex-direction:column;gap:4px;padding:8px 4px;text-align:center;border-radius:8px}
+  .eva-step-n{width:24px;height:24px;font-size:12px}
+  .eva-step-t small{display:none}
+  .eva-step-t strong{font-size:13.5px}
+  .eva-main{order:4}
+  .eva-checklist,.eva-rail-note{display:none}
+  .eva-head h1{margin-top:4px}
+}
+@media(max-width:560px){
+  .eva fieldset{padding:16px}
+  .eva-categories [role=radiogroup]{grid-template-columns:1fr}
+  .eva-row>.eva-field.narrow{flex-basis:92px}
+  .eva-item{padding:16px}
+  .eva-item-head{flex-direction:column;gap:10px}
+  .eva-item-side{flex-direction:row;align-items:center;justify-content:space-between}
+  .eva-actions>button{flex:1}
+}
+@media(prefers-reduced-motion:reduce){.eva *{transition:none!important;animation:none!important}}
