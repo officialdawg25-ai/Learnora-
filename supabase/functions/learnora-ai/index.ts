@@ -47,6 +47,8 @@ const MODES: Record<string,{feature:string;activity:string;instruction:string;ma
   teacher: {feature:"ai.teacher.assistant",activity:"teacher",instruction:"",maxTokens:1600},
   practice: {feature:"ai.practice.generate",activity:"assessment",maxTokens:1800,
     instruction:"Generate a short set of practice questions on the topic the learner gives (default 5), graded from easier to harder. After all questions, give a separate 'Answers and explanations' section that explains why each answer is correct and the most common mistake. Label the set clearly as AI-generated practice, never as an official or past examination paper."},
+  chemlab: {feature:"ai.chemlab.explain",activity:"learning",maxTokens:900,
+    instruction:"ChemLab mode. The learner's message begins with a CHEMLAB FACT SHEET produced by Learnora's chemistry simulation engine, then their question. The fact sheet is the only source of experimental results: never invent, change or 'correct' a reading, observation, product, colour or number, and never describe a reaction the fact sheet does not list. Explain the result with standard school chemistry theory at the stated grade, refer to the learner's own values, and point out likely sources of error from their technique. If the question is about a substance, combination or condition the fact sheet does not cover, say that this virtual lab does not model it and suggest asking the educator; do not speculate about what would happen. Never give procedures, quantities or conditions for hazardous reactions outside the practical. You cannot award or change marks; the rubric and the educator do that. Keep the answer under 250 words and end with one question that makes the learner think."},
   study_plan: {feature:"ai.study_plan.generate",activity:"learning",maxTokens:1800,
     instruction:"Create a realistic personal study plan from the learner's subjects, assessment dates, available study time and weak topics given in their message. Output: weekly goals, a day-by-day schedule in a markdown table (date or day, subject, topic, activity, minutes), spaced revision of weak topics, and practice checkpoints. Keep total daily time within what the learner says is available. If key information is missing, state your assumptions at the top."},
 };
@@ -126,13 +128,14 @@ Deno.serve(async (req: Request) => {
     const {data:owned}=await userClient.from("ai_conversations").select("id").eq("id",conversationId).eq("user_id",user.id).maybeSingle();
     if(!owned) return json(404,{error:"Conversation not found"});
   } else {
-    const {data:conversation,error}=await userClient.from("ai_conversations").insert({user_id:user.id,capability,title:message.slice(0,90)}).select("id").single();
+    const {data:conversation,error}=await userClient.from("ai_conversations").insert({user_id:user.id,capability,title:modeName==="chemlab"?("ChemLab: "+(message.match(/^Experiment: ([^(\n]+)/m)?.[1]??"results")).slice(0,90):message.slice(0,90)}).select("id").single();
     if(error||!conversation) return json(500,{error:"Could not create conversation"});
     conversationId=conversation.id;
   }
   const {error:userMessageError}=await userClient.from("ai_messages").insert({conversation_id:conversationId,user_id:user.id,role:"user",content:message});
   if(userMessageError) return json(500,{error:"Could not save your message"});
-  const {data:chunks}=await userClient.from("knowledge_chunks").select("id,content,source_id").textSearch("search_vector",message,{type:"websearch",config:"english"}).limit(5);
+  // ChemLab answers are grounded in the engine fact sheet, not in retrieved documents.
+  const {data:chunks}=modeName==="chemlab"?{data:[] as any[]}:await userClient.from("knowledge_chunks").select("id,content,source_id").textSearch("search_vector",message,{type:"websearch",config:"english"}).limit(5);
   const sourceIds=[...new Set((chunks??[]).map((x:any)=>x.source_id))];
   const {data:sources}=sourceIds.length?await userClient.from("knowledge_sources").select("id,title,source_url").in("id",sourceIds):{data:[]};
   const sourceMap=new Map((sources??[]).map((s:any)=>[s.id,s]));

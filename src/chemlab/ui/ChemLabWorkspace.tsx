@@ -4,7 +4,8 @@ import { PACK } from '../content/pack';
 import { EXPERIMENTS, REVIEW_STATUS } from '../content/catalogue';
 import { ENGINE_VERSION, buretteLevel, createLab, idealResults, replay, stepLab, vesselView } from '../engine/lab';
 import type { EngineEvent, HazardEvent, LabAction, LabState } from '../engine/types';
-import { CALC_FIELDS, PROCEDURES, autoRubric, checkCalculations, titresFromRecords } from '../learning/guide';
+import { CALC_FIELDS, PROCEDURES, autoRubric, checkCalculations, titresFromRecords, type CalcCheck } from '../learning/guide';
+import { QUESTION_LIMIT, askExplain, factSheet, type ExplainOutcome } from '../learning/explain';
 import { clearAttempt, loadAttempt, newSeed, saveAttempt, type SavedAttempt } from '../learning/store';
 import { startRemote, submitForVerification } from '../learning/sync';
 import { supabase } from '../../lib/supabase';
@@ -385,7 +386,27 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
         <table className="cl-table"><tbody>{Object.entries(ideal.values).map(([k, v]) => <tr key={k}><td>{k}</td><td>{Number(v.toPrecision(5))}</td></tr>)}</tbody></table>
         {ideal.notes.map((n) => <p key={n} className="tiny">{n}</p>)}
         {Object.keys(state.hidden).length > 0 && <p className="tiny">The hidden values were set randomly for this attempt within a realistic range, so they cannot be copied from another learner.</p>}
+        <ExplainBox state={state} checks={checks} />
         <div className="cl-actions-row"><button className="button button-dark" onClick={onDone}>Finish</button></div>
       </>}
+  </section>;
+}
+
+function ExplainBox({ state, checks }: { state: LabState; checks: CalcCheck[] }) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<ExplainOutcome | null>(null);
+  const [showSheet, setShowSheet] = useState(false);
+  const sheet = useMemo(() => factSheet(state, checks, true), [state, checks]);
+  const ask = async (e: React.FormEvent) => { e.preventDefault(); if (!q.trim() || busy) return; setBusy(true); setOut(null); try { setOut(await askExplain(sheet, q)); } finally { setBusy(false); } };
+  return <section className="cl-explain" aria-labelledby="cl-explain-h">
+    <h2 id="cl-explain-h">Ask about your results</h2>
+    <p className="tiny">The AI only sees the facts the simulation produced for this attempt (no name or class). It explains them; it cannot change your results or marks.</p>
+    <form onSubmit={ask}>
+      <label className="cl-field">Your question<textarea rows={2} maxLength={QUESTION_LIMIT} value={q} onChange={(e) => setQ(e.target.value)} placeholder="For example: why was my value lower than the model value?" /></label>
+      <div className="cl-actions-row"><button type="button" className="text-button" onClick={() => setShowSheet((v) => !v)} aria-expanded={showSheet}>{showSheet ? 'Hide' : 'Show'} what is sent</button><button className="button" disabled={busy || !q.trim()}>{busy ? 'Asking…' : 'Explain'}</button></div>
+    </form>
+    {showSheet && <pre className="cl-sheet">{sheet}</pre>}
+    <div role="status" aria-live="polite">{out && (out.ok ? <div className="cl-answer"><p style={{ whiteSpace: 'pre-wrap' }}>{out.answer}</p><p className="tiny">{out.disclaimer}</p></div> : <p className="cl-draft">{out.message}</p>)}</div>
   </section>;
 }

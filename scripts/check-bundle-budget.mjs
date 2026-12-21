@@ -10,7 +10,10 @@ const BUDGET = {
   entry: 125 * KB,      // index-*.js: downloaded by every visitor (114.9 kB on 20 Dec 2026)
   visual: 30 * KB,      // visual-*.js: one lazily loaded widget or simulation
   lazy: 60 * KB,        // any other route chunk
-  exceptions: { LiveClassroom: 180 * KB }, // LiveKit SDK, loaded only when joining a live class
+  exceptions: {
+    LiveClassroom: 180 * KB, // LiveKit SDK, loaded only when joining a live class
+    LabScene: 145 * KB,      // three.js renderer for ChemLab, loaded only on entering the 3D lab (132.2 kB on 21 Dec 2026)
+  },
 };
 
 const dir = join(process.cwd(), 'dist', 'assets');
