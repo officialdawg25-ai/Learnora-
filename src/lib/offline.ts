@@ -28,10 +28,14 @@ function open(): Promise<IDBDatabase> {
 async function tx<T>(store: Store, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest | void): Promise<T> {
   const db = await open()
   return new Promise<T>((resolve, reject) => {
-    const t = db.transaction(store, mode), s = t.objectStore(store)
-    const req = fn(s)
+    let t: IDBTransaction, req: IDBRequest | void
+    try { t = db.transaction(store, mode); req = fn(t.objectStore(store)) }
+    catch (e) { db.close(); reject(e); return }
+    // Resolves only once the data is committed. A full disk aborts the transaction without
+    // an error event on the transaction itself, so abort must reject too, or callers wait forever.
     t.oncomplete = () => { resolve(req ? (req.result as T) : (undefined as T)); db.close() }
-    t.onerror = () => { reject(t.error); db.close() }
+    t.onerror = () => { reject(t.error ?? new Error('Could not save on this device.')); db.close() }
+    t.onabort = () => { reject(t.error ?? new Error('Saving on this device was interrupted (storage may be full).')); db.close() }
   })
 }
 const get = <T>(store: Store, key: string) => tx<T | undefined>(store, 'readonly', s => s.get(key)).catch(() => undefined)
@@ -76,6 +80,12 @@ export async function queueEvent(user: string, type: QueuedEvent['type'], payloa
   await put('queue', e)
   window.dispatchEvent(new CustomEvent('learnora:queue-changed'))
   return e
+}
+/** True when a Supabase call failed before reaching the server (no connection, dropped link, timeout). */
+export function isNetworkFailure(error: { message?: string; status?: number } | null | undefined, status?: number) {
+  if (!error) return false
+  if (status === 0) return true
+  return /failed to fetch|networkerror|load failed|fetch failed|network request failed|timeout|aborterror/i.test(error.message ?? '')
 }
 export async function pendingEvents(user: string) { return (await all<QueuedEvent>('queue')).filter(e => e.user === user) }
 

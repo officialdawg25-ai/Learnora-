@@ -127,6 +127,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const actionsRef = useRef<LabAction[]>([...attempt.actions]);
   const [target, setTarget] = useState<Target>(null);
   const [locked, setLocked] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [hazard, setHazard] = useState<HazardEvent | null>(null);
@@ -163,7 +164,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
 
   const persist = useCallback((actions: LabAction[]) => {
     const a: SavedAttempt = { ...attempt, actions, hints: hintsRef.current, savedAt: new Date().toISOString() };
-    void saveAttempt(userId, a);
+    void saveAttempt(userId, a).then((ok) => setSaveFailed(!ok));
     return a;
   }, [attempt, userId]);
 
@@ -224,6 +225,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; void clearAttempt(userId, attempt.experimentId); actionsRef.current = []; const s = createLab(PACK, attempt.experimentId, newSeed()); setState(s); attempt.seed = s.seed; attempt.actions = []; persist([]); };
 
   return <div className={`cl-lab${state.ppe.includes('goggles') ? ' goggles' : ''}`}>
+    {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open, free some space, and continue: the next step will try again.</p>}
     <div className="cl-viewport" ref={hostRef}>
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the lab with the item list and action panel.</p></div>}
       {locked && <div className="cl-crosshair" aria-hidden />}
@@ -354,7 +356,8 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
   };
   const save = (submit: boolean) => {
     const a: SavedAttempt = { ...attempt, calcs: parsed, conclusion, savedAt: new Date().toISOString(), ...(submit ? { submittedAt: new Date().toISOString() } : {}) };
-    void saveAttempt(userId, a); onChange(a);
+    void saveAttempt(userId, a).then((ok) => { if (!ok) setSync({ kind: 'error', message: 'This device could not save your report (storage may be full). Keep this page open and try again.' }); });
+    onChange(a);
     if (submit) void verify(a);
   };
   const auto = rubric.filter((r) => r.awarded !== null); const autoMax = auto.reduce((s, r) => s + r.marks, 0); const autoGot = auto.reduce((s, r) => s + (r.awarded ?? 0), 0);

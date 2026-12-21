@@ -9,7 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import QuestionForm from './adaptive/QuestionForm'
 import type { Question } from './adaptive/QuestionForm'
 import { t } from '../../lib/i18n'
-import { cacheForgeDue, readForgeDue, queueEvent } from '../../lib/offline'
+import { cacheForgeDue, isNetworkFailure, readForgeDue, queueEvent } from '../../lib/offline'
 import './adaptive/adaptive.css'
 
 type Due = { competency_id: string; topic: string; due_on: string; repetitions: number; question: Question | null }
@@ -60,11 +60,14 @@ function MemoryForge({ supabase, userId, onNotice }: { supabase: SupabaseClient;
     setBusy(d.competency_id)
     const payload = { competency_id: d.competency_id, question_id: d.question.id, answer: value, mode: 'retrieval' }
     if (!navigator.onLine) {
-      await queueEvent(userId, 'practice_answer', payload)
+      try { await queueEvent(userId, 'practice_answer', payload) }
+      catch (e) { setBusy(''); onNotice('Not saved: this device could not store your answer (' + (e as Error).message + '). Try again when you are connected.'); return }
       setOutcomes(o => ({ ...o, [d.competency_id]: { queued: true } })); setBusy(''); return
     }
-    const { data, error } = await supabase.rpc('practice_answer', { p_competency: d.competency_id, p_question: d.question.id, p_answer: value, p_mode: 'retrieval' })
+    const { data, error, status } = await supabase.rpc('practice_answer', { p_competency: d.competency_id, p_question: d.question.id, p_answer: value, p_mode: 'retrieval' })
     setBusy('')
+    // Not queued automatically: the server may already have recorded it, and a direct answer is not de-duplicated.
+    if (error && isNetworkFailure(error, status)) { onNotice('Your answer was not saved because the connection dropped. Please answer again.'); return }
     if (error) { onNotice(error.message); return }
     setOutcomes(o => ({ ...o, [d.competency_id]: data as Outcome }))
   }

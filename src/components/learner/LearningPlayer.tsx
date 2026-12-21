@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, CheckCircle2, ChevronRight, ClipboardList, HardDriveDownload, PlayCircle, WifiOff } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import AttemptFeedback from './adaptive/AttemptFeedback'
-import { queueEvent, readCoursePack, saveCoursePack } from '../../lib/offline'
+import { isNetworkFailure, queueEvent, readCoursePack, saveCoursePack } from '../../lib/offline'
 type Module={id:string;title:string;description:string|null;position:number}
 type Lesson={id:string;module_id:string;title:string;lesson_type:string;content:any;position:number;estimated_minutes:number|null}
 type Progress={lesson_id:string;status:string;progress_percent:number}
@@ -75,13 +75,17 @@ export default function LearningPlayer({courseId,userId,onBack,onNotice}:{course
  async function markComplete(){
   if(!supabase||!activeLesson)return
   setBusy(true)
-  if(!navigator.onLine){
-   await queueEvent(userId,'lesson_progress',{lesson_id:activeLesson.id,progress_percent:100}).catch(()=>null)
+  // Lesson completion (100%) is safe to apply twice, so a request that fails on the way can be queued.
+  const queueLocally=async()=>{
+   try{await queueEvent(userId,'lesson_progress',{lesson_id:activeLesson.id,progress_percent:100})}
+   catch(e){setBusy(false);onNotice('Not saved: this device could not store your progress ('+(e as Error).message+'). Keep this lesson open and try again when you are connected.');return}
    setBusy(false)
    setProgress(rows=>[...rows.filter(x=>x.lesson_id!==activeLesson.id),{lesson_id:activeLesson.id,status:'completed',progress_percent:100}])
-   onNotice('Saved on this device. Your progress will sync when you reconnect.');return
+   onNotice('Saved on this device. Your progress will sync when you reconnect.')
   }
-  const {error}=await supabase.rpc('record_lesson_progress',{p_lesson_id:activeLesson.id,p_progress_percent:100})
+  if(!navigator.onLine){await queueLocally();return}
+  const {error,status}=await supabase.rpc('record_lesson_progress',{p_lesson_id:activeLesson.id,p_progress_percent:100})
+  if(error&&isNetworkFailure(error,status)){await queueLocally();return}
   setBusy(false)
   if(error){onNotice('Lesson progress was not saved: '+error.message);return}
   setProgress(rows=>[...rows.filter(x=>x.lesson_id!==activeLesson.id),{lesson_id:activeLesson.id,status:'completed',progress_percent:100}])

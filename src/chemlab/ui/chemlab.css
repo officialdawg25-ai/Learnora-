@@ -88,3 +88,6 @@
 .cl-explain textarea { width: 100%; font: inherit; }
 .cl-sheet { white-space: pre-wrap; font-size: 0.75rem; max-height: 16rem; overflow: auto; background: #f6f6f4; padding: 0.75rem; border-radius: 6px; }
 .cl-answer { background: #f3f7f4; border-radius: 8px; padding: 0.75rem 1rem; margin-top: 0.5rem; }
+
+/* Shown when the device could not store lab progress. */
+.cl-save-warning{margin:0;padding:10px 14px;background:#fff4e5;color:#7a3e00;border-left:4px solid #c25e00;font:14px/1.4 Arial,sans-serif}

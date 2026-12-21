@@ -28,9 +28,13 @@ function open(): Promise<IDBDatabase> {
 async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const t = db.transaction(STORE, mode); const r = fn(t.objectStore(STORE));
-    r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
-    t.oncomplete = () => db.close();
+    let t: IDBTransaction, r: IDBRequest<T>;
+    try { t = db.transaction(STORE, mode); r = fn(t.objectStore(STORE)); } catch (e) { db.close(); reject(e); return; }
+    // Success only once the transaction has committed: a request can succeed and its
+    // transaction still abort (e.g. storage full), which used to be reported as saved.
+    t.oncomplete = () => { db.close(); resolve(r.result); };
+    t.onerror = () => { db.close(); reject(t.error ?? r.error); };
+    t.onabort = () => { db.close(); reject(t.error ?? new Error('Saving on this device was interrupted.')); };
   });
 }
 
