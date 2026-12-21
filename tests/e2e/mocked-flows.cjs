@@ -87,7 +87,7 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  // Starting point: diagnostic, recovery path and certainty labels.
  await nav('Starting point');
  expect('route: starting point URL', new URL(p.url()).pathname==='/learner/starting-point');
- await p.selectOption('#sp-target','q1'); await p.getByRole('button',{name:'Find my starting point'}).click(); await p.waitForTimeout(800);
+ await p.selectOption('#sp-target','q1'); await p.getByRole('button',{name:'Find my starting point'}).click(); await p.getByText('Question 1').first().waitFor({timeout:10000}).catch(()=>{});
  expect('diagnostic question shown', /Question 1/.test(await p.innerText('main')) && /x\^2 - 5x \+ 6/.test(await p.innerText('main')));
  await p.getByLabel('x = -2 or x = -3').check(); await p.getByRole('button',{name:'Next'}).click(); await p.waitForTimeout(800);
  await p.fill('#sp-numeric','-8'); await p.getByRole('button',{name:'Next'}).click(); await p.waitForTimeout(1200);
