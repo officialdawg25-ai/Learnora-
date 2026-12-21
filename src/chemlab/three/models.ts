@@ -23,6 +23,12 @@ export interface ModelInfo {
   fixedFill?: number;
   /** Displays to update with live text. */
   display?: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture };
+  /** Moves an analogue indicator (thermometer thread, plunger, heater glow) to a value from the engine. */
+  gauge?: (value: number) => void;
+  /** Stretches a two-ended item (salt bridge) to a span in metres. */
+  span?: (metres: number) => void;
+  /** Liquid drawn opaque (porcelain basin) rather than through glass. */
+  opaque?: boolean;
 }
 
 function lathe(profile: Profile, mat: THREE.Material, segments = 28): THREE.Mesh {
@@ -117,7 +123,7 @@ let gradTex: THREE.CanvasTexture | null = null;
 
 export const BURETTE = { tipToZero: 0.66, tipToFifty: 0.13, length: 0.74 }; // metres from the tip
 
-export function buildModel(equipment: string, stockLabel?: { name: string; hazard?: string }): ModelInfo {
+export function buildModel(equipment: string, stockLabel?: { name: string; hazard?: string; solid?: boolean }): ModelInfo {
   const g = new THREE.Group();
   const add = (m: THREE.Object3D, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); g.add(m); return m; };
   switch (equipment) {
@@ -208,7 +214,7 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     case 'gloves': { add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.09), PLASTIC(0x4a7bd8)), 0, 0.015, 0); return { group: g, topY: 0.03 }; }
     case 'lab-coat': { add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.6, 0.08), WHITE), 0, 0.3, 0); return { group: g, topY: 0.6 }; }
     case 'stock-bottle': {
-      const solid = stockLabel?.name.toLowerCase().includes('solid');
+      const solid = !!stockLabel?.solid;
       const profile: Profile = solid ? [[0.035, 0.004], [0.035, 0.1]] : [[0.048, 0.004], [0.048, 0.13], [0.018, 0.165], [0.016, 0.19]];
       const mat = solid ? new THREE.MeshStandardMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.4, depthWrite: false }) : new THREE.MeshStandardMaterial({ color: 0x8a5a2b, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
       add(lathe(profile.map(([rr, y]) => [rr + 0.002, y] as [number, number]), mat));
@@ -229,6 +235,89 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.03, 10), PLASTIC(0x111111)), 0, 0.073, 0);
       if (stockLabel) add(label(stockLabel.name.replace(/ indicator/i, ''), 0.035, 0.025), 0, 0.03, 0.019);
       return { group: g, profile, topY: 0.09, fixedFill: 0.7 };
+    }
+    case 'hotplate': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.22), PLASTIC(0xe9e9e4)), 0, 0.035, 0);
+      const plateMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.4, emissive: 0xff3300, emissiveIntensity: 0 });
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.01, 32), plateMat), 0, 0.075, -0.01);
+      const dial = add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 16), PLASTIC(0x222222)), 0.06, 0.035, 0.112); dial.rotation.x = Math.PI / 2;
+      const d = displayPanel(0.06, 0.02); add(d.mesh, -0.04, 0.035, 0.111); drawDisplay(d, 'HEAT 0');
+      return { group: g, topY: 0.08, display: d, gauge: (v) => { plateMat.emissiveIntensity = v * 0.08; dial.rotation.y = v * 0.7; } };
+    }
+    case 'thermometer': {
+      // Origin at the bulb. Scale −10 to 110 °C over 0.24 m.
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.3, 10), GLASS), 0, 0.15, 0);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), PLASTIC(0xc0392b)), 0, 0.004, 0);
+      const thread = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 1, 6), PLASTIC(0xc0392b)), 0, 0.03, 0);
+      const set = (t: number) => { const h = Math.max(0.002, 0.03 + ((Math.max(-10, Math.min(110, t)) + 10) / 120) * 0.24 - 0.006); thread.scale.y = h; thread.position.y = 0.006 + h / 2; };
+      set(22);
+      return { group: g, topY: 0.3, gauge: set };
+    }
+    case 'stopwatch': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.018, 0.08), PLASTIC(0x1f3b5c)), 0, 0.009, 0);
+      const d = displayPanel(0.045, 0.02); d.mesh.rotation.x = -Math.PI / 2; add(d.mesh, 0, 0.0185, -0.008); drawDisplay(d, '0:00');
+      return { group: g, topY: 0.02, display: d };
+    }
+    case 'test-tube': {
+      const profile: Profile = [[0.003, 0.002], [0.0075, 0.008], [0.0075, 0.15]];
+      add(lathe(profile.map(([rr, y]) => [rr + 0.001, y] as [number, number]), GLASS, 14));
+      return { group: g, profile, topY: 0.15 };
+    }
+    case 'evaporating-basin': {
+      const profile: Profile = [[0.02, 0.004], [0.045, 0.025], [0.055, 0.04]];
+      const porcelain = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.35, side: THREE.DoubleSide });
+      add(lathe([[0.022, 0], [0.047, 0.023], [0.058, 0.04]], porcelain, 28));
+      return { group: g, profile, topY: 0.04, opaque: true };
+    }
+    case 'filter-funnel': {
+      add(lathe([[0.003, -0.07], [0.004, 0], [0.048, 0.06], [0.05, 0.065]], GLASS, 20));
+      add(lathe([[0.003, 0.002], [0.044, 0.058]], new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 6));
+      const profile: Profile = [[0.003, 0.003], [0.043, 0.057]];
+      return { group: g, profile, topY: 0.065 };
+    }
+    case 'gas-syringe-100': {
+      // Horizontal barrel; origin under the nozzle end. 100 mL over 0.16 m.
+      const barrel = add(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.2, 18, 1, true), GLASS), 0.1, 0, 0); barrel.rotation.z = Math.PI / 2;
+      const plunger = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.012, 18), PLASTIC(0x333333)), 0.02, 0, 0); plunger.rotation.z = Math.PI / 2;
+      const rod = add(new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.18, 8), GLASS), 0.11, 0, 0); rod.rotation.z = Math.PI / 2;
+      const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.14, 6), PLASTIC(0xd8d2c0)), -0.03, -0.06, 0); tube.rotation.z = 0.6;
+      add(label('0 — 100 mL', 0.06, 0.016), 0.1, 0.02, 0.017);
+      return { group: g, topY: 0.02, gauge: (ml) => { const x = 0.02 + (Math.max(0, Math.min(100, ml)) / 100) * 0.16; plunger.position.x = x; rod.position.x = x + 0.09; } };
+    }
+    case 'boyle-apparatus': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.12), DARK), 0, 0.01, 0);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.5, 8), METAL), -0.06, 0.26, -0.03);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.22, 18, 1, true), GLASS), 0, 0.16, 0);
+      const air = add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 18), new THREE.MeshStandardMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.25, depthWrite: false })), 0, 0.06, 0);
+      const plunger = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.012, 18), PLASTIC(0x333333)), 0, 0.2, 0);
+      const rod = add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 8), METAL), 0, 0.28, 0);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 6), PLASTIC(0xd8d2c0)), 0, 0.03, 0);
+      const gaugeBody = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 28), METAL), 0.0, 0.42, 0.0); gaugeBody.rotation.x = Math.PI / 2;
+      const d = displayPanel(0.07, 0.025); add(d.mesh, 0, 0.42, 0.011); drawDisplay(d, '--- kPa');
+      add(label('20 — 60 mL', 0.05, 0.016), 0.03, 0.16, 0.017);
+      const set = (ml: number) => { const top = 0.05 + (Math.max(20, Math.min(60, ml)) / 60) * 0.2; plunger.position.y = top; rod.position.y = top + 0.085; air.scale.y = top - 0.05; air.position.y = 0.05 + (top - 0.05) / 2; };
+      set(60);
+      return { group: g, topY: 0.47, display: d, gauge: set };
+    }
+    case 'voltmeter': {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 0.14), PLASTIC(0xf2c230)), 0, 0.0175, 0);
+      const d = displayPanel(0.07, 0.03); d.mesh.rotation.x = -Math.PI / 2; add(d.mesh, 0, 0.0355, -0.02); drawDisplay(d, '0.00 V');
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.01, 10), PLASTIC(0xc0392b)), 0.02, 0.04, 0.045);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.01, 10), PLASTIC(0x111111)), -0.02, 0.04, 0.045);
+      return { group: g, topY: 0.04, display: d };
+    }
+    case 'zinc-electrode': case 'copper-electrode': {
+      const metal = new THREE.MeshStandardMaterial({ color: equipment === 'zinc-electrode' ? 0xa7adb3 : 0xb8733d, metalness: 0.85, roughness: 0.35 });
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.002), metal), 0, 0.06, 0);
+      return { group: g, topY: 0.12 };
+    }
+    case 'salt-bridge': {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xeef6fa, transparent: true, opacity: 0.6, roughness: 0.2 });
+      const legA = add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.1, 8), mat), -0.07, 0.05, 0);
+      const legB = add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.1, 8), mat), 0.07, 0.05, 0);
+      const bar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 8), mat), 0, 0.1, 0); bar.rotation.z = Math.PI / 2; bar.scale.y = 0.14;
+      const span = (d: number) => { legA.position.x = -d / 2; legB.position.x = d / 2; bar.scale.y = d; };
+      return { group: g, topY: 0.1, span };
     }
     default: {
       add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), PLASTIC(0x999999)), 0, 0.03, 0);

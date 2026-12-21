@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import type { Pack } from '../engine/lab';
-import { buretteLevel, instrumentDisplay, vesselView } from '../engine/lab';
+import { analogueValue, buretteLevel, instrumentDisplay, vesselView } from '../engine/lab';
 import type { Instance, LabState } from '../engine/types';
 import type { Target } from '../ui/affordances';
 import { BURETTE, GLASS, buildHand, buildModel, drawDisplay, heightForVolume, liquidGeometry, type ModelInfo } from './models';
@@ -16,7 +16,7 @@ const SLOT_X = (i: number) => -2.1 + i * 0.6;
 const CELL: [number, number][] = [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.12], [0.14, 0.12], [0, 0]];
 const REACH = 2.4;
 
-interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; liquid: THREE.Mesh | null; solid: THREE.Mesh | null; liquidKey: string }
+interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; liquid: THREE.Mesh | null; solid: THREE.Mesh | null; liquidKey: string; ice: THREE.Group | null; bubbles: THREE.Group | null; liquidH: number }
 
 export interface SceneCallbacks {
   onTarget: (t: Target, name: string | null) => void;
@@ -143,14 +143,14 @@ export class LabScene {
   private createItem(inst: Instance): ItemNode {
     const sub = inst.stock ? this.pack.substances[inst.stock] : undefined;
     const hazard = sub?.hazards.filter((h) => h !== 'none').join(', ').toUpperCase() || undefined;
-    const info = buildModel(inst.equipment, sub ? { name: sub.name.replace(/\s*\(.*?\)/g, '').replace(/,.*$/, ''), hazard } : undefined);
+    const info = buildModel(inst.equipment, sub ? { name: sub.name.replace(/\s*\(.*?\)/g, '').replace(/,.*$/, ''), hazard, solid: ['solid', 'ice'].includes(sub.form) } : undefined);
     const root = info.group; root.userData.id = inst.id;
     const box = new THREE.Box3().setFromObject(root); const size = box.getSize(new THREE.Vector3()); const centre = box.getCenter(new THREE.Vector3());
     const proxy = new THREE.Mesh(new THREE.BoxGeometry(Math.max(size.x, 0.05) + 0.02, Math.max(size.y, 0.03) + 0.02, Math.max(size.z, 0.05) + 0.02), new THREE.MeshBasicMaterial());
     proxy.position.copy(centre); proxy.visible = false; proxy.userData.pick = { kind: 'instance', id: inst.id };
     root.add(proxy); this.pickables.push(proxy);
     this.scene.add(root);
-    const node: ItemNode = { inst, info, root, proxy, liquid: null, solid: null, liquidKey: '' };
+    const node: ItemNode = { inst, info, root, proxy, liquid: null, solid: null, liquidKey: '', ice: null, bubbles: null, liquidH: 0 };
     this.items.set(inst.id, node);
     return node;
   }
@@ -173,7 +173,10 @@ export class LabScene {
           break;
         }
         case 'bench': {
-          const i = Math.max(0, Number(L.slot.slice(1)) - 1); const n = slotCount.get(L.slot) ?? 0; slotCount.set(L.slot, n + 1);
+          const i = Math.max(0, Number(L.slot.slice(1)) - 1);
+          const br = all.find((o) => o.location.kind === 'bridge' && (o.location.a === inst.id || o.location.b === inst.id));
+          if (br && br.location.kind === 'bridge') { p.set(SLOT_X(i) + (br.location.a === inst.id ? -0.065 : 0.065), BENCH_TOP, BENCH_Z + 0.05); break; }
+          const n = slotCount.get(L.slot) ?? 0; slotCount.set(L.slot, n + 1);
           const [dx, dz] = CELL[Math.min(n, CELL.length - 1)]; p.set(SLOT_X(i) + dx, BENCH_TOP, BENCH_Z + dz); break;
         }
         case 'on-stand': { const st = state.instances[L.stand]; p = resolve(st, depth + 1).clone().add(new THREE.Vector3(0, 0.6, -0.06)); break; }
@@ -186,8 +189,19 @@ export class LabScene {
         }
         case 'in-top': {
           const v = state.instances[L.vessel]; const vp = resolve(v, depth + 1); const vn = this.items.get(v.id)!;
-          p = vp.clone().add(new THREE.Vector3(inst.equipment === 'ph-meter' ? 0.12 : 0, inst.equipment === 'ph-meter' ? 0 : vn.info.topY, 0));
-          if (inst.equipment === 'ph-meter') p.y = BENCH_TOP; break;
+          const e = inst.equipment;
+          if (e === 'thermometer') p = vp.clone().add(new THREE.Vector3(0.012, 0.008, 0));
+          else if (e === 'zinc-electrode' || e === 'copper-electrode') p = vp.clone().add(new THREE.Vector3(-0.008, 0.006, 0));
+          else if (e === 'gas-syringe-100') p = vp.clone().add(new THREE.Vector3(0.07, vn.info.topY + 0.07, 0));
+          else if (e === 'ph-meter') p = vp.clone().add(new THREE.Vector3(0.12, 0, 0)).setY(BENCH_TOP);
+          else p = vp.clone().add(new THREE.Vector3(0, vn.info.topY, 0));
+          break;
+        }
+        case 'on-hotplate': { const hp = state.instances[L.hotplate]; p = resolve(hp, depth + 1).clone().add(new THREE.Vector3(0, 0.08, -0.01)); break; }
+        case 'bridge': {
+          const a = resolve(state.instances[L.a], depth + 1), b = resolve(state.instances[L.b], depth + 1);
+          const ta = this.items.get(L.a)!.info.topY, tb = this.items.get(L.b)!.info.topY;
+          p = a.clone().add(b).multiplyScalar(0.5); p.y = Math.max(a.y + ta, b.y + tb) - 0.06; break;
         }
         case 'on-balance': { const bal = state.instances[L.balance]; p = resolve(bal, depth + 1).clone().add(new THREE.Vector3(0, 0.088, -0.02)); break; }
         default: p.set(0, -10, 0);
@@ -204,13 +218,39 @@ export class LabScene {
         node.root.rotation.set(0, 0, 0); node.root.visible = true;
       } else {
         if (node.root.parent !== this.scene) this.scene.add(node.root);
-        const p = resolve(inst); node.root.position.copy(p); node.root.rotation.set(0, inst.equipment === 'retort-stand' || inst.equipment === 'burette-clamp' ? 0 : 0, 0);
+        const p = resolve(inst); node.root.position.copy(p); node.root.rotation.set(0, 0, 0);
+        if (L.kind === 'bridge' && node.info.span) {
+          const a = resolve(state.instances[L.a]), b = resolve(state.instances[L.b]);
+          node.info.span(Math.hypot(b.x - a.x, b.z - a.z)); node.root.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+        }
         node.root.visible = L.kind !== 'worn' && L.kind !== 'broken';
       }
       this.updateLiquid(node, state);
       if (node.info.display) { const text = instrumentDisplay(this.pack, state, inst.id); if (text) drawDisplay(node.info.display, text); }
+      if (node.info.gauge) { const v = analogueValue(state, inst.id); if (v !== null) node.info.gauge(v); }
     }
+    this.updateLeads(state);
     this.hands.right.group.visible = true;
+  }
+
+  private leads: THREE.Line[] = [];
+  /** Voltmeter leads drawn as wires from the meter terminals to the electrode tops. */
+  private updateLeads(state: LabState) {
+    for (const l of this.leads) { this.scene.remove(l); l.geometry.dispose(); }
+    this.leads = [];
+    for (const m of Object.values(state.instances)) {
+      if (m.equipment !== 'voltmeter' || !m.leads) continue;
+      const mn = this.items.get(m.id); if (!mn) continue;
+      for (const [eid, colour, dx] of [[m.leads.red, 0xc0392b, 0.02], [m.leads.black, 0x111111, -0.02]] as [string, number, number][]) {
+        const en = this.items.get(eid); if (!en) continue;
+        const a = mn.root.position.clone().add(new THREE.Vector3(dx, 0.045, 0.045));
+        const b = en.root.position.clone().add(new THREE.Vector3(0, en.info.topY, 0));
+        const mid = a.clone().add(b).multiplyScalar(0.5); mid.y = Math.max(a.y, b.y) + 0.08;
+        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(20)), new THREE.LineBasicMaterial({ color: colour }));
+        this.scene.add(line); this.leads.push(line);
+      }
+    }
   }
 
   private updateLiquid(node: ItemNode, state: LabState) {
@@ -227,7 +267,8 @@ export class LabScene {
       h = sub.form === 'solid' ? 0 : info.profile[info.profile.length - 1][1] * info.fixedFill;
     } else h = heightForVolume(info.profile, view.volumeMl);
     const c = view.colour; const solidG = view.solidG;
-    const key = `${h.toFixed(4)}|${c.rgb.join(',')}|${c.alpha.toFixed(3)}|${solidG.toFixed(3)}|${inst.stock ?? ''}`;
+    const key = `${h.toFixed(4)}|${c.rgb.join(',')}|${c.alpha.toFixed(3)}|${solidG.toFixed(3)}|${inst.stock ?? ''}|${view.iceG.toFixed(1)}|${view.boiling || view.effervescing}`;
+    node.liquidH = h;
     if (key === node.liquidKey) return;
     node.liquidKey = key;
     if (node.liquid) { node.root.remove(node.liquid); node.liquid.geometry.dispose(); node.liquid = null; }
@@ -235,14 +276,30 @@ export class LabScene {
     if (geo) {
       const base = new THREE.Color(0.62, 0.8, 0.95); const ind = new THREE.Color(c.rgb[0] / 255, c.rgb[1] / 255, c.rgb[2] / 255);
       const col = base.lerp(ind, Math.min(1, c.alpha * 1.1));
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: (inst.equipment === 'burette-50' || inst.equipment === 'pipette-25' ? 0.7 : 0.45) + 0.45 * c.alpha, roughness: 0.1, depthWrite: false }));
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: Math.min(0.97, (inst.equipment === 'burette-50' || inst.equipment === 'pipette-25' || info.opaque ? 0.7 : 0.45) + 0.45 * c.alpha), roughness: 0.1, depthWrite: false }));
       m.renderOrder = 2; node.root.add(m); node.liquid = m;
     }
-    const isSolidJar = inst.stock && this.pack.substances[inst.stock].form === 'solid';
+    if (node.ice) { node.root.remove(node.ice); node.ice = null; }
+    if (view.iceG > 0.5) {
+      const ice = new THREE.Group(); const n = Math.min(14, 3 + Math.round(view.iceG / 10));
+      const r = info.profile[info.profile.length - 1][0] * 0.6; const top = Math.max(h, info.profile[0][1] + 0.01);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xeef8ff, transparent: true, opacity: 0.75, roughness: 0.15 });
+      for (let k = 0; k < n; k++) { const cube = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.011, 0.012), mat); cube.position.set(Math.cos(k * 2.4) * r * ((k % 3) / 3 + 0.3), Math.max(0.008, top - 0.004 - (k % 4) * 0.009), Math.sin(k * 2.4) * r * ((k % 3) / 3 + 0.3)); cube.rotation.set(k, k * 0.7, k * 1.3); ice.add(cube); }
+      node.root.add(ice); node.ice = ice;
+    }
+    if (node.bubbles) { node.root.remove(node.bubbles); node.bubbles = null; }
+    if ((view.boiling || view.effervescing) && h > 0.006) {
+      const b = new THREE.Group(); const r = info.profile[0][0] * 0.7;
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 });
+      for (let k = 0; k < 10; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(view.boiling ? 0.0028 : 0.0018, 6, 5), mat); s.position.set(Math.cos(k * 1.9) * r * (k % 2 ? 0.4 : 0.9), (k / 10) * h, Math.sin(k * 1.9) * r * (k % 2 ? 0.4 : 0.9)); b.add(s); }
+      node.root.add(b); node.bubbles = b;
+    }
+    const isSolidJar = inst.stock && ['solid', 'ice'].includes(this.pack.substances[inst.stock].form);
     if (node.solid) { node.root.remove(node.solid); node.solid = null; }
     if (solidG > 0.001 || isSolidJar) {
       const r = isSolidJar ? 0.03 : Math.min(0.02, 0.006 + Math.cbrt(solidG) * 0.008);
-      const mound = new THREE.Mesh(new THREE.ConeGeometry(r, isSolidJar ? 0.05 : r * 0.8, 14), new THREE.MeshStandardMaterial({ color: 0xf7f7f7, roughness: 0.95 }));
+      const sandy = Object.keys(inst.vessel.solidsG).includes('sand') || inst.stock === 'sand-salt-mixture';
+      const mound = new THREE.Mesh(new THREE.ConeGeometry(r, isSolidJar ? 0.05 : r * 0.8, 14), new THREE.MeshStandardMaterial({ color: sandy ? 0xcdb68a : inst.stock === 'crushed-ice' ? 0xeef8ff : 0xf7f7f7, roughness: 0.95 }));
       mound.position.y = (info.profile[0][1] + (isSolidJar ? 0.025 : r * 0.4)); node.root.add(mound); node.solid = mound;
     }
   }
@@ -395,6 +452,7 @@ export class LabScene {
       if (document.pointerLockElement === this.renderer.domElement) { this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera); this.applyPick(); }
       else if (this.mouse.inside && !this.mouse.down) this.pickAt(this.mouse.x, this.mouse.y);
       this.animateGestures(dt);
+      if (!this.reducedMotion) for (const n of this.items.values()) if (n.bubbles) for (const b of n.bubbles.children) { b.position.y += dt * 0.05; if (b.position.y > n.liquidH) b.position.y = n.info.profile?.[0][1] ?? 0; }
       if (this.highlight) this.highlight.update();
       this.renderer.render(this.scene, this.camera);
     }

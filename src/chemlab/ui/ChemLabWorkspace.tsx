@@ -16,7 +16,9 @@ import './chemlab.css';
 type Phase = 'choose' | 'brief' | 'lab' | 'report';
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 
-const GUIDED = ['CL-01', 'CL-02', 'EXPLORE'];
+// Ordered by grade, then by the blueprint's delivery order.
+const TITRATION_IDS = new Set(['CL-01', 'CL-02', 'EXPLORE']);
+const GUIDED = ['CL-04', 'CL-05', 'CL-06', 'CL-07', 'CL-01', 'CL-02', 'CL-03', 'CL-08', 'EXPLORE'];
 
 export default function ChemLabWorkspace({ userId }: { userId: string }) {
   const [phase, setPhase] = useState<Phase>('choose');
@@ -371,7 +373,7 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
       {submitted && c && <p className={c.ok ? 'ok' : 'bad'}>{c.ok === null ? 'Not answered.' : c.ok ? 'Correct from your data.' : 'Not consistent with your data.'} <span className="tiny">{c.working}</span></p>}
     </div>; })}</div>
     <h2>Conclusion and sources of error</h2>
-    <textarea className="cl-conclusion" rows={5} disabled={submitted} value={conclusion} onChange={(e) => setConclusion(e.target.value)} placeholder="State your result, justify your indicator choice and explain how each source of error would affect it." />
+    <textarea className="cl-conclusion" rows={5} disabled={submitted} value={conclusion} onChange={(e) => setConclusion(e.target.value)} placeholder={TITRATION_IDS.has(attempt.experimentId) ? "State your result, justify your indicator choice and explain how each source of error would affect it." : "State your result, explain it with the theory, and explain how each source of error would affect it."} />
     {!submitted ? <div className="cl-actions-row"><button className="button" onClick={() => save(false)}>Save draft</button><button className="button button-dark" onClick={() => { if (window.confirm('Submit this report? You will not be able to change it.')) save(true); }}>Submit report</button></div>
       : <>
         <div className={`cl-sync ${sync?.kind ?? 'local'}`} role="status">{syncing ? 'Sending your experiment to be verified…' : sync ? sync.message : 'Saved on this device.'}
@@ -380,9 +382,9 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
         <p className="muted">Automatically checked: {autoGot} / {autoMax} marks. Remaining criteria are marked by your educator.</p>
         <table className="cl-table"><thead><tr><th>Criterion</th><th>Marks</th><th>Evidence</th></tr></thead><tbody>{rubric.map((r) => <tr key={r.id}><td>{r.description}</td><td>{r.awarded === null ? `– / ${r.marks}` : `${r.awarded} / ${r.marks}`}</td><td>{r.evidence}</td></tr>)}</tbody></table>
         <h2>How close were you?</h2>
-        <table className="cl-table"><tbody>{Object.entries(ideal.values).map(([k, v]) => <tr key={k}><td>{k}</td><td>{v.toFixed(4)}</td></tr>)}</tbody></table>
+        <table className="cl-table"><tbody>{Object.entries(ideal.values).map(([k, v]) => <tr key={k}><td>{k}</td><td>{Number(v.toPrecision(5))}</td></tr>)}</tbody></table>
         {ideal.notes.map((n) => <p key={n} className="tiny">{n}</p>)}
-        <p className="tiny">The true concentration was set randomly for this attempt within a realistic range, so it cannot be copied from another learner.</p>
+        {Object.keys(state.hidden).length > 0 && <p className="tiny">The hidden values were set randomly for this attempt within a realistic range, so they cannot be copied from another learner.</p>}
         <div className="cl-actions-row"><button className="button button-dark" onClick={onDone}>Finish</button></div>
       </>}
   </section>;

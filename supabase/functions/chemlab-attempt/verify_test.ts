@@ -40,3 +40,18 @@ Deno.test("malformed actions and junk calcs are handled", () => {
   assert(!out.verified && /malformed/.test(out.reason ?? ""), "malformed rejected");
   assert(out.learnerCalcs["c-naoh"] === null && out.learnerCalcs["x"] === 1 && !("BAD KEY" in out.learnerCalcs), "calcs sanitised");
 });
+
+Deno.test("time-dependent experiments (heating curve) replay and verify on the server", () => {
+  const actions: LabAction[] = [
+    { type: "wear", ppe: "goggles" },
+    { type: "take", instance: "beaker-3" }, { type: "attach", target: "hotplate-1" },
+    { type: "take", instance: "jar-ice" }, { type: "add-solid", substance: "jar-ice", to: "beaker-3", grams: 100 }, { type: "put", slot: "B2" },
+    { type: "take", instance: "thermo-1" }, { type: "attach", target: "beaker-3" },
+    { type: "start-timer", instrument: "watch-1" }, { type: "hotplate", instrument: "hotplate-1", setting: 6 },
+    { type: "read", instrument: "thermo-1", eyeOffset: 0 }, { type: "record", key: "temp-0", value: 0 },
+    { type: "wait", seconds: 600 }, { type: "read", instrument: "thermo-1", eyeOffset: 0 }, { type: "record", key: "temp-600", value: 100 },
+  ];
+  const device = replay(PACK, "CL-04", 77, actions).state;
+  const out = verifyAttempt({ pack: PACK, experimentId: "CL-04", seed: 77, actions, clientHash: stateHash(device), calcs: { mp: 0, bp: 100 } }, deps);
+  assert(out.verified, "should verify: " + out.reason);
+});

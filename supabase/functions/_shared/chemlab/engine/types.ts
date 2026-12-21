@@ -12,17 +12,29 @@ export interface SoluteDef {
   id: Id; name: string; formula: string;
   /** Acid–base behaviour per mole of solute. */
   acidBase: { strongAcidEq?: number; strongBaseEq?: number; weakAcidPKa?: number[]; weakBasePKaH?: number };
+  /** g/mol, for mass accounting on the balance. */
+  molarMass?: number;
+  /** Solid substance that crystallises when the solution is evaporated, and its solubility (g per 100 g water). */
+  crystal?: { substance: Id; solubilityG100: number };
+  /** Coloured ions (e.g. copper(II) is blue): colour and opacity per mol/L. */
+  colour?: { rgb: [number, number, number]; name: string; alphaPerMolar: number };
+  /** Metal ion it supplies to a half-cell (e.g. 'Zn' for ZnSO4). */
+  metalIon?: Id;
 }
 
 export type Hazard = 'corrosive' | 'harmful' | 'irritant' | 'oxidiser' | 'flammable' | 'toxic-environment' | 'none';
 
 export interface SubstanceDef {
   id: Id; name: string; formula: string;
-  form: 'solid' | 'solution' | 'water' | 'indicator';
+  form: 'solid' | 'solution' | 'water' | 'indicator' | 'ice' | 'metal';
   /** Solid: which solute it dissolves to and its molar mass. */
   solid?: { soluteId: Id; molarMass: number; molesSolutePerMole: number };
   /** Solution: solute and concentration. `hidden` = drawn per attempt from the range. */
-  solution?: { soluteId: Id; conc: number } | { soluteId: Id; hiddenRange: [number, number] };
+  solution?: { soluteId: Id; conc: number } | { soluteId: Id; hiddenRange: [number, number] } | { hiddenChoice: Id[]; conc: number };
+  /** Fine insoluble solid that stays suspended and is carried along when the liquid is poured (level 3). */
+  suspends?: boolean;
+  /** A solid mixture of two substances whose proportion is drawn per attempt. */
+  mixture?: { first: Id; second: Id; firstFractionRange: [number, number] };
   indicator?: IndicatorId;
   hazards: Hazard[];
   ghs: string[];
@@ -39,7 +51,11 @@ export interface EquipmentDef {
   /** Volumetric instruments: nominal volume and tolerance (± mL). */
   volumetric?: { nominalMl: number; toleranceMl: number; residualFilmMl: number };
   /** Reading instruments: resolution and calibration tolerance. */
-  reading?: { quantity: 'volume' | 'mass' | 'pH' | 'temperature'; resolution: number; tolerance: number; unit: string };
+  reading?: { quantity: 'volume' | 'mass' | 'pH' | 'temperature' | 'pressure' | 'time' | 'voltage'; resolution: number; tolerance: number; unit: string };
+  /** Mass of the empty item (g), counted when it stands on a balance. */
+  emptyMassG?: number;
+  /** Balance capacity (g). */
+  maxG?: number;
   /** Whether it can stand on the bench on its own. */
   freeStanding: boolean;
   isVessel: boolean;
@@ -60,6 +76,12 @@ export interface VesselState {
   mixed: boolean;
   /** Volumetric flask: filled to the calibration mark? */
   toMark?: boolean;
+  /** Temperature (°C); absent means room temperature. */
+  tempC?: number;
+  /** Ice (g) floating in the water, at 0 °C. */
+  iceG?: number;
+  /** Precipitates formed in the vessel (mol), by precipitate id. */
+  precipitates?: Record<Id, number>;
 }
 
 export type Location =
@@ -71,6 +93,8 @@ export type Location =
   | { kind: 'under'; burette: Id }             // flask below a burette tip
   | { kind: 'in-top'; vessel: Id }             // funnel resting in a burette / flask
   | { kind: 'on-balance'; balance: Id }
+  | { kind: 'on-hotplate'; hotplate: Id }
+  | { kind: 'bridge'; a: Id; b: Id }          // salt bridge dipping into two beakers
   | { kind: 'worn' }
   | { kind: 'broken' };
 
@@ -85,6 +109,17 @@ export interface Instance {
   pipetteLoaded?: boolean;
   /** Balance tare (g). */
   tareG?: number;
+  /** Hotplate dial setting 0–6. */
+  power?: number;
+  /** Stopwatch: clock time when it was started. */
+  timerStartS?: number;
+  /** Boyle apparatus: plunger scale position, sealed reference state and current gas temperature. */
+  plungerMl?: number;
+  gas?: { p0kPa: number; v0Ml: number; t0C: number; tC: number; deadMl: number };
+  /** Gas syringe: volume of gas collected (mL). */
+  gasMl?: number;
+  /** Voltmeter: electrodes connected to the red (+) and black (COM) leads. */
+  leads?: { red: Id; black: Id } | null;
 }
 
 export interface Measurement {
@@ -113,6 +148,8 @@ export interface ApparatusFinding { code: Id; severity: 'info' | 'error' | 'unsa
 
 export interface LabState {
   experimentId: Id; packHash: string; engineVersion: string; seed: number; seq: number;
+  /** Simulated time in seconds; advances only with the 'wait' action. */
+  clockS: number;
   rng: RngState;
   instances: Record<Id, Instance>;
   held: Id | null;
@@ -141,6 +178,7 @@ export type LabAction =
   | { type: 'burette-run'; burette: Id; volumeMl: number }
   | { type: 'burette-drop'; burette: Id }
   | { type: 'swirl'; vessel: Id }
+  | { type: 'stir'; vessel: Id }
   | { type: 'tare'; balance: Id }
   | { type: 'add-solid'; substance: Id; to: Id; grams: number }
   | { type: 'transfer-solid'; from: Id; to: Id; rinseIn: boolean }
@@ -152,4 +190,12 @@ export type LabAction =
   | { type: 'dispose'; vessel: Id; route: 'sink-with-water' | 'labelled-waste' }
   | { type: 'clean-spill' }
   | { type: 'observe'; text: string }
-  | { type: 'check-apparatus' };
+  | { type: 'check-apparatus' }
+  | { type: 'wait'; seconds: number }
+  | { type: 'hotplate'; instrument: Id; setting: number }
+  | { type: 'start-timer'; instrument: Id }
+  | { type: 'set-syringe'; instrument: Id; volumeMl: number }
+  | { type: 'bridge'; a: Id; b: Id }
+  | { type: 'connect'; meter: Id; red: Id; black: Id }
+  | { type: 'disconnect'; meter: Id }
+  | { type: 'dry'; vessel: Id };

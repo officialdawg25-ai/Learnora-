@@ -36,11 +36,12 @@ export function normal(s: RngState): number {
 }
 
 /** Canonical JSON: object keys sorted, numbers in shortest round-trip form. */
-export function canonical(value: unknown): string {
+export function canonical(value: unknown, sigDigits?: number): string {
+  if (typeof value === 'number' && sigDigits && Number.isFinite(value) && value !== 0) return JSON.stringify(Number(value.toPrecision(sigDigits)));
   if (value === null || typeof value !== 'object') return JSON.stringify(value ?? null);
-  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (Array.isArray(value)) return '[' + value.map((v) => canonical(v, sigDigits)).join(',') + ']';
   const keys = Object.keys(value as Record<string, unknown>).filter((k) => (value as Record<string, unknown>)[k] !== undefined).sort();
-  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonical((value as Record<string, unknown>)[k])).join(',') + '}';
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonical((value as Record<string, unknown>)[k], sigDigits)).join(',') + '}';
 }
 
 /** 64-bit FNV-1a over UTF-16 code units, as 16 hex chars. Integrity chain, not a security primitive: the server replays to verify. */

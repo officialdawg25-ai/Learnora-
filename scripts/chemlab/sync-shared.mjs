@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const FILES = ['engine/core.ts', 'engine/acidbase.ts', 'engine/stoichiometry.ts', 'engine/types.ts', 'engine/lab.ts', 'content/catalogue.ts', 'content/pack.ts', 'learning/guide.ts'];
+const FILES = ['engine/core.ts', 'engine/acidbase.ts', 'engine/stoichiometry.ts', 'engine/types.ts', 'engine/physics.ts', 'engine/lab.ts', 'content/catalogue.ts', 'content/pack.ts', 'learning/guide.ts'];
 const check = process.argv.includes('--check');
 let bad = 0;
 for (const f of FILES) {
