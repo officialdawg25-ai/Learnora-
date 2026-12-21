@@ -17,14 +17,16 @@ Deno.serve(async(req:Request)=>{
  if(params.get("merchant_id")!==merchant)return json(400,{error:"Merchant mismatch"});
  const paymentId=params.get("custom_str1")??"",providerRef=params.get("pf_payment_id")??"",status=params.get("payment_status")??"";
  if(!paymentId||!providerRef)return json(400,{error:"Missing payment references"});
- const validation=await fetch("https://sandbox.payfast.co.za/eng/query/validate",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:raw});
- if(!validation.ok||(await validation.text()).trim()!=="VALID")return json(400,{error:"PayFast server validation failed"});
+ // A hung validation call must not hold the request open; a 503 makes PayFast retry the notification.
+ let valid=false;try{const validation=await fetch("https://sandbox.payfast.co.za/eng/query/validate",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:raw,signal:AbortSignal.timeout(10000)});valid=validation.ok&&(await validation.text()).trim()==="VALID"}catch{return json(503,{error:"PayFast validation is unavailable. PayFast may retry"})}
+ if(!valid)return json(400,{error:"PayFast server validation failed"});
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- const {data:payment,error}=await admin.from("family_tuition_payments").select("id,amount_minor,currency,status,provider_reference").eq("id",paymentId).maybeSingle();
+ const {data:payment,error}=await admin.from("family_tuition_payments").select("id,amount_minor,currency,status,provider_reference,merchant_payment_id").eq("id",paymentId).maybeSingle();
  if(error||!payment)return json(404,{error:"Payment reference not found"});
- if((params.get("m_payment_id")??"")!==payment.provider_reference)return json(400,{error:"Merchant payment reference mismatch"});
+ // provider_reference becomes PayFast's pf_payment_id once confirmed; the merchant reference is kept separately.
+ if((params.get("m_payment_id")??"")!==(payment.merchant_payment_id??payment.provider_reference))return json(400,{error:"Merchant payment reference mismatch"});
  const gross=Math.round(Number(params.get("amount_gross"))*100);
- if(gross!==Number(payment.amount_minor)||payment.currency!=="ZAR")return json(400,{error:"Payment amount or currency mismatch"});
+ if(!Number.isFinite(gross)||gross!==Number(payment.amount_minor)||payment.currency!=="ZAR")return json(400,{error:"Payment amount or currency mismatch"});
  if(status!=="COMPLETE"){
   if(["FAILED","CANCELLED"].includes(status))await admin.from("family_tuition_payments").update({status:status==="FAILED"?"failed":"cancelled"}).eq("id",paymentId).eq("status","initiated");
   return json(200,{received:true,processed:false,status});

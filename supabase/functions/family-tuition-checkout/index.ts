@@ -31,7 +31,7 @@ Deno.serve(async(req:Request)=>{
  const balance=Number(invoice.total_minor)-Number(invoice.amount_paid_minor);
  if(invoice.currency!=="ZAR"||amount>balance)return json(400,{error:"Payment amount exceeds the outstanding ZAR balance"});
  const paymentId=crypto.randomUUID(),merchantPaymentId=crypto.randomUUID();
- const {error:insertError}=await admin.from("family_tuition_payments").insert({id:paymentId,invoice_id:invoice.id,payer_user_id:user.id,provider:"payfast",provider_reference:merchantPaymentId,amount_minor:amount,currency:"ZAR",status:"initiated"});
+ const {error:insertError}=await admin.from("family_tuition_payments").insert({id:paymentId,invoice_id:invoice.id,payer_user_id:user.id,provider:"payfast",provider_reference:merchantPaymentId,merchant_payment_id:merchantPaymentId,amount_minor:amount,currency:"ZAR",status:"initiated"});
  if(insertError)return json(500,{error:"Payment attempt could not be created"});
  const success=new URL(returnUrl);success.searchParams.set("tuition_payment","return");success.searchParams.set("payment_id",paymentId);
  const cancel=new URL(cancelUrl);cancel.searchParams.set("tuition_payment","cancel");cancel.searchParams.set("payment_id",paymentId);

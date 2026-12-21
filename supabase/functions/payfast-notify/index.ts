@@ -20,9 +20,9 @@ Deno.serve(async(req:Request)=>{
  const providerReference=params.get("pf_payment_id")??"";
  if(!merchantPaymentId||!providerReference)return json(400,{error:"Missing payment references"});
  const validationUrl="https://sandbox.payfast.co.za/eng/query/validate";
- const validation=await fetch(validationUrl,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:raw});
- const validationText=(await validation.text()).trim();
- if(!validation.ok||validationText!=="VALID")return json(400,{error:"PayFast server validation failed"});
+ // A hung validation call must not hold the request open; a 503 makes PayFast retry the notification.
+ let valid=false;try{const validation=await fetch(validationUrl,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:raw,signal:AbortSignal.timeout(10000)});valid=validation.ok&&(await validation.text()).trim()==="VALID"}catch{return json(503,{error:"PayFast validation is unavailable. PayFast may retry."})}
+ if(!valid)return json(400,{error:"PayFast server validation failed"});
  const admin=createClient(url,service);
  const {data:payment,error:paymentError}=await admin.from("payment_transactions").select("id,amount_minor,currency,order_id").eq("merchant_payment_id",merchantPaymentId).maybeSingle();
  if(paymentError||!payment)return json(404,{error:"Payment reference not found"});

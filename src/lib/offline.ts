@@ -91,7 +91,8 @@ export async function pendingEvents(user: string) { return (await all<QueuedEven
 
 let flushing = false
 // Sends queued events in batches. Applied, duplicate and rejected events leave
-// the queue; a rejected one is kept in a small log so the learner can see why.
+// the queue; a rejected one is kept in a small log so the learner can see why;
+// one the server asks to retry stays queued.
 export async function flushQueue(supabase: SupabaseClient, user: string) {
   if (flushing || !navigator.onLine) return { sent: 0, rejected: 0 }
   flushing = true
@@ -104,6 +105,8 @@ export async function flushQueue(supabase: SupabaseClient, user: string) {
       if (error) { for (const e of batch) await put('queue', { ...e, attempts: e.attempts + 1, last_error: error.message }); break }
       const results = ((data as any)?.results ?? []) as { id: string; status: string; result?: any }[]
       for (const r of results) {
+        // 'retry': a transient database error; nothing was recorded, so keep the event for the next flush.
+        if (r.status === 'retry') { const e = batch.find(b => b.id === r.id); if (e) await put('queue', { ...e, attempts: e.attempts + 1, last_error: 'Temporary server error' }); continue }
         await del('queue', r.id)
         if (r.status === 'rejected') { rejected++; await logRejected(user, r.id, r.result?.error ?? 'Rejected') } else sent++
       }

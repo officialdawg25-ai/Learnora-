@@ -62,3 +62,15 @@ Everything below was produced by commands run in this session. Nothing was measu
 
 ## Rollback
 Revert this commit. There is no database change, and the IndexedDB schema and keys are unchanged.
+
+## Production changes, 2026-12-21
+
+- Migration `20261221062053_payment_sync_exam_integrity` applied to the live project (`gkloowmlfxfrwcxggnzl`) after a full local replay (93 migrations, security invariants and behaviour tests 110/111 pass on PostgreSQL 16):
+  - restores the six family notification types that `learning_laboratory` dropped (family messages, invoices, attendance, calendar, meetings and tuition confirmations were failing on insert);
+  - tuition payments keep PayFast's merchant reference in `merchant_payment_id`; an overpayment is recorded as `confirmed_overpaid` and audited for refund instead of being refused after the parent was charged;
+  - `sync_submit` returns `retry` for transient database errors (the app keeps the event); lesson progress accepted up to 180 days late;
+  - `exam_mark_item` only re-marks questions awaiting a marker or under an open dispute.
+- Edge functions deployed (existing `verify_jwt` kept): `family-tuition-checkout` v2, `family-tuition-notify` v2, `payfast-notify` v2. PayFast validation calls time out after 10 s and return 503 so PayFast retries.
+- `learnora-ai`: 45 s provider timeout, Gemini key sent in the `x-goog-api-key` header instead of the URL, generic error text for learners. Deployed by CI on the push to `main`.
+- Observed after deploy: both PayFast notification functions answer `503 not configured` — the PayFast merchant secrets are not set on the live project, so no PayFast payment can currently complete. This predates these changes.
+- Not done: requiring `PAYFAST_PASSPHRASE` (its presence cannot be checked from here; requiring it blind could break a sandbox setup), leaked-password protection (Supabase dashboard only).

@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isNetworkFailure, pendingEvents, queueEvent } from './offline';
+import { flushQueue, isNetworkFailure, pendingEvents, queueEvent } from './offline';
 
 (globalThis as any).window ??= new EventTarget();
+Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
 (globalThis as any).CustomEvent ??= class extends Event { constructor(t: string) { super(t); } };
 
 const realPut = IDBObjectStore.prototype.put;
@@ -36,5 +37,21 @@ describe('isNetworkFailure', () => {
   it('does not treat a server refusal as a network failure', () => {
     expect(isNetworkFailure({ message: 'permission denied for function' }, 403)).toBe(false);
     expect(isNetworkFailure(null)).toBe(false);
+  });
+});
+
+describe('flushQueue', () => {
+  it("keeps an event the server asks to retry, and removes an applied one", async () => {
+    await queueEvent('u9', 'lesson_progress', { lesson_id: 'keep' });
+    await queueEvent('u9', 'lesson_progress', { lesson_id: 'done' });
+    const [a, b] = await pendingEvents('u9');
+    const keepId = a.payload.lesson_id === 'keep' ? a.id : b.id;
+    const doneId = keepId === a.id ? b.id : a.id;
+    const supabase = { rpc: async () => ({ data: { results: [{ id: keepId, status: 'retry' }, { id: doneId, status: 'applied' }] }, error: null }) } as any;
+    const out = await flushQueue(supabase, 'u9');
+    expect(out).toEqual({ sent: 1, rejected: 0 });
+    const left = await pendingEvents('u9');
+    expect(left.map((e) => e.id)).toEqual([keepId]);
+    expect(left[0].attempts).toBe(1);
   });
 });

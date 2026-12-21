@@ -52,22 +52,25 @@ const MODES: Record<string,{feature:string;activity:string;instruction:string;ma
   study_plan: {feature:"ai.study_plan.generate",activity:"learning",maxTokens:1800,
     instruction:"Create a realistic personal study plan from the learner's subjects, assessment dates, available study time and weak topics given in their message. Output: weekly goals, a day-by-day schedule in a markdown table (date or day, subject, topic, activity, minutes), spaced revision of weak topics, and practice checkpoints. Keep total daily time within what the learner says is available. If key information is missing, state your assumptions at the top."},
 };
+// A provider that hangs must not hold the request (and the learner) open indefinitely.
+const PROVIDER_TIMEOUT_MS=45000;
 async function callOpenAI(base: string, key: string, model: string, system: string, messages: Array<{role:string;content:string}>, maxTokens: number) {
   const response = await fetch(base.replace(/\/$/,"") + "/chat/completions", {
     method:"POST", headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
-    body:JSON.stringify({model,messages:[{role:"system",content:system},...messages],temperature:0.25,max_tokens:maxTokens})
+    body:JSON.stringify({model,messages:[{role:"system",content:system},...messages],temperature:0.25,max_tokens:maxTokens}),
+    signal:AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data?.error?.message ?? "AI provider request failed");
   return {text:data.choices?.[0]?.message?.content ?? "",input:data.usage?.prompt_tokens ?? null,output:data.usage?.completion_tokens ?? null};
 }
 async function callAnthropic(key: string, model: string, system: string, messages: Array<{role:string;content:string}>, maxTokens: number) {
-  const response=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"},body:JSON.stringify({model,system,messages:messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content})),max_tokens:maxTokens,temperature:0.25})});
+  const response=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"},body:JSON.stringify({model,system,messages:messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content})),max_tokens:maxTokens,temperature:0.25}),signal:AbortSignal.timeout(PROVIDER_TIMEOUT_MS)});
   const data=await response.json(); if(!response.ok) throw new Error(data?.error?.message ?? "AI provider request failed");
   return {text:(data.content??[]).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n"),input:data.usage?.input_tokens??null,output:data.usage?.output_tokens??null};
 }
 async function callGemini(key: string, model: string, system: string, messages: Array<{role:string;content:string}>, maxTokens: number) {
-  const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:messages.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:0.25,maxOutputTokens:maxTokens}})});
+  const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal:AbortSignal.timeout(PROVIDER_TIMEOUT_MS),headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:messages.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:0.25,maxOutputTokens:maxTokens}})});
   const data=await response.json(); if(!response.ok) throw new Error(data?.error?.message ?? "AI provider request failed");
   return {text:(data.candidates?.[0]?.content?.parts??[]).map((x:any)=>x.text??"").join("\n"),input:data.usageMetadata?.promptTokenCount??null,output:data.usageMetadata?.candidatesTokenCount??null};
 }
@@ -169,6 +172,9 @@ Deno.serve(async (req: Request) => {
     // release_entitlement_usage also returns banked or community-pool credits to where they came from.
     if(entitlement?.usage_id) await admin.rpc("release_entitlement_usage",{p_usage_id:entitlement.usage_id,p_reason:"provider_error"});
     await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,latency_ms:Date.now()-started,outcome:"error"});
-    return json(502,{error:error instanceof Error?error.message:"AI provider unavailable"});
+    console.error("learnora-ai provider error", error instanceof Error ? error.message : error);
+    // Provider error text can describe configuration; learners get a plain message.
+    const timedOut=error instanceof Error&&(error.name==="TimeoutError"||error.name==="AbortError");
+    return json(timedOut?504:502,{error:timedOut?"Learnora AI took too long to answer. Your allowance was not used; please try again.":"Learnora AI is unavailable right now. Your allowance was not used; please try again shortly."});
   }
 });
