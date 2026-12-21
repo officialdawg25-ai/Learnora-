@@ -23,6 +23,12 @@ ChemLab runs end to end inside the learner portal. A learner can open a practica
 | Phone care | The 3D lab draws only while something changes, so an idle lab issues no GPU work. Phones are capped at 1.5× resolution (1× on low-memory devices), the resolution drops automatically if frames are slow, and losing the GPU context falls back to the item list. | The e2e test checks that an idle lab makes no draw calls. |
 | Bundle budget | The 3D scene loads as its own chunk, only on entering the lab. | `npm run check:bundle` in CI. |
 
+## Live state (21 December 2026)
+
+- **Database:** the ChemLab foundation migration is applied to the live Supabase project: 9 tables, all with row-level security, and no direct client writes. Its three feature codes are granted to no plan. The security advisor reports no ChemLab table without a policy.
+- **Edge Functions:** `chemlab-attempt` and the updated `learnora-ai` are not deployed yet. The CI job `deploy-functions` deploys them from `main` once the repository secret `SUPABASE_ACCESS_TOKEN` is added (Supabase dashboard → Account → Access tokens). Until then, submitting a report keeps it on the device, says so, and offers to try verification again. The updated `learnora-ai` keeps the exam no-hints lock from the PASS line that is live in production.
+- **Content release:** none staged. Even with the functions deployed, verification answers "not released yet" until a release is staged and moved to `pilot` or `published` (§28).
+
 ## Open: needs people, not code
 
 - **Scientific review (G5):** a qualified chemist checks every model, constant and reference value. Until then the pack stays `draft`.
