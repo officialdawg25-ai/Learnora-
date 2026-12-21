@@ -14,7 +14,7 @@ const plans = [
 const pf=[{plan_code:'learner_free',feature_code:'ai.tutor.message',usage_limit:15,limit_period:'day'},{plan_code:'learner_plus_monthly',feature_code:'ai.tutor.message',usage_limit:60,limit_period:'day'},{plan_code:'learner_plus_monthly',feature_code:'learning.exam_prep',usage_limit:null,limit_period:null}];
 const feats=[{code:'ai.tutor.message',name:'AI learning companion'},{code:'learning.exam_prep',name:'Examination preparation'}];
 const ents={plans:['learner_free'],features:{'ai.tutor.message':{allowed:true,plan_name:'Learner Free',limit:15,used:4,remaining:11,period:'day'}}};
-const session={access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'learner@test.invalid',user_metadata:{display_name:'Test Learner'},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
+const session={access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'learner@test.invalid',user_metadata:{display_name:'Test Learner',onboarding:{version:1,completed_at:'2026-01-01T00:00:00Z'}},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
 const soon=new Date(Date.now()+5*60000).toISOString(), later=new Date(Date.now()+65*60000).toISOString();
 const calls=[]; const interventions=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[]; const exam={submitted:false,examined:false,body:null}; const notif=[];
 const st={roles:['learner'],asp:null,roster:null,verify:null,upsert:null};

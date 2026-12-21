@@ -13,7 +13,7 @@ const REF = process.env.E2E_SUPABASE_REF || 'e2etest';
 const BASE = (process.env.E2E_BASE_URL || 'http://localhost:4173/').replace(/\/$/, '');
 let failed = 0; const expect = (name, ok, extra) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || extra === undefined ? '' : ' ' + JSON.stringify(extra))); if (!ok) failed++; };
 const UID = '33333333-3333-4333-8333-333333333333';
-const session = {access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'reviewer@test.invalid',user_metadata:{display_name:'Test Reviewer'},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
+const session = {access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'reviewer@test.invalid',user_metadata:{display_name:'Test Reviewer',onboarding:{version:1,completed_at:'2026-01-01T00:00:00Z'}},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
 const items = ['accuracy','terminology','labels_units','grade_fit','curriculum_ref','not_misleading','accessibility','fallback'];
 
 async function axe(p, selector) {

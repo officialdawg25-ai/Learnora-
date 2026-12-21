@@ -1,0 +1,31 @@
+.onboarding-backdrop{position:fixed;inset:0;z-index:40;background:#14202bcc;display:grid;place-items:center;padding:16px;overflow:auto}
+.onboarding{width:min(100%,620px);background:#fbfcfa;border:1px solid #dce2e5;border-radius:4px;padding:28px 32px 30px;font-family:Arial,Helvetica,sans-serif;color:var(--ink);box-shadow:0 30px 90px #0b1a2633;max-height:calc(100vh - 32px);overflow:auto}
+.onboarding-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.onboarding-eyebrow{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#42637b}
+.onboarding-skip,.onboarding-back{border:0;background:transparent;color:#56626c;font-size:14px;padding:8px 2px;display:inline-flex;align-items:center;gap:6px}
+.onboarding-skip:hover,.onboarding-back:hover{color:var(--ink);text-decoration:underline}
+.onboarding-progress{display:flex;gap:6px;margin:16px 0 26px}
+.onboarding-progress span{height:3px;flex:1;background:#e1e5e7;border-radius:2px;transition:background .3s}
+.onboarding-progress span.on{background:#42637b}
+.onboarding-body{animation:onboarding-in .35s ease both}
+@keyframes onboarding-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.onboarding h2{font:600 clamp(26px,4.4vw,36px)/1.15 Arial,Helvetica,sans-serif;letter-spacing:-.6px;margin:0 0 12px;outline:none}
+.onboarding-count{font-size:13px;color:#56626c;margin:0 0 8px}
+.onboarding-lead{font-size:16px;line-height:1.6;color:#46525c;margin:0 0 22px}
+.onboarding-options{display:grid;gap:10px}
+.onboarding-options button{display:flex;align-items:flex-start;gap:12px;text-align:left;border:1px solid #dce2e5;background:#fff;border-radius:4px;padding:14px 15px;min-height:52px;color:var(--ink);font-size:15px;transition:border-color .15s,background .15s}
+.onboarding-options button:hover{border-color:#9fb4c2}
+.onboarding-options button.selected{border-color:#42637b;background:#eef3f6}
+.onboarding-options button:focus-visible{outline:2px solid #42637b;outline-offset:2px}
+.onboarding-options strong{display:block;font-weight:600}
+.onboarding-options small{display:block;font-size:13px;color:#56626c;margin-top:3px;line-height:1.45}
+.onboarding-tick{width:20px;height:20px;flex:none;border:1px solid #9fb4c2;display:grid;place-items:center;color:#fff;margin-top:1px}
+.onboarding-options.single .onboarding-tick{border-radius:50%}
+.onboarding-options.multi .onboarding-tick{border-radius:3px}
+.onboarding-options button.selected .onboarding-tick{background:#42637b;border-color:#42637b}
+.onboarding-notes{margin:0 0 22px;padding:14px 16px 14px 32px;background:#f1f4f2;border-left:3px solid #42637b;font-size:14px;line-height:1.6;color:#46525c}
+.onboarding-notes li+li{margin-top:6px}
+.onboarding-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:26px}
+.onboarding-actions .button{font-size:14px;padding:13px 18px;gap:9px}
+@media(max-width:560px){.onboarding{padding:22px 18px 24px}.onboarding-options button{font-size:15px}.onboarding-lead{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.onboarding-body{animation:none}}
