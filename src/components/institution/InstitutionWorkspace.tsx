@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { Building2, GraduationCap, Plus, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import InstitutionFamilyOperations from './InstitutionFamilyOperations'
+import RosterTools from './RosterTools'
+import CoverageDashboard from './CoverageDashboard'
 import './InstitutionFamilyOperations.css'
 
 type Organisation={id:string;name:string;organisation_type:string;status:string}
@@ -104,8 +106,9 @@ export default function InstitutionWorkspace({userId,onNotice}:{userId:string;on
     {!organisationId?<p className="form-hint">Create or select an institution first.</p>:<>
      <form className="form-stack builder-form" onSubmit={createClass}><label>Class name<input required maxLength={120} value={className} onChange={e=>setClassName(e.target.value)} placeholder="Grade 12 Mathematics A"/></label><div className="form-row"><label>Grade / level<input value={grade} onChange={e=>setGrade(e.target.value)} placeholder="Grade 12"/></label><label>Academic year<input type="number" min="2000" max="2100" value={year} onChange={e=>setYear(e.target.value)}/></label></div><button className="button button-dark" disabled={busy}>Create class</button></form>
      {classes.length>0&&<><label className="builder-select">Selected class<select value={classId} onChange={e=>setClassId(e.target.value)}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <form className="team-invite-form institution-form" onSubmit={addMember}><label>Existing Learnora user ID<input required value={memberId} onChange={e=>setMemberId(e.target.value)} placeholder="User UUID"/></label><label>Class role<select value={memberRole} onChange={e=>setMemberRole(e.target.value as typeof memberRole)}><option value="learner">Learner</option><option value="educator">Educator</option><option value="assistant">Assistant</option></select></label><button className="button button-outline">Invite member</button></form>
+      <form className="team-invite-form institution-form" onSubmit={addMember}><label>Learnora user ID (for one person; use the roster import below for a class list)<input required value={memberId} onChange={e=>setMemberId(e.target.value)} placeholder="User ID"/></label><label>Class role<select value={memberRole} onChange={e=>setMemberRole(e.target.value as typeof memberRole)}><option value="learner">Learner</option><option value="educator">Educator</option><option value="assistant">Assistant</option></select></label><button className="button button-outline">Invite member</button></form>
       <form className="team-invite-form institution-form" onSubmit={assignCourse}><label>Published course<select required value={courseId} onChange={e=>setCourseId(e.target.value)}><option value="">Select course</option>{courses.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></label><span/><button className="button button-outline">Assign course</button></form>
+      {organisations.find(o=>o.id===organisationId)?.status==='active'?<RosterTools key={classId} classId={classId} className={classes.find(c=>c.id===classId)?.name??'Class'} onNotice={onNotice}/>:<p className="form-hint">Roster import opens once the institution is verified.</p>}
      </>}
     </>}
    </section>
@@ -115,6 +118,7 @@ export default function InstitutionWorkspace({userId,onNotice}:{userId:string;on
   <section className="studio-panel institution-reports"><div className="panel-heading"><div><p className="eyebrow">ACADEMIC INTELLIGENCE</p><h2>Institution reporting</h2></div><Users size={22}/></div>
    {reports.length===0?<p className="form-hint">Class-level reporting appears when classes and academic activity exist. No sample statistics are displayed.</p>:<div className="analytics-table"><div className="analytics-head institution-report-head"><span>CLASS</span><span>LEARNERS</span><span>EDUCATORS</span><span>COURSES</span><span>ATTEMPTS</span><span>AVG SCORE</span></div>{reports.map(r=><div className="analytics-row institution-report-row" key={r.class_id}><span>{r.name}<small>{r.grade_or_level??'—'} · {r.academic_year??'—'}</small></span><span>{r.active_learners}</span><span>{r.active_educators}</span><span>{r.assigned_courses}</span><span>{r.assessment_attempts}</span><span>{r.average_assessment_score??'—'}</span></div>)}</div>}
   </section>
+  {organisationId&&<CoverageDashboard organisationId={organisationId} onNotice={onNotice}/>}
   {organisationId&&<InstitutionFamilyOperations userId={userId} organisationId={organisationId} organisationStatus={organisations.find(o=>o.id===organisationId)?.status??'pending'} onNotice={onNotice}/>}
  </section>
 }

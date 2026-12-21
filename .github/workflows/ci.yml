@@ -70,6 +70,11 @@ jobs:
         run: cmp subscription-checkout/payfast.ts subscription-notify/payfast.ts
       - name: ChemLab engine copies for server replay are identical
         run: node scripts/chemlab/sync-shared.mjs --check
+      - name: Examiner answer checker matches the tested copy
+        working-directory: supabase/functions
+        run: cmp _shared/cas.ts learnora-examiner/cas.ts
+      - name: Maths Workspace answer checker matches the tested copy
+        run: cmp supabase/functions/_shared/cas.ts src/lib/cas.ts
 
   e2e:
     runs-on: ubuntu-latest
