@@ -17,6 +17,8 @@ const ents={plans:['learner_free'],features:{'ai.tutor.message':{allowed:true,pl
 const session={access_token:'x.'+Buffer.from(JSON.stringify({sub:UID,exp:4102444800,role:'authenticated'})).toString('base64url')+'.y',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'r',user:{id:UID,email:'learner@test.invalid',user_metadata:{display_name:'Test Learner'},app_metadata:{},aud:'authenticated',created_at:'2026-01-01T00:00:00Z'}};
 const soon=new Date(Date.now()+5*60000).toISOString(), later=new Date(Date.now()+65*60000).toISOString();
 const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const practice=[]; const exam={submitted:false,examined:false,body:null}; const notif=[];
+const st={roles:['learner'],asp:null,roster:null,verify:null,upsert:null};
+const fs=()=>({aspiration:st.asp?{statement:st.asp.p_statement,interests:st.asp.p_interests,steps:st.asp.p_steps,updated_at:'2026-12-20'}:null,related:st.asp?[{id:'op1',title:'Demo engineering bursary (CI)',provider_name:'Demo provider',type:'bursary',deadline:'2027-01-10',source_url:'https://example.org/demo',application_url:null,verified_at:'2026-12-01T00:00:00Z'}]:[],note:'Requirements change every year. Always check the institution\'s official page before you decide.'});
 (async()=>{
  const b=await chromium.launch(); const errors=[];
  const p=await b.newPage({viewport:{width:1280,height:900}});
@@ -25,7 +27,9 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  await p.route('**/*.supabase.co/**',async route=>{const u=new URL(route.request().url());const path=u.pathname;calls.push(route.request().method()+' '+path);
   const j=(b,s=200)=>route.fulfill({status:s,contentType:'application/json',body:JSON.stringify(b)});
   if(path.includes('/auth/v1/user'))return j(session.user);
-  if(path.endsWith('/user_roles'))return j([{role:'learner',status:'active'}]);
+  if(path.endsWith('/user_roles'))return j(st.roles.map(r=>({role:r,status:'active'})));
+  if(path.includes('/auth/v1/token'))return j(session);
+  if(path.includes('/auth/v1/logout'))return route.fulfill({status:204,body:''});
   if(path.endsWith('/subscription_plans'))return j(plans);
   if(path.endsWith('/plan_features'))return j(pf);
   if(path.endsWith('/platform_features'))return j(feats);
@@ -66,6 +70,18 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
   if(path.endsWith('/glossary_terms')&&u.searchParams.get('subject')==='eq.exam_command_word')return j([{term:'Calculate',definition:'Work out a numerical answer and show the working.'}]);
   if(path.endsWith('/rpc/my_learning_rhythm'))return j({active_days_28:6,active_today:false,days_since_previous:4,improved_topics:['Integer operations'],message:'A short session today counts. Even five minutes helps.',note:'Learnora does not count streaks you can lose. Every return is progress.'});
   if(path.endsWith('/rpc/my_calibration'))return j({levels:[{confidence:3,label:'Sure',answers:6,correct:2,accuracy:0.33}],insight:'When you feel sure, you are right less often than you expect. Try checking one step before you answer.'});
+  if(path.endsWith('/rpc/my_future_self'))return j(fs());
+  if(path.endsWith('/rpc/save_my_aspiration')){st.asp=JSON.parse(route.request().postData()||'{}');return j(fs());}
+  if(path.endsWith('/functions/v1/learnora-admin'))return j({dashboard:{educator_verifications:[],publication_reviews:[],guardian_requests:[],institutions:[],refunds:[],safeguarding_cases:[],competency_evidence:[],opportunities:[],knowledge_sources:[]}});
+  if(path.endsWith('/rpc/list_opportunities_for_curation'))return j([{id:'op9',title:'Demo maths bursary (CI)',provider_name:'Demo provider',opportunity_type:'bursary',description:'Demo record',source_url:'https://example.org/demo',application_url:null,region:'Limpopo',deadline:'2026-12-30',publication_status:st.verify?'published':'draft',verified_at:null,verification_source:null,source_status:'unchecked',curation_notes:null,added_by:'Curator A',verified_by_name:null,visible_to_learners:!!st.verify,flags:['deadline_soon']}]);
+  if(path.endsWith('/rpc/verify_opportunity')){st.verify=JSON.parse(route.request().postData()||'{}');return j('publish');}
+  if(path.endsWith('/rpc/upsert_opportunity')){st.upsert=JSON.parse(route.request().postData()||'{}');return j('op10');}
+  if(path.endsWith('/organisations'))return j(st.roles.includes('institution')?[{id:'o1',name:'Demo High (CI)',organisation_type:'school',status:'active'}]:[]);
+  if(path.endsWith('/institution_classes'))return j(st.roles.includes('institution')?[{id:'k1',name:'Grade 10 A',grade_or_level:'Grade 10',academic_year:2026}]:[]);
+  if(path.endsWith('/rpc/import_class_roster')){st.roster=JSON.parse(route.request().postData()||'{}');return j({invited:1,already_member:0,not_found:1,rejected:0,rows:[{email:'a@x.co',result:'invited'},{email:'b@x.co',result:'not_found',reason:'No Learnora account uses this email yet. Ask them to sign up, then import again.'}],note:'Invited people accept the invitation in Learnora before they join the class. No email was sent.'});}
+  if(path.endsWith('/rpc/export_class_roster'))return j([{name:'=cmd|calc',role:'learner',status:'active',added_on:'2026-12-01'},{name:'Thandi M',role:'educator',status:'active',added_on:'2026-12-01'}]);
+  if(path.endsWith('/rpc/institution_coverage'))return j({min_group:5,note:'Groups smaller than 5 learners are not shown, so no individual can be identified. Figures describe evidence so far, not ability.',classes:[{class_id:'k1',name:'Grade 10 A',grade_or_level:'Grade 10',learners:12,suppressed:false},{class_id:'k2',name:'Extra lessons',grade_or_level:null,learners:null,suppressed:true}],topics:[{class:'Grade 10 A',topic:'Fractions',learners_with_evidence:7,split_suppressed:true,developing_or_below:null,demonstrated_or_mastered:null},{class:'Grade 10 A',topic:'Ratio',learners_with_evidence:12,split_suppressed:false,developing_or_below:5,demonstrated_or_mastered:7}]});
+  if(path.endsWith('/platform_administrators'))return j(st.roles.includes('platform_admin')?(one?{user_id:UID}:[{user_id:UID}]):(one?null:[]));
   if(path.endsWith('/rpc/my_knowledge_map'))return j({frameworks:[{id:'f1',name:'Demo algebra',subject:'Mathematics'}],framework_id:'f1',nodes:[{id:'i1',code:'INT',title:'Integer operations',depth:0,state:'developing',certainty:null},{id:'q1',code:'QUAD',title:'Solve quadratic equations',depth:1,state:'not_started',certainty:null}],edges:[{from:'i1',to:'q1'}]});
   if(path.endsWith('/rpc/my_notification_preferences')||path.endsWith('/rpc/set_notification_preference')){if(path.endsWith('/rpc/set_notification_preference'))notif.push(JSON.parse(route.request().postData()||'{}'));const c=notif.at(-1);return j({preferences:['learning','exam_results','family','community'].map(k=>({category:k,in_app:!(c&&c.p_category===k&&c.p_in_app===false),email:false,push:false})),delivery:{in_app:true,email:false,push:false},note:'Email and push delivery are not switched on yet. Your choices are saved and will apply when they are.'});}
   if(path.endsWith('/rpc/sync_submit')){const body=JSON.parse(route.request().postData()||'{}');syncs.push(body);return j({batch_id:'b1',applied:body.p_events.length,duplicates:0,rejected:0,results:body.p_events.map(e=>({id:e.id,status:'applied',result:{}}))});}
@@ -146,8 +162,8 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  await p.locator('.forge-card .sp-numeric input').waitFor({timeout:5000}).catch(()=>{});
  if(await p.locator('.forge-card .sp-numeric input').count()){await p.locator('.forge-card .sp-numeric input').fill('9');await p.getByRole('button',{name:'Check'}).click(); await p.waitForTimeout(800); expect('online practice marked by server', /Correct\. Next review/.test(await p.innerText('main')) && practice.at(-1)?.p_answer===9);} else expect('online practice marked by server', false);
  await nav('Profile & settings');
- const st=await p.innerText('main');
- expect('settings: data saver and saved course', /Data saver/.test(st) && /Algebra recovery/.test(st) && /approximate/.test(st));
+ const spTxt=await p.innerText('main');
+ expect('settings: data saver and saved course', /Data saver/.test(spTxt) && /Algebra recovery/.test(spTxt) && /approximate/.test(spTxt));
  if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/settings.png',fullPage:true});await nav('Memory Forge');await p.setViewportSize({width:375,height:800});await p.waitForTimeout(500);await p.screenshot({path:process.env.E2E_SHOTS+'/forge-phone.png',fullPage:true});await p.setViewportSize({width:1280,height:900});}
  // PASS: papers, rights-aware listing, readiness, timed attempt, decoder and estimated marking.
  p.on('dialog',d=>d.accept());
@@ -186,6 +202,24 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  await p.getByRole('tab',{name:'Knowledge map'}).click(); await p.waitForTimeout(800);
  expect('lab: knowledge map draws topics and links', (await p.locator('svg.kmap rect').count())===2 && (await p.locator('svg.kmap line').count())===1 && /builds on Integer operations/.test(await p.innerText('main')));
  if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/lab-map.png',fullPage:true});}
+ await p.getByRole('tab',{name:'Revision sheet'}).click(); await p.waitForTimeout(1000);
+ const topics=await p.locator('.revision-sheet-wrap .sheet-topics').innerText().catch(()=>'');
+ const qs=await p.locator('.revision-sheet-wrap .sheet-questions').innerText().catch(()=>'');
+ expect('sheet: lists topics still being built and due questions', /Integer operations/.test(topics) && !/Solve quadratic/.test(topics) && /Work out 7 - \(-2\)/.test(qs));
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/sheet.png',fullPage:true});}
+ await p.emulateMedia({media:'print'}); await p.waitForTimeout(200);
+ expect('sheet: print shows only the sheet', await p.locator('.print-portal .print-sheet').isVisible() && !(await p.locator('#root').isVisible()));
+ if(process.env.E2E_SHOTS){await p.pdf({path:process.env.E2E_SHOTS+'/sheet.pdf',format:'A4'});}
+ await p.emulateMedia({media:'screen'});
+ await nav('Opportunities'); await p.waitForTimeout(800);
+ expect('navigation: a sidebar page closes the open course', !/Mark lesson complete/.test(await p.innerText('main')));
+ await p.getByLabel('In your own words').fill('I want to study civil engineering and build bridges in Limpopo.');
+ await p.getByLabel('Interests, separated by commas').fill('Engineering, maths');
+ await p.getByLabel('New step').fill('Ask my teacher about Physical Sciences'); await p.getByRole('button',{name:'Add',exact:true}).click();
+ await p.locator('.future-self').getByRole('button',{name:'Save',exact:true}).click(); await p.waitForTimeout(800);
+ const fut=await p.innerText('main');
+ expect('future self: saved privately with steps; shows checked records and official-page note', st.asp?.p_interests?.join()==='Engineering,maths' && st.asp?.p_steps?.[0]?.text==='Ask my teacher about Physical Sciences' && /Demo engineering bursary \(CI\)/.test(fut) && /official page/.test(fut) && /Only you can see this/.test(fut));
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/future-self.png',fullPage:true});}
  await nav('Profile & settings'); await p.waitForTimeout(800);
  await p.getByLabel('Community moderation: in Learnora').click(); await p.waitForTimeout(600);
  expect('settings: notification choice saved; email delivery not claimed', notif.at(-1)?.p_category==='community' && notif.at(-1)?.p_in_app===false && /Email and push delivery are not switched on yet/.test(await p.innerText('main')));
@@ -194,5 +228,46 @@ const calls=[]; const dx={n:0,done:false,answers:[]}; const syncs=[]; const prac
  expect('route: deep link opens Plans', new URL(p.url()).pathname==='/learner/plans' && /Credit bank/.test(await p.innerText('main')));
  await p.goto(BASE.replace(/\/$/,'')+'/admin/admin',{waitUntil:'networkidle'}); await p.waitForTimeout(4200);
  expect('route: unauthorised workspace URL falls back to own home', !new URL(p.url()).pathname.startsWith('/admin'));
+ // Institution manager: roster import/export and coverage.
+ st.roles=['institution']; await p.goto(BASE,{waitUntil:'networkidle'}); await p.waitForTimeout(4200);
+ await p.locator('.roster-file input').setInputFiles({name:'roster.csv',mimeType:'text/csv',buffer:Buffer.from('email,role\r\na@x.co,learner\r\nb@x.co,learner\r\nA@x.co,learner\r\n')});
+ await p.waitForTimeout(300);
+ expect('roster: preview counts rows and skips repeats', /2 rows ready, 1 empty or repeated skipped/.test(await p.innerText('main')));
+ await p.getByRole('button',{name:'Send invitations'}).click(); await p.waitForTimeout(800);
+ const inst=await p.innerText('main');
+ expect('roster: import sends rows; result explains accounts that do not exist yet', st.roster?.p_class==='k1' && st.roster?.p_rows?.length===2 && /No account yet/.test(inst) && /No email was sent/.test(inst));
+ const [dl]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:/Export roster/}).click()]);
+ const csv=require('fs').readFileSync(await dl.path(),'utf8');
+ expect('roster: export has no emails and blocks spreadsheet formulas', csv.startsWith('name,role,status,added_on') && csv.includes("'=cmd|calc") && !csv.includes('@'));
+ expect('coverage: small groups and revealing splits are hidden', /Fewer than 5 learners/.test(inst) && /Split hidden/.test(inst) && /7 \(58%\)/.test(inst));
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/institution.png',fullPage:true});}
+ // Platform administrator: opportunity curation needs a different checker and a note.
+ st.roles=['platform_admin']; await p.goto(BASE,{waitUntil:'networkidle'}); await p.waitForTimeout(4200);
+ const adm=await p.innerText('main');
+ expect('curation: drafts flagged and not visible to learners', /Demo maths bursary \(CI\)/.test(adm) && /Deadline within 14 days/.test(adm) && /not visible to learners/.test(adm));
+ await p.getByLabel('What you checked on the official page').fill('Title and closing date match the provider page');
+ await p.getByRole('button',{name:'Checked: publish'}).click(); await p.waitForTimeout(800);
+ expect('curation: publish sends the check note', st.verify?.p_decision==='publish' && /closing date/.test(st.verify?.p_checked||''));
+ if(process.env.E2E_SHOTS){await p.screenshot({path:process.env.E2E_SHOTS+'/curation.png',fullPage:true});}
+ // Shared device: names remembered, never passwords; switching clears the password field.
+ const c2=await b.newContext({viewport:{width:1280,height:900}}); const d=await c2.newPage(); d.on('pageerror',e=>errors.push(e.message));
+ await d.addInitScript(()=>sessionStorage.setItem('learnora-intro-seen','1'));
+ await d.route('**/*.supabase.co/**',async route=>{const path=new URL(route.request().url()).pathname;const j=(x,s=200)=>route.fulfill({status:s,contentType:'application/json',body:JSON.stringify(x)});
+  if(path.includes('/auth/v1/token'))return j(session); if(path.includes('/auth/v1/logout'))return route.fulfill({status:204,body:''});
+  if(path.includes('/auth/v1/user'))return j(session.user); if(path.endsWith('/user_roles'))return j([{role:'learner',status:'active'}]);
+  const one=route.request().headers()['accept']?.includes('vnd.pgrst.object'); return j(one?null:[]);});
+ await d.goto(BASE,{waitUntil:'networkidle'}); await d.waitForTimeout(5500);
+ await d.locator('.public-signin').first().click(); await d.waitForTimeout(500);
+ if(await d.getByRole('button',{name:/Already have an account/}).isVisible().catch(()=>false))await d.getByRole('button',{name:/Already have an account/}).click();
+ await d.getByLabel('Email address or learner username').fill('learner@test.invalid'); await d.getByLabel('Password',{exact:true}).fill('correct-horse-9');
+ await d.getByLabel(/Remember my name on this shared device/).check();
+ await d.locator('.auth-modal form button.full').click(); await d.waitForTimeout(3500);
+ const stored=await d.evaluate(()=>localStorage.getItem('learnora.device-profiles.v1')||'');
+ expect('device: name remembered, password not stored', stored.includes('learner@test.invalid') && !stored.includes('correct-horse'));
+ await d.getByRole('button',{name:'Switch person'}).click(); await d.waitForTimeout(1500);
+ const modal=await d.locator('.auth-modal').innerText();
+ expect('device: switch signs out and offers remembered names with an empty password', /ON THIS DEVICE/.test(modal) && /le•••@test.invalid/.test(modal) && (await d.getByLabel('Password',{exact:true}).inputValue())==='' && !(await d.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-token')))));
+ if(process.env.E2E_SHOTS){await d.screenshot({path:process.env.E2E_SHOTS+'/device-switch.png'});}
+ await c2.close();
  expect('no page errors', errors.length === 0); if (errors.length) console.log(errors); await b.close(); process.exit(failed ? 1 : 0);
 })();

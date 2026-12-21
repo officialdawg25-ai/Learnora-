@@ -5,8 +5,9 @@
 //   * Maths Workspace (L-11): line-by-line checking on the device.
 //   * Knowledge Mapper (L-04): the learner's topic graph with mastery states.
 //   * Confidence calibration (L-25).
+//   * Printable revision sheet (R-05).
 import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, CircleDashed, HelpCircle, LoaderCircle, Map as MapIcon, Sigma, Sun, XCircle } from 'lucide-react'
+import { CheckCircle2, CircleDashed, HelpCircle, LoaderCircle, Map as MapIcon, Printer, Sigma, Sun, XCircle } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase as client } from '../../lib/supabase'
 import { readForgeDue, cacheForgeDue, queueEvent } from '../../lib/offline'
@@ -17,13 +18,14 @@ import type { Question } from './adaptive/QuestionForm'
 import ConfidencePicker from './adaptive/ConfidencePicker'
 import type { Confidence } from './adaptive/ConfidencePicker'
 import './adaptive/adaptive.css'
+import RevisionSheet from './RevisionSheet'
 
 type Rhythm = { active_days_28: number; active_today: boolean; days_since_previous: number | null; improved_topics: string[]; message: string; note: string }
 type Due = { competency_id: string; topic: string; question: Question | null }
 type MapNode = { id: string; code: string; title: string; depth: number; state: string; certainty: string | null }
 type KMap = { frameworks: { id: string; name: string; subject: string | null }[]; framework_id: string | null; nodes: MapNode[]; edges: { from: string; to: string }[] }
 type Calibration = { levels: { confidence: number; label: string; answers: number; correct: number; accuracy: number }[]; insight: string }
-type Tab = 'today' | 'maths' | 'map'
+type Tab = 'today' | 'maths' | 'map' | 'sheet'
 
 const STATE_LABEL: Record<string, string> = { not_started: 'Not started', introduced: 'Introduced', developing: 'Developing', demonstrated: 'Demonstrated', mastered: 'Mastered' }
 
@@ -32,13 +34,14 @@ export default function LearningLab({ userId, onNotice }: { userId: string; onNo
   return <div className="learner-portal starting-point">
     <div className="learner-portal-head"><div><p className="eyebrow">LEARNING LAB</p><h1>Tools for thinking</h1>
       <p>Check your working line by line, see how your topics connect and answer today’s question. These tools run without AI.</p></div></div>
-    <div className="lab-tabs" role="tablist">
-      {([['today', 'Today', Sun], ['maths', 'Maths workspace', Sigma], ['map', 'Knowledge map', MapIcon]] as const).map(([k, label, Icon]) =>
+    <div className="lab-tabs no-print" role="tablist">
+      {([['today', 'Today', Sun], ['maths', 'Maths workspace', Sigma], ['map', 'Knowledge map', MapIcon], ['sheet', 'Revision sheet', Printer]] as const).map(([k, label, Icon]) =>
         <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={16}/> {label}</button>)}
     </div>
     {tab === 'maths' ? <MathsWorkspace/>
       : !client ? <div className="learner-empty" role="alert">Learnora is not connected to its service, so this part of the Lab is unavailable. The maths workspace still works.</div>
       : tab === 'today' ? <Today supabase={client} userId={userId} onNotice={onNotice}/>
+      : tab === 'sheet' ? <RevisionSheet supabase={client} userId={userId} onNotice={onNotice}/>
       : <KnowledgeMap supabase={client} onNotice={onNotice}/>}
   </div>
 }
