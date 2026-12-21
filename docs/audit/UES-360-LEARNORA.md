@@ -74,3 +74,43 @@ Revert this commit. There is no database change, and the IndexedDB schema and ke
 - `learnora-ai`: 45 s provider timeout, Gemini key sent in the `x-goog-api-key` header instead of the URL, generic error text for learners. Deployed by CI on the push to `main`.
 - Observed after deploy: both PayFast notification functions answer `503 not configured` — the PayFast merchant secrets are not set on the live project, so no PayFast payment can currently complete. This predates these changes.
 - Not done: requiring `PAYFAST_PASSPHRASE` (its presence cannot be checked from here; requiring it blind could break a sandbox setup), leaked-password protection (Supabase dashboard only).
+
+## Sign-in recovery, onboarding, intro and landing (2026-12-21)
+
+### Android sign-in: root cause (VERIFIED in browser emulation and live auth logs; not on a device)
+- Live auth logs on 2026-12-21 14:05–14:06 show four password sign-ins from an Android WebView
+  (SM-A055F) to the live project, all answered `400 invalid_credentials`.
+- The app wrote every auth error to `notice`, which only renders inside the signed-in shell. A
+  rejected password therefore showed "Please wait…" and then nothing. There was no password reset.
+- Fix: errors and info now render inside the dialog (`role="alert"` / `role="status"`) with plain
+  messages (`src/lib/authFlow.ts`); `authenticate()` releases the button in `finally` and ignores a
+  second submit while busy; auth and REST requests stop after 25 s / 30 s
+  (`src/lib/fetchDeadline.ts`; Edge Functions and storage are untouched, nothing is retried);
+  "Forgot your password?" sends a reset email and `PASSWORD_RECOVERY` opens "Choose a new password".
+- Re-checked against the live project in a Pixel 7 emulation: the wrong-password message is shown
+  and the button is usable again within 2 s. `tests/e2e/auth-flows.cjs` covers error, retry,
+  persistence, reset and recovery with mocked traffic.
+- Not verifiable here: behaviour on a physical Android phone, and whether the Supabase Auth redirect
+  allow-list contains `https://learnora-staging.pages.dev/` (reset links from the app point there).
+
+### Onboarding by account type
+`src/lib/onboarding.ts` + `src/components/onboarding/OnboardingFlow.tsx`. Chosen from the sign-up
+intent and the roles the server recorded; shown once after the first sign-in; skippable; saved to
+`user_metadata.onboarding`. Learners → Starting Point / exam practice / ChemLab / courses; parents →
+Children, with the learner-issued code and verification explained; educators → verification (or
+Educator Studio once approved); institutions → application (or workspace once approved).
+`tests/e2e/onboarding.cjs`.
+
+### Book intro
+`src/components/public/BookIntro.tsx`: three page turns on a spine, about 3.6 s on first visit,
+1.7 s for returning visitors, a still version with reduced motion or on 2-core / 1 GB devices, never
+replayed in the same session, skippable, and independent of the network. The cover uses the static
+mark: the brick animation already plays in the Android splash. `tests/e2e/intro.cjs`.
+
+### Landing page
+`src/components/public/LearnoraLanding.tsx`: nine sections as specified. Only shipped features are
+described; no statistics, testimonials or partners. Offline claims are limited to what exists
+(course packs, queued progress, ChemLab resume, data saver), with a note that data is still used
+online. Photographs are the two existing Unsplash images, labelled illustrative; new photography
+could not be sourced from this environment (images.unsplash.com is blocked here). A failed photo
+hides its frame. `tests/e2e/landing.cjs`.
