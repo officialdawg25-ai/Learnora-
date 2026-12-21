@@ -1098,3 +1098,9 @@ html[data-data-saver="on"] *,html[data-data-saver="on"] *::before,html[data-data
 .form-stack label.discover-optin input[type=checkbox]{width:18px;height:18px;flex:none;padding:0}
 .roster-tools label.roster-file{flex-direction:row;align-items:center;font-size:11px;color:var(--ink)}
 .coverage-table{width:100%}.coverage-table table,.coverage-table tbody{width:100%}
+.auth-feedback{margin:14px 0 0;padding:11px 13px;border-radius:3px;font:13px/1.55 Arial,Helvetica,sans-serif}
+.auth-feedback.error{background:#fbeceb;border:1px solid #e6b8b4;color:#8a2a22}
+.auth-feedback.info{background:#ecf2f5;border:1px solid #c8d8e0;color:#24465c}
+.button-spinner{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:learnora-spin .8s linear infinite;flex:none}
+@keyframes learnora-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.button-spinner{animation:none;border-right-color:currentColor;opacity:.6}}
