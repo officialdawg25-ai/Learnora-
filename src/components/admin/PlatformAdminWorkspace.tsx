@@ -3,6 +3,7 @@ import { ShieldCheck, FileSearch, Building2, GraduationCap, AlertTriangle } from
 import { supabase } from '../../lib/supabase'
 import AccessAndAiPanels from './AccessAndAiPanels'
 import CurriculumPanel from './CurriculumPanel'
+import VisualReviewPanel from './VisualReviewPanel'
 import GlossaryPanel from './GlossaryPanel'
 import ExamAuthoringPanel from './ExamAuthoringPanel'
 import ModerationPanel from './ModerationPanel'
@@ -65,6 +66,7 @@ export default function PlatformAdminWorkspace({onNotice}:{onNotice:(s:string)=>
    </section>
    <OpportunityCurationPanel onNotice={onNotice}/>
    <CurriculumPanel onNotice={onNotice}/><GlossaryPanel onNotice={onNotice}/><ExamAuthoringPanel onNotice={onNotice}/><ModerationPanel onNotice={onNotice}/>
+   <VisualReviewPanel onNotice={onNotice}/>
    <AccessAndAiPanels onNotice={onNotice}/>
    <section className="studio-panel admin-queue"><div className="panel-heading"><div><p className="eyebrow">TRUST AND SAFETY</p><h2>Safeguarding cases</h2></div><AlertTriangle size={22}/></div>
     {dashboard.safeguarding_cases.length===0?<p className="form-hint">No open safeguarding cases are assigned to this permission set.</p>:dashboard.safeguarding_cases.map(x=><article className="admin-row" key={x.id}><div><strong>{x.category.replace('_',' ')} · {x.severity}</strong><small>{x.description}</small></div><div className="admin-actions"><Action label="Triage" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'triage'})}/><Action label="Investigate" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'investigating'})}/><Action label="Resolve" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'resolved',notes:'Resolved by authorised safeguarding reviewer.'})}/></div></article>)}

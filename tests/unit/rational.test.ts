@@ -26,3 +26,12 @@ test('exactSqrt only returns rational roots', () => {
   assert.equal(exactSqrt(frac(2)), null);
   assert.equal(exactSqrt(frac(-4)), null);
 });
+
+test('parses learner input', async () => {
+  const { parseFraction } = await import('../../src/visual/rational.ts');
+  assert.equal(format(parseFraction(' 3 ')!), '3');
+  assert.equal(format(parseFraction('−2')!), '-2');
+  assert.equal(format(parseFraction('2/-4')!), '-1/2');
+  assert.equal(format(parseFraction('0.25')!), '1/4');
+  for (const bad of ['', 'x', '1/0', '1e3', '2/3/4', '0.1234567']) assert.equal(parseFraction(bad), null, bad);
+});

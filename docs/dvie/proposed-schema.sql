@@ -1,5 +1,5 @@
 -- =====================================================================
--- DRAFT ONLY. NOT A MIGRATION. DO NOT APPLY.
+-- SUPERSEDED: the applied version is supabase/migrations/20261220070857_visual_registry.sql.
 -- Learnora DVIE (blueprint L-02 / L-03): visual widget registry.
 -- Revised 20 Dec 2026 to sit on the LIVE intelligence foundation
 -- (migration 20261220012438_intelligence_foundation). See

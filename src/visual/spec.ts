@@ -7,8 +7,9 @@
 // code, including AI-filled parameters. It rejects unknown fields, unknown
 // templates, wrong versions, impossible provenance and invalid parameters.
 
-import { fromDecimal, type Fraction } from './rational.ts';
-import { validateParams as validateQuadratic } from './models/quadratic.ts';
+
+import { CATALOGUE, paramSchema } from './catalogue.ts';
+import { CORE_TEMPLATES } from './coreTemplates.ts';
 
 export const SPEC_VERSION = '2';
 export const MAX_SPEC_BYTES = 4096;
@@ -46,32 +47,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LANG = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const CHECK_KEY = /^[a-z0-9_.]{1,64}$/;
 
-const toFraction = (v: number): Fraction => fromDecimal(v);
 
 export const TEMPLATES: Readonly<Record<string, TemplateDefinition>> = {
-  'math.equation_balance': {
-    version: '0.1.0',
-    modes: ['visual', 'interactive'],
-    provenance: 'interactive_simulation',
-    params: {
-      a: { min: -12, max: 12, step: 1 },
-      b: { min: -50, max: 50, step: 1 },
-      c: { min: -12, max: 12, step: 1 },
-      d: { min: -50, max: 50, step: 1 },
-    },
-    validate: p => (p.a === p.c ? ['a and c must differ so the equation has exactly one solution.'] : []),
-  },
-  'math.quadratic_transformer': {
-    version: '0.1.0',
-    modes: ['visual', 'interactive'],
-    provenance: 'interactive_simulation',
-    params: {
-      a: { min: -5, max: 5, step: 0.5 },
-      p: { min: -8, max: 8, step: 0.5 },
-      q: { min: -12, max: 12, step: 0.5 },
-    },
-    validate: p => validateQuadratic({ a: toFraction(p.a), p: toFraction(p.p), q: toFraction(p.q) }),
-  },
+  ...CORE_TEMPLATES,
+  ...Object.fromEntries(CATALOGUE.map(m => [m.key, {
+    version: m.version,
+    modes: ['visual', 'interactive'] as const,
+    provenance: m.kind === 'simulation' ? 'interactive_simulation' : 'programmatic_diagram',
+    params: paramSchema(m),
+    validate: m.validate as TemplateDefinition['validate'],
+  } satisfies TemplateDefinition])),
 };
 
 function onStep(value: number, min: number, step: number): boolean {

@@ -55,7 +55,7 @@ The brief listed nine visual controls. They become the blueprint's journey and i
 | **1 Intelligence foundation** (live in production) | No DVIE work. Widgets must map to the competencies imported for the pilot band, so they wait for content (blueprint **D1, BLOCKED**) | — | — |
 | **2 Adaptive + rural minimum** | React views for the two widgets (SVG, keyboard sliders, `describe()` live region, static fallback); "Show me" entry from the Visual/Interactive modes; `visual_templates` + `visual_template_competencies` + reviews (subset of [proposed-schema.sql](./proposed-schema.sql)); widgets inside offline packs; assisted-evidence recording | Definition of done ([06 §4.1](./06-cost-security-roadmap-acceptance.md)); specialist sign-off for both widgets; offline e2e | DB migration; specialist review |
 | **3 PASS** | Fading visual support in practice; no visuals in exam-condition mocks; links to `exam_paper_items` only where `rights_status` allows | Memo-protection and S0 tests | DBE permission + legal review |
-| **4 Learning Laboratory** | Full L-02 library and L-03 Studio: Newton's First Law, circuits, waves, cell, photosynthesis, atom, chemical reactions, geometry; the `learnora-visual` AI parameter-filling function with the Verifier | Per-template DoD; Verifier rejects 100% of invalid AI output | AI spend; specialist reviews |
+| **4 Learning Laboratory** | (Started early at the owner's request: 20 Grades 1–12 widgets and 4 simulations are built and in review; see §6.) Full L-02 library and L-03 Studio: Newton's First Law, circuits, waves, cell, photosynthesis, atom, chemical reactions, geometry; the `learnora-visual` AI parameter-filling function with the Verifier | Per-template DoD; Verifier rejects 100% of invalid AI output | AI spend; specialist reviews |
 | **5+** | Selective 3D on T2 devices; effectiveness studies | Pre-registered analysis | Ethics |
 
 ## 5. Measured state after the merge (VERIFIED, 20 Dec 2026)
@@ -67,14 +67,28 @@ The brief listed nine visual controls. They become the blueprint's journey and i
 - **Visual Spec v2** (`src/visual/spec.ts`): `competency_id` (a live `competencies.id`, or null) replaces `concept_key`; `mode` is `visual` or `interactive`; `provenance` cannot be `official_source`; unknown fields and parameters are rejected; 4 KB limit.
 - Live database: 84 migrations in the ledger and in the repository; the intelligence-foundation tables exist with 0 rows of curriculum content.
 
-## 6. Status of DVIE features
+## 6. Status of DVIE features (updated 20 Dec 2026, after the owner approved Phase 2 work)
 
-| Feature | Status | Note |
+| Feature | Status | Evidence |
 |---|---|---|
-| Visual Spec contract (types + validator) | **VERIFIED** (unit tests) | `src/visual/spec.ts`; not yet called by any screen |
-| Equation-balance model | **VERIFIED** (unit tests) | Exact fractions; one-side operations impossible; solution invariant across steps |
-| Quadratic-transformer model | **VERIFIED** (unit tests) | Exact discriminant; vertex/axis/roots/intercept; `describe()` |
-| Widget views in the app | **ABSENT** | Phase 2. No visual is shown to learners yet, so nothing is claimed as interactive |
-| Curriculum alignment of the widgets | **UNVERIFIED** | Needs the pilot competencies imported and a subject specialist |
-| Visual tables in the database | **ABSENT** | Draft only; needs approval |
+| Visual Spec v2 (types + validator) | **VERIFIED** | `tests/unit/spec.test.ts` |
+| Equation-balance and quadratic models | **VERIFIED** | `tests/unit/*` incl. a 2,000-step invariant test |
+| Visual registry in the database | **VERIFIED, live** | Migration `20261220070857_visual_registry` applied to production; live SQL is byte-identical to the file (md5 `f83d9603…`). 5 tables, all RLS; both widgets seeded as **draft**. Behaviour test `090_visual_registry.sql` passes on a fresh replay of all migrations (PostgreSQL 17); a mutation check confirms it fails if the author-cannot-self-approve rule is removed |
+| Widget screens | **VERIFIED, reviewer-only** | Shown only in Administration → *Visual widget review*, behind `visual:review` / `visual:author`. Lazy chunks of about 3 kB gzip each, downloaded only when a reviewer opens a preview. `tests/e2e/visual-widgets.cjs`: 30 checks covering every control, keyboard use, text-only mode, axe (WCAG 2.0/2.1/2.2 A/AA tags, 0 serious or critical), no sideways scroll at 360 px, and the review request |
+| Grades 1–12 catalogue: 20 more widgets (7 Mathematics, 5 Physical Sciences, 4 Life Sciences, 4 Geography) | **VERIFIED (behaviour), reviewer-only** | Models in `src/visual/models/{mathematics,physicalSciences,lifeSciences,geography}.ts`, closed-form where physics is involved (no numerical drift). `tests/unit/catalogue.test.ts` and `subjects.test.ts` check the physics, maths and genetics (constant velocity without friction, friction never reverses motion, Kirchhoff's laws, h_max = v₀²/2g, a 1:2:1 genotype ratio, 15° per hour, the noon Sun at Johannesburg in June). They also check that no state produces NaN or ∞, and that every control changes the output. Migration `20261220190319_visual_catalogue` (applied to production; live md5 matches the file) adds subject, grade range and title, and registers all 20 widgets as **drafts** with parameter hashes that the unit tests compare against the code. Behaviour test `091_visual_catalogue.sql`. `tests/e2e/visual-catalogue.cjs`: 130 checks at a 360 px phone width. Each widget opens; every slider changes the picture or text; simulations step and play; the live region is quiet during play; text-only mode keeps the description; axe finds 0 serious or critical issues; no sideways scroll; no script errors. Each view is a lazy chunk under 1 kB gzip. A screenshot review found a formatting bug: whole numbers lost their zeros, so 600 kg/m³ showed as "6". It is fixed, and a regression test now checks the displayed text |
+| Grade ranges of the catalogue | **UNVERIFIED** | The ranges are Learnora's intended use, and every widget says "not yet checked against CAPS". The photosynthesis widget is labelled an illustrative model in arbitrary units. A specialist must confirm each grade, term and notation |
+| Learner access to the widgets | **Not released, by design** | Learners see a widget only after a specialist approves it *and* an author maps it to a published competency. Until then the database hides it (`visual_templates_read_approved`) |
+| Curriculum alignment of the widgets | **UNVERIFIED** | Needs a specialist review; the (x + p) notation must be confirmed |
+| "Show me" entry in learner screens | **VERIFIED (code + database), dormant until approval** | After an assessment, a question answered wrongly shows **Show me visually** only when `visuals_for_competency` returns an approved widget mapped to that topic. Today it returns none, so no learner sees the button. The widget opens at its mapped preset, labelled "Not an official DBE illustration". Opening it is logged as `show_me_visual` in `teaching_interventions` (migration `20261220192351_show_me_visual`, applied; live md5 matches), so the existing 14-day outcome rule measures whether it helped. The server refuses a log that names a draft widget, an unmapped widget, or another topic. Behaviour test `092_show_me_visual.sql`; a mutation check confirms it fails if the approval condition is removed. Browser checks in `tests/e2e/mocked-flows.cjs` |
+| Intervention logging from the learner screen (pre-existing) | **Fixed** | "Explain it another way" and "Teach me from zero" called `void supabase.rpc('log_intervention', …)`. supabase-js never sends a request that is not awaited, so these approaches were not being recorded. All three logs now send, and a browser check confirms it |
 | Official DBE resources | **BLOCKED** | Licence terms not obtained |
+
+### What a specialist needs to do
+
+1. A platform owner grants the reviewer `visual:review` (in `platform_administrators.permissions`).
+2. The reviewer opens Administration → Visual widget review → *Open preview and review*, tries the widget, ticks the eight checklist items, cites the source checked against, and approves, requests changes or withdraws.
+3. An author with `visual:author` maps the approved widget to a published competency (`set_visual_template_competency`). Only then can learners be offered it.
+
+### Coordination note
+
+The other active session's branch (`claude/stoic-clarke-ko83zo`) was merged again at its commit `5b8a174`. It contains `20261220140000_pass_exam_preparation`, which is **not applied** in production; that is that branch's work and was left for it to apply.

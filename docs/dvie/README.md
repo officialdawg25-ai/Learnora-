@@ -34,22 +34,17 @@
 4. **Visuals are never evidence.** Interacting with a widget writes nothing. A check answered with a visual on screen is `assisted = true` evidence. Support fades toward exam conditions.
 5. **Understanding is not paywalled.** Template visuals are free to serve, so they are not metered. Only AI-assisted paths use the existing entitlement system.
 
-## Status summary (20 Dec 2026, after the merge)
+## Status summary (20 Dec 2026)
 
-- **VERIFIED:**
-  - repository ↔ live reconciliation: 84 migrations, 12 Edge Functions
-  - merged branch builds; entry chunk 114.9 kB gzip, within the new 125 kB budget
-  - `npm test`: Visual Spec validator, equation-balance and quadratic models (Node's built-in test runner, no new dependency)
-- **ABSENT:** any widget shown to learners (Phase 2); visual tables in the database (draft only).
-- **UNVERIFIED:** curriculum alignment of the two pilot widgets (needs imported pilot competencies and a specialist).
-- **BLOCKED:**
-  - pilot curriculum content (blueprint D1)
-  - DBE website access and licence terms (host not reachable from this session)
-  - real-account and device testing
+- **VERIFIED:** Visual Spec v2 and both pilot widget models (unit tests); the visual registry is **live in production** (`20261220070857_visual_registry`); the two widget screens work for reviewers (30 browser checks, axe clean, 360 px). **Grades 1–12 catalogue:** 20 more widgets (Mathematics, Physical Sciences, Life Sciences, Geography) are registered as drafts in production (`20261220190319_visual_catalogue`), with science and maths unit tests and 130 browser checks.
+- **"Show me" is built and live but dormant:** learners see it only for a topic that has a specialist-approved widget mapped to it.
+- **Not released to learners, by design:** all 22 widgets are drafts until a specialist approves them in the review panel. Details and steps: [07 §6](./07-blueprint-alignment.md).
+- **UNVERIFIED:** curriculum alignment and grade ranges of every widget (each says "not yet checked against CAPS").
+- **BLOCKED:** pilot curriculum content (blueprint D1); DBE licence terms; real-device testing.
 
 ## Owner decisions needed
 
 1. Merge strategy for this branch (blueprint TD10).
-2. Approve the Phase 2 visual tables in [proposed-schema.sql](./proposed-schema.sql) when the pilot competencies are imported.
-3. Name a Grade 10–11 Mathematics specialist to review the equation-balance and quadratic-transformer widgets.
+2. ~~Approve the Phase 2 visual tables~~ Approved and applied 20 Dec 2026.
+3. Name specialists to review the widgets: Mathematics (Grades 1–11), Physical Sciences, Life Sciences and Geography (Grades 7–12). The review panel can filter by subject and grade.
 4. Approve sending a DBE permission request and getting legal review ([04 §2](./04-curriculum-resources-pass.md)).
