@@ -54,22 +54,22 @@ These features are specified in detail below and in [05-frameworks-and-reach.md]
 |---|---|---|---|---|
 | P-01 | Curriculum Intelligence: mapping, versioning, coverage | P0 | PROPOSED, on top of existing tables | 1 |
 | P-02 | Past Paper Library, rights-cleared | P1 | BLOCKED: licensing decision (D1) | 3 |
-| P-03 | Original exam-style item bank, educator-authored and reviewed | P0 | PROPOSED | 3 |
-| P-04 | AI Examiner for typed answers | P1 | PROPOSED | 3 |
+| P-03 | Original exam-style item bank, educator-authored and reviewed | P0 | PARTIAL: authoring, review and item bank VERIFIED (20 Dec, production); no reviewed items loaded yet | 3 |
+| P-04 | AI Examiner for typed answers | P1 | PARTIAL: expression answers marked by the deterministic checker (deployed); AI rubric marking BLOCKED on AI credentials and an agreement study | 3 |
 | P-05 | AI Examiner for photographed and handwritten answers | P2 | PROPOSED: needs a vision-model evaluation first | 3 |
-| P-06 | Examination Simulator: timed, no hints | P1 | PROPOSED | 3 |
-| P-07 | Examination Readiness Engine, transparent and with confidence levels | P1 | PROPOSED | 3 |
+| P-06 | Examination Simulator: timed, no hints | P1 | VERIFIED (20 Dec, production): timed, no hints, AI lockout during attempts | 3 |
+| P-07 | Examination Readiness Engine, transparent and with confidence levels | P1 | VERIFIED (20 Dec, production): readiness with confidence levels; no grade predictions | 3 |
 | L-01 to L-30 | Learning Laboratory (§12) | P1–P3 | PROPOSED | 4 and later |
 | R-01 | Offline lesson and practice packs, with sync | P0 for the pilot | PROPOSED | 2 (pulled forward; see §30) |
 | R-02 | Community Wi-Fi hub content cache | P2 | PROPOSED | 5 |
-| R-03 | Shared-device profiles with a quick switch | P1 | PROPOSED | 5 |
+| R-03 | Shared-device profiles with a quick switch | P1 | VERIFIED (21 Dec): names only on the device; switching signs out | 5 |
 | R-04 | Data-saver controls and a data meter | P0 | PROPOSED | 2 |
-| R-05 | Printable revision sheets | P1 | PROPOSED | 5 |
+| R-05 | Printable revision sheets | P1 | PARTIAL (21 Dec): print and save-as-PDF in browsers VERIFIED; not available inside the Android app yet | 5 |
 | M-01 | Interface in English, Sepedi, Xitsonga and isiZulu | P1 | PROPOSED | 3 to 5 |
 | M-02 | Bilingual explanations plus a reviewed terminology glossary | P1 | PROPOSED | 5 |
 | B-01 | Academic Bridge: aspiration → subjects → gaps → verified pathways | P2 | PROPOSED | 6 |
-| O-01 | Opportunity Network, curated and source-verified | P2 | PARTIAL: schema exists | 6 |
-| O-02 | My Future Self milestones | P2 | PROPOSED | 6 |
+| O-01 | Opportunity Network, curated and source-verified | P2 | VERIFIED workflow (21 Dec, production): two-person check, expiry hides records; no records loaded | 6 |
+| O-02 | My Future Self milestones | P2 | VERIFIED (21 Dec, production) | 6 |
 | O-03 | Growth Intelligence: personal bests, consistency; no leaderboards of humiliation | P1 | PROPOSED | 2 |
 
 ### 6.4 Adults, institutions and governance
@@ -78,14 +78,14 @@ These features are specified in detail below and in [05-frameworks-and-reach.md]
 |---|---|---|---|---|
 | E-01 | Educator class insights based on mastery evidence | P1 | PARTIAL: `learner_risk_overview` | 4 |
 | E-02 | Educator curriculum mapping and lesson planning with AI drafts | P1 | PARTIAL: teacher AI mode | 4 |
-| E-03 | Intervention planner: group learners by missing prerequisite | P1 | PROPOSED | 4 |
+| E-03 | Intervention planner: group learners by missing prerequisite | P1 | VERIFIED (21 Dec, production) | 4 |
 | G-01 | Parent guidance: "how to help this week", age-appropriate privacy | P1 | PROPOSED | 4 |
-| N-01 | Institution curriculum coverage and risk dashboards | P2 | PROPOSED | 7 |
-| N-02 | Roster import and export (CSV first; OneRoster and LTI later) | P2 | PROPOSED | 7 |
+| N-01 | Institution curriculum coverage and risk dashboards | P2 | PARTIAL (21 Dec, production): topic coverage with suppression of groups under 5; risk dashboard not built | 7 |
+| N-02 | Roster import and export (CSV first; OneRoster and LTI later) | P2 | PARTIAL (21 Dec, production): CSV import/export VERIFIED; OneRoster and LTI BLOCKED on a partner | 7 |
 | AD-01 | Admin content verification queue, extending `publication_reviews` | P0 | PARTIAL | 1 |
 | AD-02 | AI monitoring: usage (exists), flagged outputs, evaluation results | P0 | PARTIAL | 0–2 |
-| AD-03 | Notification delivery: push, email, offline reminders | P1 | PROPOSED | 4 |
-| AD-04 | Community moderation queue and report button | P0 before communities are opened to minors | PROPOSED | 4 |
+| AD-03 | Notification delivery: push, email, offline reminders | P1 | PARTIAL (21 Dec, production): preferences and in-app notices VERIFIED; email and push BLOCKED on a provider | 4 |
+| AD-04 | Community moderation queue and report button | P0 before communities are opened to minors | VERIFIED (21 Dec, production): report button, auto-hide after 3 reports, queue, audit | 4 |
 
 ## 11. Learnora PASS (Personalised Academic Success System)
 

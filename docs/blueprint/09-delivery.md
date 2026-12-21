@@ -312,6 +312,22 @@ gantt
 | B-028 | i18n layer plus Xitsonga glossary (Beta) | M-01, M-02 | P1 | 2 | PARTIAL (layer and reviewed-glossary workflow done; Xitsonga BLOCKED on native-speaker reviewers) |
 | B-029 | Parent Coach Card | G-01 | P1 | 2 | PARTIAL (DB VERIFIED; screen not covered by e2e) |
 | B-030 | Educator class insights on mastery | E-01 | P1 | 2 | PARTIAL (DB VERIFIED; screen not covered by e2e) |
+| B-031 | PASS: papers, item bank, simulator, readiness, disputes, sprint planner | P-03, P-06, P-07 | P0 | 3 | VERIFIED (20 Dec: applied to production; no reviewed items loaded) |
+| B-032 | Examiner: deterministic marking of expression answers | P-04 | P1 | 3 | PARTIAL (deployed; AI rubric marking BLOCKED on credentials and an agreement study) |
+| B-033 | Confidence Check and calibration | L-25 | P1 | 4 | VERIFIED (21 Dec: production) |
+| B-034 | Knowledge map, learning rhythm (no streaks), daily question | L-04, L-27, L-28 | P1 | 4 | VERIFIED (21 Dec: production) |
+| B-035 | Maths workspace: line-by-line checking on the device | L-11 | P1 | 4 | VERIFIED (unit and e2e tests) |
+| B-036 | Intervention groups for educators | E-03 | P1 | 4 | VERIFIED (21 Dec: production) |
+| B-037 | Notification preferences and in-app notices | AD-03 | P1 | 4 | PARTIAL (in-app VERIFIED; email and push BLOCKED on a provider) |
+| B-038 | Report button, auto-hide, moderation queue | AD-04 | P0 | 4 | VERIFIED (21 Dec: production; also fixed the community policy recursion) |
+| B-039 | Shared-device profiles | R-03 | P1 | 5 | VERIFIED (e2e; no tokens or passwords stored) |
+| B-040 | Printable revision sheet | R-05 | P1 | 5 | PARTIAL (browsers VERIFIED; Android app has no print screen yet) |
+| B-041 | Hub sync box, audio lessons, home-language catalogues, zero-rating | R-02, L-19, M-01, M-02 | P2 | 5 | BLOCKED (hardware, reviewed recordings, native-speaker reviewers, network partners) |
+| B-042 | Opportunity curation with two-person check and expiry | O-01 | P2 | 6 | VERIFIED (21 Dec: production; no records loaded) |
+| B-043 | My Future Self | O-02 | P2 | 6 | VERIFIED (21 Dec: production) |
+| B-044 | Roster CSV import and export | N-02 | P2 | 7 | VERIFIED (21 Dec: production); OneRoster/LTI BLOCKED on a partner |
+| B-045 | Institution coverage with small-cell suppression | N-01 | P2 | 7 | PARTIAL (coverage VERIFIED; risk dashboard not built) |
+| B-046 | Academy ledger and settlement go-live | F-07 | P1 | 7 | BLOCKED (PayFast credentials and owner decision) |
 
 ## 40. Acceptance criteria
 
