@@ -22,6 +22,8 @@ export interface SceneCallbacks {
   onTarget: (t: Target, name: string | null) => void;
   onSelect: (t: Target) => void;
   onLockChange: (locked: boolean) => void;
+  /** The device took the GPU context away (memory pressure); the item list still works. */
+  onContextLost?: () => void;
 }
 
 export class LabScene {
@@ -47,11 +49,26 @@ export class LabScene {
   private disposed = false;
   private highlight: THREE.BoxHelper | null = null;
   readonly reducedMotion: boolean;
+  // Phone care: the scene is drawn only while something changes (input,
+  // movement, gestures, bubbles, a new state) and for a moment after, so an
+  // idle lab costs almost nothing. Resolution drops if frames are slow.
+  private activeUntil = 0;
+  private mouseMoved = false;
+  private dprCap: number;
+  private slowFrames = 0; private frameSamples = 0;
+  private contextLost = false;
 
   constructor(private host: HTMLElement, private pack: Pack, private cb: SceneCallbacks) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const lowMemory = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
+    // Phones: at most 1.5× resolution (1× on low-memory devices) and no MSAA, which
+    // keeps the GPU cool; desktops keep up to 2× with antialiasing.
+    this.dprCap = lowMemory ? 1 : coarse ? 1.5 : 2;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !coarse && !lowMemory, powerPreference: 'default' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap));
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; this.cb.onContextLost?.(); });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.contextLost = false; this.wake(); });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.domElement.className = 'chemlab-canvas';
@@ -127,7 +144,7 @@ export class LabScene {
 
   // ---------------------------------------------------------------- state
   setState(state: LabState) {
-    this.state = state;
+    this.state = state; this.wake();
     for (const inst of Object.values(state.instances)) {
       let node = this.items.get(inst.id);
       if (!node) node = this.createItem(inst);
@@ -305,7 +322,10 @@ export class LabScene {
   }
 
   /** Brief visual gesture; purely cosmetic. */
-  gesture(kind: 'pour' | 'swirl' | 'drop', id: string) { if (!this.reducedMotion) this.gestures.push({ id, kind, t: 0 }); }
+  gesture(kind: 'pour' | 'swirl' | 'drop', id: string) { if (!this.reducedMotion) this.gestures.push({ id, kind, t: 0 }); this.wake(); }
+
+  /** Keep drawing for a short while (after input or a change in the scene). */
+  wake(ms = 1500) { this.activeUntil = Math.max(this.activeUntil, performance.now() + ms); }
 
   /** Turn the view towards an item (keyboard and screen-reader path). */
   lookAt(id: string) {
@@ -317,6 +337,7 @@ export class LabScene {
     const d2 = node.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, node.info.topY * 0.5, 0)).sub(this.pos);
     this.focus = { yaw: Math.atan2(-d2.x, -d2.z), pitch: Math.atan2(d2.y, Math.hypot(d2.x, d2.z)) };
     this.setTarget({ kind: 'instance', id }, null);
+    this.wake();
   }
 
   // ---------------------------------------------------------------- input
@@ -324,6 +345,7 @@ export class LabScene {
     const el = this.renderer.domElement;
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
+      this.wake();
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'q', 'e'].includes(k)) { if (down) this.keys.add(k); else this.keys.delete(k); }
     };
@@ -339,7 +361,7 @@ export class LabScene {
     const lockChange = () => this.cb.onLockChange(document.pointerLockElement === el);
     document.addEventListener('pointerlockchange', lockChange);
     el.addEventListener('mousemove', (e) => {
-      const r = el.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true;
+      const r = el.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; this.mouseMoved = true; this.wake();
       if (document.pointerLockElement === el) { this.look(e.movementX, e.movementY); return; }
       if (this.mouse.down) { this.mouse.dragged += Math.abs(e.movementX) + Math.abs(e.movementY); this.look(e.movementX, e.movementY); }
     });
@@ -347,7 +369,7 @@ export class LabScene {
     window.addEventListener('mouseup', () => { this.mouse.down = false; });
     el.addEventListener('mouseleave', () => { this.mouse.inside = false; });
     el.addEventListener('touchstart', (e) => {
-      const r = el.getBoundingClientRect();
+      const r = el.getBoundingClientRect(); this.wake();
       for (const t of Array.from(e.changedTouches)) {
         const x = t.clientX - r.left;
         if (x < r.width * 0.4 && this.touchMove.id < 0) this.touchMove = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
@@ -356,6 +378,7 @@ export class LabScene {
       e.preventDefault();
     }, { passive: false });
     el.addEventListener('touchmove', (e) => {
+      this.wake();
       for (const t of Array.from(e.changedTouches)) {
         if (t.identifier === this.touchMove.id) { this.touchMove.dx = t.clientX - this.touchMove.x0; this.touchMove.dy = t.clientY - this.touchMove.y0; }
         if (t.identifier === this.touchLook.id) { const dx = t.clientX - this.touchLook.x, dy = t.clientY - this.touchLook.y; this.touchLook.moved += Math.abs(dx) + Math.abs(dy); this.look(dx * 1.6, dy * 1.6); this.touchLook.x = t.clientX; this.touchLook.y = t.clientY; }
@@ -388,7 +411,7 @@ export class LabScene {
 
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.wake();
   }
 
   private pickAt(x: number, y: number) {
@@ -419,14 +442,24 @@ export class LabScene {
     if (this.highlight) { this.scene.remove(this.highlight); this.highlight.dispose(); this.highlight = null; }
     if (t?.kind === 'instance') { const n = this.items.get(t.id); if (n) { this.highlight = new THREE.BoxHelper(n.root, 0x2fb37a); this.scene.add(this.highlight); } }
     this.targetName = t ? (t.kind === 'instance' ? t.id : t.kind === 'slot' ? `Bench ${t.slot}` : 'Cupboard') : null;
-    this.cb.onTarget(t, this.targetName);
+    this.cb.onTarget(t, this.targetName); this.wake();
   }
 
   // ---------------------------------------------------------------- loop
   private loop(now: number) {
     if (this.disposed) return;
-    const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
-    if (!document.hidden) {
+    const rawDt = (now - (this.last || now)) / 1000;
+    const dt = Math.min(0.05, rawDt); this.last = now;
+    const moving = this.keys.size > 0 || this.touchMove.id >= 0 || this.touchLook.id >= 0 || this.mouse.down || this.focus !== null || this.gestures.length > 0
+      || (!this.reducedMotion && [...this.items.values()].some((n) => n.bubbles && n.bubbles.visible !== false && n.bubbles.children.length > 0));
+    if (moving) { this.wake(400); this.mouseMoved = true; }
+    if (!document.hidden && !this.contextLost && now < this.activeUntil) {
+      // Adaptive resolution: if frames stay slow (under ~40 fps), step the pixel ratio down.
+      if (rawDt > 0 && rawDt < 0.5) { this.frameSamples++; if (rawDt > 0.025) this.slowFrames++; }
+      if (this.frameSamples >= 90) {
+        if (this.slowFrames > 45 && this.renderer.getPixelRatio() > 1) { this.dprCap = Math.max(1, this.renderer.getPixelRatio() - 0.25); this.renderer.setPixelRatio(this.dprCap); this.resize(); }
+        this.frameSamples = 0; this.slowFrames = 0;
+      }
       const speed = 1.6 * dt;
       let fx = 0, fz = 0;
       if (this.keys.has('w') || this.keys.has('arrowup')) fz -= 1;
@@ -450,7 +483,7 @@ export class LabScene {
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
       // Aim: crosshair when pointer-locked, mouse when hovering.
       if (document.pointerLockElement === this.renderer.domElement) { this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera); this.applyPick(); }
-      else if (this.mouse.inside && !this.mouse.down) this.pickAt(this.mouse.x, this.mouse.y);
+      else if (this.mouse.inside && !this.mouse.down && this.mouseMoved) { this.pickAt(this.mouse.x, this.mouse.y); this.mouseMoved = false; }
       this.animateGestures(dt);
       if (!this.reducedMotion) for (const n of this.items.values()) if (n.bubbles) for (const b of n.bubbles.children) { b.position.y += dt * 0.05; if (b.position.y > n.liquidH) b.position.y = n.info.profile?.[0][1] ?? 0; }
       if (this.highlight) this.highlight.update();

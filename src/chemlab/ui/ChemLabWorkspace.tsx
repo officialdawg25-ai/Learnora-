@@ -152,7 +152,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
     import('../three/LabScene').then(({ LabScene }) => {
       if (!alive || !hostRef.current) return;
       try {
-        scene = new LabScene(hostRef.current, PACK, { onTarget: (t) => setTarget(t), onSelect: (t) => setTarget(t), onLockChange: setLocked });
+        scene = new LabScene(hostRef.current, PACK, { onTarget: (t) => setTarget(t), onSelect: (t) => setTarget(t), onLockChange: setLocked, onContextLost: () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the item list and action panel, or leave and resume the attempt to restart the 3D view.') });
         sceneRef.current = scene; scene.setState(stateRef.current);
       } catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));

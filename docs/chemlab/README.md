@@ -1,6 +1,6 @@
 # Learnora ChemLab: Product, Science and Implementation Blueprint
 
-**Stage: research, audit and architecture (Stages A to G of the brief).** Written 20 December 2026.
+**Stage: research, audit and architecture (Stages A to G of the brief).** Written 20 December 2026. For what has since been built and what is still open, see [09-implementation-status.md](09-implementation-status.md).
 
 This blueprint changes no production code, database object, Edge Function, secret or deployment setting. Every audit query against the live Supabase project was read-only. Implementation starts only after the owner explicitly approves it (see [§28](08-delivery.md#28-outstanding-decisions-and-dependencies)).
 

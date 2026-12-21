@@ -24,7 +24,12 @@ const calls = { start: [], submit: [], ai: [] };
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.accept());
-  await p.addInitScript(([s, k]) => { localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('learnora-intro-seen', '1'); }, [session, 'sb-' + REF + '-auth-token']);
+  await p.addInitScript(([s, k]) => {
+    localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('learnora-intro-seen', '1');
+    // Count WebGL draw calls so the test can check that an idle lab stops drawing (battery).
+    window.__draws = 0;
+    for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) if (C) for (const f of ['drawElements', 'drawArrays']) { const o = C.prototype[f]; C.prototype[f] = function (...a) { window.__draws++; return o.apply(this, a); }; }
+  }, [session, 'sb-' + REF + '-auth-token']);
   await p.route('**/*.supabase.co/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const j = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -57,6 +62,10 @@ const calls = { start: [], submit: [], ai: [] };
   const has3d = await p.locator('.cl-viewport canvas').count() > 0;
   const fallback = await p.locator('.cl-fallback').count() > 0;
   expect('3D view rendered or an honest fallback shown', has3d || fallback);
+  if (has3d) {
+    const d0 = await p.evaluate(() => window.__draws); await p.waitForTimeout(2500); const d1 = await p.evaluate(() => window.__draws);
+    expect('idle lab stops drawing (no continuous GPU work)', d1 === d0);
+  }
 
   const panel = p.locator('.cl-panel');
   const goTo = async (re) => { const sel = panel.locator('select').first(); const v = await sel.locator('option').filter({ hasText: re }).first().getAttribute('value'); await sel.selectOption(v); await p.waitForTimeout(300); };

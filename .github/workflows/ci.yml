@@ -120,22 +120,65 @@ jobs:
       - name: Check the app points at the live Supabase project
         run: grep -lq "gkloowmlfxfrwcxggnzl.supabase.co" dist/assets/*.js
       - run: npx cap sync android
-      - name: Build debug APK
+      - name: Prepare signing key
+        # A stable key comes from the ANDROID_KEYSTORE_BASE64 secret (with
+        # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD), so
+        # each new build installs over the previous one. Without it, a one-off
+        # key is made for this build: the APK works, but installing it over an
+        # earlier build needs the earlier one removed first.
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/learnora.jks"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            { echo "LEARNORA_KEYSTORE_PASSWORD=$KS_PASS"; echo "LEARNORA_KEY_ALIAS=$KEY_ALIAS"; echo "LEARNORA_KEY_PASSWORD=$KEY_PASS"; echo "SIGNING=stable"; } >> "$GITHUB_ENV"
+          else
+            PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -alias learnora -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Learnora preview" -noprompt
+            echo "::add-mask::$PASS"
+            { echo "LEARNORA_KEYSTORE_PASSWORD=$PASS"; echo "LEARNORA_KEY_ALIAS=learnora"; echo "LEARNORA_KEY_PASSWORD=$PASS"; echo "SIGNING=per-build"; } >> "$GITHUB_ENV"
+          fi
+          echo "LEARNORA_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          echo "LEARNORA_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
+      - name: Build release APK
         working-directory: android
-        # Maven Central occasionally rate-limits shared runners (HTTP 429); retry once.
-        run: ./gradlew assembleDebug --no-daemon || (sleep 60 && ./gradlew assembleDebug --no-daemon)
+        # Release builds are optimised and not debuggable: faster and lighter on
+        # the phone than debug builds. Maven Central occasionally rate-limits
+        # shared runners (HTTP 429); retry once.
+        run: ./gradlew assembleRelease --no-daemon || (sleep 60 && ./gradlew assembleRelease --no-daemon)
+      - name: Check the APK
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | head -3
+          "$BT/aapt2" dump badging "$APK" > badging.txt
+          grep -E "^package:|sdkVersion|targetSdkVersion|uses-permission" badging.txt
+          if grep -q "application-debuggable" badging.txt; then echo "APK is debuggable"; exit 1; fi
+          # Only the permissions the app needs: network, and mic/camera for live classes (asked at use).
+          EXTRA=$(grep "^uses-permission:" badging.txt | grep -vE "INTERNET|ACCESS_NETWORK_STATE|CAMERA|RECORD_AUDIO|MODIFY_AUDIO_SETTINGS|DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" || true)
+          if [ -n "$EXTRA" ]; then echo "Unexpected permissions: $EXTRA"; exit 1; fi
+          # No background services and nothing that starts at boot.
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > manifest.txt
+          if grep -qE "E: service|BOOT_COMPLETED|FOREGROUND_SERVICE|WAKE_LOCK" manifest.txt; then echo "Unexpected background component"; grep -nE "E: service|BOOT_COMPLETED|FOREGROUND_SERVICE|WAKE_LOCK" manifest.txt; exit 1; fi
+          ls -l "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: learnora-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: learnora-android-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-      - name: Publish preview APK (pre-release "android-preview")
+      - name: Publish APK (pre-release "android-preview")
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk learnora-preview.apk
+          cp android/app/build/outputs/apk/release/app-release.apk learnora.apk
+          sha256sum learnora.apk | tee learnora.apk.sha256
+          if [ "$SIGNING" = "stable" ]; then UPDATE="Installs over earlier builds signed with the same key."; else UPDATE="Signed with a one-off key for this build: if an earlier Learnora preview is installed, uninstall it first."; fi
           gh release delete android-preview --cleanup-tag --yes || true
-          gh release create android-preview learnora-preview.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Learnora Android preview (${GITHUB_SHA::7})" \
-            --notes "Debug build for testing only, from branch ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Not a signed release. Install by allowing installs from unknown sources. Connects to the live Learnora Supabase project."
+          gh release create android-preview learnora.apk learnora.apk.sha256 --prerelease --target "$GITHUB_SHA" \
+            --title "Learnora for Android, build $LEARNORA_VERSION_CODE (${GITHUB_SHA::7})" \
+            --notes "Release build (optimised, not debuggable) from branch ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Android 6.0 or newer. Install by allowing installs from your browser or file manager when Android asks. $UPDATE The app has no background services, notifications or wake locks: it does nothing when closed. Permissions: internet, plus microphone and camera only when you turn them on in a live class. Connects to the live Learnora Supabase project."
