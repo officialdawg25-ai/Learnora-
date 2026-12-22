@@ -145,7 +145,11 @@ jobs:
         run: grep -lq "gkloowmlfxfrwcxggnzl.supabase.co" dist/assets/*.js
       - run: npx cap sync android
       - name: Check the app loads the live site with an offline page
-        run: grep -q '"url": "https://learnora.officialdawg25.workers.dev"' android/app/src/main/assets/capacitor.config.json && grep -q '"errorPath": "offline.html"' android/app/src/main/assets/capacitor.config.json && test -f android/app/src/main/assets/public/offline.html
+        run: |
+          CFG=android/app/src/main/assets/capacitor.config.json
+          grep -q '"url": "https://learnora.officialdawg25.workers.dev"' "$CFG"
+          grep -q '"errorPath": "offline.html"' "$CFG"
+          test -f android/app/src/main/assets/public/offline.html
       - name: Prepare signing key
         # A stable key comes from the ANDROID_KEYSTORE_BASE64 secret (with
         # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD), so
