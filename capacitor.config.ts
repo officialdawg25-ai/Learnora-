@@ -1,9 +1,12 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
-// Android app wrapper around the Vite build in dist/. The web files are
-// bundled inside the APK; only Supabase, LiveKit and PayFast traffic goes
-// over the network. The app has no background services, boot receivers,
-// notifications or wake locks: when it is closed it does nothing.
+// The Android app shows the live Learnora website (same build, same accounts), so every push to main
+// that Cloudflare deploys reaches installed apps the next time they open, and an app left open reloads
+// onto it at a safe moment (src/lib/appUpdate.ts): no reinstall for app updates. Only a change to the
+// native shell (this file, android/, Capacitor plugins) needs a new APK.
+// dist/ is still bundled: offline.html is shown when the site cannot be reached and nothing is cached yet.
+// The app has no background services, boot receivers, notifications or wake locks: closed, it does nothing.
+const APP_URL = (process.env.LEARNORA_APP_URL ?? 'https://learnora.officialdawg25.workers.dev').replace(/\/$/, '')
 const config: CapacitorConfig = {
   appId: 'za.co.learnora.app',
   appName: 'Learnora',
@@ -22,6 +25,6 @@ const config: CapacitorConfig = {
     // "update Android System WebView" screen instead of a broken app.
     minWebViewVersion: 87,
   },
-  server: { androidScheme: 'https' },
+  server: { url: APP_URL, errorPath: 'offline.html', androidScheme: 'https' },
 }
 export default config

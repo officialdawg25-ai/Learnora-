@@ -144,6 +144,8 @@ jobs:
       - name: Check the app points at the live Supabase project
         run: grep -lq "gkloowmlfxfrwcxggnzl.supabase.co" dist/assets/*.js
       - run: npx cap sync android
+      - name: Check the app loads the live site with an offline page
+        run: grep -q '"url": "https://learnora.officialdawg25.workers.dev"' android/app/src/main/assets/capacitor.config.json && grep -q '"errorPath": "offline.html"' android/app/src/main/assets/capacitor.config.json && test -f android/app/src/main/assets/public/offline.html
       - name: Prepare signing key
         # A stable key comes from the ANDROID_KEYSTORE_BASE64 secret (with
         # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD), so
@@ -206,4 +208,4 @@ jobs:
           gh release delete android-preview --cleanup-tag --yes || true
           gh release create android-preview learnora.apk learnora.apk.sha256 --prerelease --target "$GITHUB_SHA" \
             --title "Learnora for Android, build $LEARNORA_VERSION_CODE (${GITHUB_SHA::7})" \
-            --notes "Release build (optimised, not debuggable) from branch ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Android 6.0 or newer. Install by allowing installs from your browser or file manager when Android asks. $UPDATE The app has no background services, notifications or wake locks: it does nothing when closed. Permissions: internet, plus microphone and camera only when you turn them on in a live class. Connects to the live Learnora Supabase project."
+            --notes "Release build (optimised, not debuggable) from branch ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Android 6.0 or newer. The app shows the live Learnora site (learnora.officialdawg25.workers.dev), so changes deployed from main reach it the next time it opens, with no reinstall; only a change to the native shell needs a new APK. Install by allowing installs from your browser or file manager when Android asks. $UPDATE The app has no background services, notifications or wake locks: it does nothing when closed. Permissions: internet, plus microphone and camera only when you turn them on in a live class. Connects to the live Learnora Supabase project."

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<title>Learnora · offline</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f7f7f4; color: #151613; font: 16px/1.5 Arial, Helvetica, sans-serif; }
+  main { min-height: 100%; box-sizing: border-box; display: grid; place-content: center; gap: 12px; padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 24px; text-align: center; }
+  h1 { margin: 0; font: 700 1.6rem/1.2 Georgia, 'Times New Roman', serif; }
+  p { margin: 0 auto; color: #55574f; max-width: 32ch; }
+  a { justify-self: center; margin-top: 8px; padding: 12px 26px; border-radius: 999px; background: #151613; color: #fff; font-weight: 700; text-decoration: none; }
+  a:active { transform: scale(.97); }
+</style>
+</head>
+<body>
+<main>
+  <h1>You’re offline</h1>
+  <p>Learnora couldn’t reach the internet. Check your Wi-Fi or mobile data, then try again.</p>
+  <a id="retry" href="/">Try again</a>
+</main>
+<script>
+  // Shown by the Android app when the live site can't be loaded. Go back to the app's start page.
+  document.getElementById('retry').addEventListener('click', function (e) { e.preventDefault(); location.replace('/'); });
+  window.addEventListener('online', function () { location.replace('/'); });
+</script>
+</body>
+</html>

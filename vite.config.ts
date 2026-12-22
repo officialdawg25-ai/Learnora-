@@ -30,4 +30,18 @@ function offlineManifest(): Plugin {
   }
 }
 
-export default defineConfig({ plugins: [react(), offlineManifest()] })
+// Every build writes /version.json; an open app compares it with the build it runs and reloads onto a
+// newer deploy (src/lib/appUpdate.ts). That is how the Android app, which shows the live site, stays current.
+const BUILD_ID = process.env.GITHUB_SHA || process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || `local-${Date.now()}`
+function versionFile(): Plugin {
+  return {
+    name: 'learnora-version-file',
+    apply: 'build',
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID }) }) },
+  }
+}
+
+export default defineConfig({
+  plugins: [react(), offlineManifest(), versionFile()],
+  define: { __LEARNORA_BUILD__: JSON.stringify(BUILD_ID) },
+})

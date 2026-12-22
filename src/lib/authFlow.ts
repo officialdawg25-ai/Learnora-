@@ -28,7 +28,8 @@ export function authErrorMessage(error: { message?: string; status?: number; cod
   return msg || 'Something went wrong. Please try again.';
 }
 
-/** Where emailed sign-up and reset links return to. In the Android app (origin https://localhost)
+/** Where emailed sign-up and reset links return to. The Android app shows the live site, so links return there;
+ *  a copy running from the files bundled in the APK (origin https://localhost)
  *  links open the public Learnora website, where the person sets a new password and then signs in
  *  in the app with it. */
 export function authRedirectUrl(origin = typeof window !== 'undefined' ? window.location.origin : ''): string {

@@ -114,3 +114,19 @@ described; no statistics, testimonials or partners. Offline claims are limited t
 online. Photographs are the two existing Unsplash images, labelled illustrative; new photography
 could not be sourced from this environment (images.unsplash.com is blocked here). A failed photo
 hides its frame. `tests/e2e/landing.cjs`.
+
+## Android app updates from main (live site)
+
+- The installed app now shows the live site `https://learnora.officialdawg25.workers.dev` (`capacitor.config.ts`
+  `server.url`). Verified from this environment on 2026-12-22: that Worker is redeployed by Cloudflare Workers Builds
+  on each push to main (check run "Workers Builds: learnora"), serves the current main build with the live Supabase
+  project, and answers deep links. `learnora-staging.pages.dev` serves an older build and is no longer used by the app.
+- Every build writes `/version.json`; an open app checks it on return to the front, on reconnect and every 30 minutes,
+  and reloads onto a new deploy only when nobody is typing, in a dialog or playing media (`src/lib/appUpdate.ts`).
+- `offline.html` (bundled in the APK) is shown when the site cannot be reached and nothing is cached. The service
+  worker now also runs in the app; whether its offline cache works inside the Android WebView is **not verified on a
+  device**.
+- Not verified: whether the Supabase auth redirect allow-list includes the workers.dev address (if not, emailed links
+  fall back to the project's Site URL).
+- A native-shell change (Capacitor, `android/`) still needs a new APK. APKs install over earlier ones only once the
+  stable signing-key secrets (`ANDROID_KEYSTORE_*`) exist; without them each build is signed with a one-off key.
