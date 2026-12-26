@@ -29,7 +29,7 @@ const TITLES: Record<string, string> = {
   'live-classes': 'Live classes', opportunities: 'Opportunities', progress: 'Progress', communities: 'Communities', calendar: 'Calendar',
   notifications: 'Notifications', settings: 'Settings', teach: 'Educator studio', 'educator-application': 'Educator application', ai: 'Learnora AI',
   institution: 'Institution', family: 'Family', academic: 'Academic', admin: 'Administration', 'role-applications': 'Role applications',
-  'role-pending': 'Awaiting approval', invitations: 'Invitations', plans: 'Plans & usage', 'starting-point': 'Starting point', 'memory-forge': 'Memory Forge', 'exam-practice': 'Exam practice', 'learning-lab': 'Learning Lab', chemlab: 'ChemLab',
+  'role-pending': 'Awaiting approval', invitations: 'Invitations', plans: 'Plans & usage', 'starting-point': 'Starting point', 'memory-forge': 'Memory Forge', 'exam-practice': 'Exam practice', 'learning-lab': 'Learning Lab', chemlab: 'ChemLab', physicslab: 'PhysicsLab',
 };
 export function titleFor(route: Route): string {
   const page = route.view ? TITLES[route.view] ?? route.view : '';

@@ -114,3 +114,6 @@
 .cl-quick{border:1px solid #c9d8e3;background:#f2f7fa;border-radius:6px;padding:10px 12px;margin-bottom:10px}
 .cl-quick p{margin:0 0 6px;font-size:13px}.cl-quick p span{color:var(--muted);font-size:11.5px;margin-left:4px}
 .cl-quick .cl-actions-row{margin-top:8px;justify-content:flex-end;gap:10px}
+
+.cl-graph svg .fit { stroke: #b5532b; stroke-width: 1.6; stroke-dasharray: 5 4; fill: none; }
+.cl-graph-key i.dash { background: none; border-top: 2px dashed #b5532b; border-radius: 0; height: 0; width: 18px; align-self: center; }

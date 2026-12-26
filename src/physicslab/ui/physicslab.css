@@ -1,0 +1,18 @@
+/* PhysicsLab: shares ChemLab's layout; its own accent (deep teal) and table styles. */
+.pl-page .eyebrow, .pl-page .cl-title { color: #14524f; }
+.pl-lab .cl-tabs button.active { border-bottom-color: #14524f; color: #14524f; }
+.pl-table { width: 100%; border-collapse: collapse; font: 13px Arial, Helvetica, sans-serif; margin: 8px 0; }
+.pl-table th, .pl-table td { border-bottom: 1px solid #dfe3e6; padding: 6px 4px; text-align: left; vertical-align: top; }
+.pl-table th small { display: block; font-weight: 400; color: #5a6470; font-size: 11px; }
+.pl-entry { display: flex; gap: 4px; align-items: center; margin-top: 2px; }
+.pl-entry input { width: 4.6em; padding: 4px; font: inherit; border: 1px solid #b8c0c8; border-radius: 4px; }
+.pl-corrected::after { content: ' (corrected)'; font-weight: 400; color: #5a6470; font-size: 11px; }
+.pl-sub { font-size: 14px; margin: 12px 0 4px; }
+.pl-readings, .pl-rubric { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.cl-report .ok { color: #1d6b3a; } .cl-report .warn { color: #8a4b12; }
+
+.pl-scroll { overflow-x: auto; flex-shrink: 0; }
+.pl-entry-table { font-size: 12px; }
+.pl-entry-table th, .pl-entry-table td { padding: 5px 3px; }
+.pl-entry { flex-wrap: wrap; }
+.pl-entry input { width: 4.2em; }

@@ -7,7 +7,13 @@ import type { LabState, Measurement } from '../engine/types';
 
 export interface GraphPoint { x: number; y: number; key: string; corrected: boolean }
 export interface GraphSeries { name: string; points: GraphPoint[] }
-export interface GraphSpec { title: string; x: { label: string; unit: string }; y: { label: string; unit: string }; series: GraphSeries[]; note: string }
+export interface GraphSpec {
+  title: string; x: { label: string; unit: string }; y: { label: string; unit: string }; series: GraphSeries[]; note: string;
+  /** Points are independent measurements (not a time series): draw them without joining lines. */
+  scatter?: boolean;
+  /** A straight line calculated from the plotted points (y = slope·x + intercept), labelled as calculated. */
+  fit?: { slope: number; intercept: number; label: string };
+}
 
 /** The latest value of each key, and whether that value replaced an earlier one. */
 function latest(state: LabState): Map<string, { value: number; corrected: boolean }> {

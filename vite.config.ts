@@ -44,4 +44,7 @@ function versionFile(): Plugin {
 export default defineConfig({
   plugins: [react(), offlineManifest(), versionFile()],
   define: { __LEARNORA_BUILD__: JSON.stringify(BUILD_ID) },
+  // three.js is shared by the ChemLab and PhysicsLab rooms: one named chunk, downloaded once and only
+  // when a 3D laboratory opens.
+  build: { rollupOptions: { output: { manualChunks: (id) => (id.includes('/node_modules/three/') ? 'three3d' : undefined) } } },
 })
