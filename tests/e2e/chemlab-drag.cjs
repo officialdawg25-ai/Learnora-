@@ -13,6 +13,8 @@ async function run(b, phone) {
   const tag = phone ? 'phone' : 'desktop';
   const ctx = await b.newContext(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  // E2E_CPU_SLOWDOWN=4 emulates a slow machine (as on CI runners), which changes how many frames a camera turn takes.
+  if (process.env.E2E_CPU_SLOWDOWN) { const c = await ctx.newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.E2E_CPU_SLOWDOWN) }); }
   await p.addInitScript(([s]) => { localStorage.setItem('sb-e2etest-auth-token', JSON.stringify(s)); sessionStorage.setItem('learnora-intro-seen', '1'); }, [session]);
   await p.route('**/*.supabase.co/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -39,6 +41,7 @@ async function run(b, phone) {
   // Where an item is on screen (read-only probe on the canvas); the press, drag and release that
   // follow are real mouse or touch input, and the label check confirms the lab sees the same item.
   async function find(id, re) {
+    await p.waitForFunction(() => document.querySelector('.cl-viewport canvas')?.labProbe?.settled(), null, { timeout: 20000, polling: 100 }).catch(() => {});
     const pt = await canvas.evaluate((el, id) => el.labProbe?.screenPoint(id) ?? null, id);
     if (!pt) return null;
     const at = { x: box.x + pt.x, y: box.y + pt.y };
@@ -79,7 +82,10 @@ async function run(b, phone) {
     expect(`${tag}: hands are empty again after placing`, /Hands empty/.test(await p.innerText('.cl-lab')));
   }
   // A drop onto empty space does nothing. The thermometer goes where the beaker was, beside the hotplate.
-  await goTo(/Thermometer/); await act(/Pick up/); await putAt('B5'); await goTo(/Hotplate/);
+  await goTo(/Thermometer/); await act(/Pick up/); await putAt('B5');
+  { const log = await location('*'); const tail = JSON.stringify(log.slice(-2)); const want = JSON.stringify([{ type: 'take', instance: 'thermo-1' }, { type: 'put', slot: 'B5' }]);
+    expect(`${tag}: "Go to item" choice is not replaced by the resting mouse (thermometer picked up and put down)`, tail === want); if (tail !== want) console.log('  log: ' + JSON.stringify(log)); }
+  await goTo(/Hotplate/);
   const thermo = await find('thermo-1', /^Thermometer/);
   if (thermo) {
     const before = (await location('*')).length;

@@ -103,7 +103,7 @@ export class LabScene {
     for (let k = 0; k < 9; k++) { const s = new THREE.Mesh(new THREE.TetrahedronGeometry(0.012 + (k % 3) * 0.006), GLASS); s.position.set(Math.cos(k * 2.1) * 0.09, 0.006, Math.sin(k * 1.7) * 0.07); s.rotation.set(k, k * 2, k * 3); this.shards.add(s); }
     this.shards.position.set(0.3, BENCH_TOP, BENCH_Z + 0.1); this.shards.visible = false; this.scene.add(this.shards);
     this.bindInput();
-    (this.renderer.domElement as HTMLCanvasElement & { labProbe?: unknown }).labProbe = { screenPoint: (id: string) => this.screenPoint(id) };
+    (this.renderer.domElement as HTMLCanvasElement & { labProbe?: unknown }).labProbe = { screenPoint: (id: string) => this.screenPoint(id), settled: () => this.focus === null };
     this.resize();
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
@@ -393,6 +393,7 @@ export class LabScene {
   /** Turn the view towards an item (keyboard and screen-reader path). */
   lookAt(id: string) {
     const node = this.items.get(id); if (!node) return;
+    this.mouseMoved = false;
     const wp = node.root.getWorldPosition(new THREE.Vector3()); wp.y += node.info.topY * 0.5;
     const d = wp.sub(this.pos);
     const flat = Math.hypot(d.x, d.z);
@@ -544,6 +545,7 @@ export class LabScene {
   private endDrag(): boolean {
     const d = this.drag; this.drag = null;
     if (!d || !d.active) return false;
+    this.mouseMoved = false;
     const target = this.target;
     if (this.state) this.layout(this.state); // back where the engine says it is until the actions run
     this.cb.onDrop?.(d.id, target); this.wake(); return true;
@@ -592,7 +594,10 @@ export class LabScene {
     const dt = Math.min(0.05, rawDt); this.last = now;
     const moving = this.keys.size > 0 || this.touchMove.id >= 0 || this.touchLook.id >= 0 || this.mouse.down || this.focus !== null || this.gestures.length > 0
       || (!this.reducedMotion && [...this.items.values()].some((n) => n.bubbles && n.bubbles.visible !== false && n.bubbles.children.length > 0));
-    if (moving) { this.wake(400); this.mouseMoved = true; }
+    // While the view moves under the learner's control (keys, touch, mouse-look), re-pick under the pointer.
+    // Not during a turn started by "Go to item": that choice must not be replaced by whatever passes under
+    // a resting mouse. Hover picking resumes as soon as the mouse moves.
+    if (moving) { this.wake(400); if (this.focus === null) this.mouseMoved = true; }
     if (!document.hidden && !this.contextLost && now < this.activeUntil) {
       // Adaptive resolution: if frames stay slow (under ~40 fps), step the pixel ratio down.
       if (rawDt > 0 && rawDt < 0.5) { this.frameSamples++; if (rawDt > 0.025) this.slowFrames++; }
