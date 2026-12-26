@@ -1,0 +1,116 @@
+# Learnora Virtual Science Labs: Phase 0 audit
+
+Audit date: 26 December 2026. Repository `officialdawg25-ai/Learnora-`, branch `main` at `77cbb44`.
+Statuses: **VERIFIED** (seen in code, data or a test run), **PARTIAL**, **INFERRED**, **PROPOSED**, **BLOCKED**.
+
+## Context corrections
+
+- `staging/learnora-platform-v1` was last updated on 23 November 2026 and has no commits that `main` lacks (`main` is 79 commits ahead). Work continues on `main` through the session branch, as in earlier stages. **VERIFIED**
+- The live site is the Cloudflare Worker `learnora` at `learnora.officialdawg25.workers.dev`, rebuilt by Workers Builds on every push to `main`. `learnora-staging.pages.dev` serves an older build. There is no separate staging deployment that tracks `main`. **VERIFIED**
+
+## What already exists (ChemLab)
+
+ChemLab is much further along than a generic demo. These parts are kept, and later work builds on them.
+
+| Area | Finding | Status |
+|---|---|---|
+| Simulation engine | `src/chemlab/engine`: a pure, deterministic, seeded reducer (`stepLab`). Rendering never computes science: the scene draws engine view functions. Models cover stoichiometry, charge-balance pH, indicators, volumetric tolerance, heat and latent heat, gas laws, Nernst, Arrhenius with surface area, curated precipitation and solubility. Pairs that are not modelled say so instead of inventing a result. | VERIFIED |
+| Thermal model (heating curve) | `thermalStep`: power in from the hotplate dial (40 W per step), heat loss to the room (0.6 W/K), vessel heat capacity, c = 4.18 J/(g·K), Lf = 334 J/g, Lv = 2257 J/g, boiling at 101.3 kPa. The 0 °C and 100 °C plateaus come out of the energy balance; nothing is scripted. Constants are tagged by model level and marked "candidate" until scientific review. | VERIFIED |
+| Experiments | CL-01 and CL-02 (titrations), CL-03 (reaction rate), CL-04 (heating curve), CL-05 (sand and salt), CL-06 (precipitation and conservation of mass), CL-07 (Boyle), CL-08 (galvanic cell), and Free Exploration. Each has equipment, a procedure, safety notes, data fields, a rubric and engine tests. | VERIFIED |
+| Apparatus assembly | Typed locations (`on-stand`, `in-clamp`, `under`, `in-top`, `on-hotplate`, `bridge` and more), with checks on which combinations are allowed. "Check my apparatus" returns findings with a hint and a reveal level. | VERIFIED, but menu-driven (no free placement or dragging) |
+| Measurement integrity | Each reading records the true value, the displayed value and the effects (resolution, calibration, parallax, technique). Raw notebook records are permanent: a correction is kept beside the original. | VERIFIED |
+| Actions / Guide / Notebook | Actions match the selected item (e.g. "Set the hotplate dial", "Read the thermometer (eye level)"). The Guide has steps that tick off from engine state, with a 4-level hint ladder and assignment hint policies. The Notebook has data fields, observations and an instrument log. | VERIFIED |
+| Report and assessment | Automatic calculation checks against the learner's own data, rubric scoring, a comparison with ideal values, and AI explanations limited to an engine fact sheet with no personal data. | VERIFIED |
+| Server verification | Edge Function `chemlab-attempt` replays the action log and compares state hashes. 9 `chemlab_*` tables in the live database, all with RLS and a policy. | VERIFIED (database checked 26 Dec 2026) |
+| Educator and guardian | Assignments, attempt inspection, guardian summary. | VERIFIED (code and tests) |
+| Offline | Practice attempts are saved on the device. After one online visit, the lab loads from the service-worker cache. | VERIFIED in the browser (e2e). Not verified inside the Android app. |
+| Phone care | The scene draws only on change, resolution is capped and adapts, and losing the GPU context falls back to the item list. | VERIFIED (e2e checks that an idle lab makes no draw calls) |
+| Accessibility | Every action works without the 3D view. axe WCAG A/AA scans of the chooser, lab and report pass. | VERIFIED |
+
+## Weaknesses found (baseline screenshots, 393×851 and 1366×860)
+
+| Finding | Status |
+|---|---|
+| Hands are a box palm with capsule fingers and a cylinder forearm. | VERIFIED |
+| The room is bare: flat walls, one long empty bench, no wall cabinets, fume cupboard, windows or floor texture. | VERIFIED |
+| Glassware is plain lathe cylinders with flat transparency. There is no environment reflection, rim, spout or graduations (except the burette). The thermometer is a thin line, almost invisible at normal distance. | VERIFIED |
+| Nothing casts a shadow or is grounded, so items appear to float on the bench. | VERIFIED |
+| The experiment title over the 3D view is light grey on a light wall (contrast failure the axe scan cannot see over a canvas). | VERIFIED |
+| Heating curve: 25 separate manual input boxes and no graph. A learner cannot see their curve in the lab or in the report. | VERIFIED |
+| Heating curve: each 30 s cycle takes about 8 taps (Wait → amount dialog → item → stir → item → read → notebook tab → type → record). | VERIFIED |
+| On phones the ChemLab entry is only in the slide-out menu. | VERIFIED (a design choice, not a defect) |
+| Interaction is select-then-choose-an-action. There is no picking up by dragging, free positioning or rotation. | VERIFIED |
+| PhysicsLab does not exist. | VERIFIED |
+| Curriculum links are all "awaiting verification", and the content pack is `0.1.0-draft`. | VERIFIED (correctly labelled in the app) |
+
+## Decisions
+
+1. **Keep the engine, assembly rules, measurement integrity, server replay and learning layer.** They already meet the brief's "simulation is the source of truth" rule. Replacing them would be a regression.
+2. Do not introduce React Three Fiber now. The scene is a plain three.js class with on-demand rendering tuned for phones. Moving it would add bundle weight and risk for no functional gain. Revisit when PhysicsLab needs a second scene. **PROPOSED**
+3. Visual upgrade inside the existing renderer: an environment map for reflections, physical glass, grounding shadows, rebuilt hands, room furniture and readable instruments. No external models, so there is no licensing question and no download cost. **This stage**
+4. Heating curve vertical slice: a live graph built from recorded readings, one-tap recording of the reading just taken, and a one-tap 30 s wait. **This stage**
+5. PhysicsLab, drag-and-drop placement, a rigid-body physics library and a data-driven multi-subject catalogue are later stages (below).
+
+## Stage plan
+
+| Stage | Scope | Status |
+|---|---|---|
+| 1 | This audit | done |
+| 2 | Visual foundation in the existing renderer | done (see below) |
+| 5 | Heating curve vertical slice (graph, fast data capture, report graph) | done (see below) |
+| 3–4 | Direct manipulation: drag to move, snap to compatible attachment points (same engine actions underneath), rotate to inspect | PROPOSED |
+| 6 | Chemistry expansion on the same systems (filtration and titration already exist; add the qualitative-analysis set) | PROPOSED |
+| 7 | PhysicsLab: separate room, a reusable circuit/optics/mechanics engine on the same deterministic reducer pattern, first experiment a pendulum or Ohm's law | PROPOSED |
+| 9 | Discipline/grade/topic catalogue with verified CAPS references | BLOCKED on curriculum review (people, not code) |
+| 11 | Low-end Android profiling | BLOCKED here: no device or emulator in this environment |
+
+## Stage 2 and 5 results (26 December 2026)
+
+### What changed
+
+| Change | Status |
+|---|---|
+| Glass is physically based (`MeshPhysicalMaterial`: clearcoat, ior 1.47) and reflects a generated room environment map (`RoomEnvironment` through PMREM, built once on the GPU, no download). Transmission is not used: it renders the scene twice, too costly for entry-level phones. | VERIFIED (screenshots) |
+| Beakers have a rolled rim, a spout and white printed graduations. The 250 mL beaker is marked every 25 mL and labelled every 50 mL; the 100 mL beaker every 10 mL, labelled every 20 mL; the measuring cylinder every 5 mL, labelled every 10 mL. Each mark sits at the height that holds that volume in the vessel's own profile, so the print agrees with the liquid drawn from the engine's volume. | VERIFIED (code; visible in screenshots) |
+| The thermometer has a white enamel scale strip (every 2 °C, numbered every 20 °C) behind a thicker red thread. | VERIFIED (screenshots) |
+| Items standing on a surface get a soft contact shadow (a textured quad, not shadow maps). | VERIFIED (screenshots) |
+| Water is clearer, with a 1.33 refractive-index highlight. Ice is irregular faceted pieces instead of boxes. | VERIFIED (screenshots) |
+| The room has a tiled splashback, a floor-tile texture, a dark bench edge, under-bench doors with handles, a plinth, four glass-fronted wall cabinets with reagent bottles, a window, and a fume cupboard at the far end. | VERIFIED (screenshots) |
+| Hands are rebuilt: a sculpted palm, three-segment fingers, a two-segment thumb, a wrist and a cuff. Same API, so gloves and lab-coat sleeves still recolour them. | VERIFIED (screenshots). They are still procedural, not scanned or rigged models. |
+| "Go to item" now walks the learner up to arm's length of the item (closer on a portrait phone), so apparatus fills the view. | VERIFIED (screenshots) |
+| The experiment title over the 3D view is a dark pill (contrast fix). | VERIFIED |
+| Live graph (`learning/graphs.ts`, `ui/DataGraph.tsx`) for the heating curve, reaction rate and Boyle's law, in the Notebook and the report. It plots only the learner's recorded values, latest record per slot, and draws corrected points hollow. | VERIFIED (unit and e2e tests) |
+| One-tap recording: after a reading, a card offers "Record as …", pre-selecting the empty time slot nearest the running stopwatch. The learner can pick another slot. Nothing is recorded without that tap. | VERIFIED (e2e) |
+| A "Wait 30 s" action. One reading cycle is now Wait 30 s → stir → read → record (4 taps instead of about 8). | VERIFIED (e2e) |
+| Long time series in the Notebook show recorded slots plus the next two, with "Show all time slots". | VERIFIED (e2e) |
+| Engine fix: pouring from the crushed-ice jar used to deliver room-temperature liquid water. It is now refused ("scoop it"), and the pour action is no longer offered for ice or metal. Engine version 0.2.1; server copy synced. | VERIFIED (unit test) |
+| Guide fix: the "switch the hotplate on" step stayed ticked only while the hotplate was on, so switching off at the end (the next step) unticked it. It now stays done once it happened. | VERIFIED (e2e) |
+
+### End-to-end acceptance test
+
+`tests/e2e/chemlab-heating.cjs` runs the whole slice through the real UI, at 1280×900 and at phone size (393×851, touch), with Supabase mocked. Steps: goggles → beaker onto the hotplate → scoop 100 g of ice → thermometer in → apparatus check → starting reading → stopwatch → heat on → 16 cycles → heat off → Notebook graph → Guide → report → submit.
+
+The temperatures come from the engine's thermal model. One run at dial 6 read 0, 0, 0, 0, 9, 24, 38, 51.5, 64.5, 77.5, 89.5, 100, 100, 100, 100, 100 °C. The test checks:
+- the melting plateau at 0 °C;
+- that the temperature never falls while heating;
+- the boiling plateau;
+- 0.5 °C resolution;
+- that the graph has exactly 17 points with labelled axes;
+- that every Guide step is ticked;
+- the server-replay request;
+- that the melting and boiling points are judged correct from the learner's own data;
+- axe WCAG 2 A/AA on the lab and the report;
+- no page errors.
+
+It runs in `npm run test:e2e`, both sizes.
+
+### Still open
+
+| Item | Status |
+|---|---|
+| Drag-to-move, snap and rotate-to-inspect manipulation | PROPOSED |
+| PhysicsLab | PROPOSED (not started) |
+| Catalogue with verified CAPS references | BLOCKED on curriculum review |
+| Frame rate and memory on a low-end Android phone | BLOCKED here: tested in headless Chromium with software WebGL only, no device |
+| Offline in the Android app | Not claimed: verified in the browser only |
+| Several toasts can stack over the 3D view on a phone during fast recording | VERIFIED as a remaining annoyance; not yet changed |

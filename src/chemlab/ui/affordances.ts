@@ -62,7 +62,7 @@ export function affordances(pack: Pack, s: LabState, target: Target): Affordance
     if (held && held.id !== t.id) {
       const hName = shortName(pack, held);
       // Liquids
-      if (heldEq && LIQUID_POURERS.has(held.equipment) && te.isVessel && heldSub?.form !== 'solid' && heldSub?.form !== 'indicator' && held.equipment !== 'wash-bottle') {
+      if (heldEq && LIQUID_POURERS.has(held.equipment) && te.isVessel && heldSub?.form !== 'solid' && heldSub?.form !== 'ice' && heldSub?.form !== 'metal' && heldSub?.form !== 'indicator' && held.equipment !== 'wash-bottle') {
         out.push({ id: 'pour', label: `Pour ${hName} into ${tName}`, amount: { label: 'Volume to pour', unit: 'mL', min: 1, max: 250, step: 1, initial: t.equipment === 'burette-50' ? 48 : 30 }, build: (v) => ({ type: 'pour', to: t.id, volumeMl: v }), kind: 'primary' });
       }
       if (held.equipment === 'wash-bottle' && te.isVessel) {
@@ -155,6 +155,8 @@ export function affordances(pack: Pack, s: LabState, target: Target): Affordance
 export function globalAffordances(s: LabState): Affordance[] {
   const out: Affordance[] = [{ id: 'check', label: 'Check my apparatus', build: () => ({ type: 'check-apparatus' }) }];
   if (TIMED.has(s.experimentId)) out.push({ id: 'wait', label: 'Wait (time passes)', amount: { label: 'Time to wait', unit: 's', min: 1, max: 1800, step: 1, initial: 30 }, build: (v) => ({ type: 'wait', seconds: Math.round(v) }), kind: 'primary' });
+  // One tap for the usual 30 s reading interval.
+  if (TIMED.has(s.experimentId)) out.push({ id: 'wait-30', label: 'Wait 30 s', build: () => ({ type: 'wait', seconds: 30 }) });
   if (s.spills > 0) out.push({ id: 'spill', label: 'Clean up the spill (spill kit)', build: () => ({ type: 'clean-spill' }), kind: 'primary' });
   return out;
 }

@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, Check, ChevronRight, Hand, HelpCircle, Lightbulb, 
 import { PACK } from '../content/pack';
 import { EXPERIMENTS, REVIEW_STATUS } from '../content/catalogue';
 import { ENGINE_VERSION, buretteLevel, createLab, idealResults, replay, stepLab, vesselView } from '../engine/lab';
-import type { EngineEvent, HazardEvent, LabAction, LabState } from '../engine/types';
+import type { EngineEvent, HazardEvent, LabAction, LabState, Measurement } from '../engine/types';
 import { CALC_FIELDS, PROCEDURES, autoRubric, checkCalculations, titresFromRecords, type CalcCheck } from '../learning/guide';
 import { QUESTION_LIMIT, askExplain, factSheet, type ExplainOutcome } from '../learning/explain';
 import { clearAttempt, loadAttempt, newSeed, saveAttempt, type SavedAttempt } from '../learning/store';
@@ -11,6 +11,8 @@ import { startRemote, submitForVerification } from '../learning/sync';
 import { supabase } from '../../lib/supabase';
 import { affordances, displayName, globalAffordances, type Affordance, type Target } from './affordances';
 import { MeniscusCloseUp } from './MeniscusCloseUp';
+import { DataGraph } from './DataGraph';
+import { graphFor, suggestRecord, type RecordSuggestion } from '../learning/graphs';
 import type { LabScene } from '../three/LabScene';
 import './chemlab.css';
 
@@ -138,6 +140,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const [hintLevel, setHintLevelState] = useState<Record<string, number>>(() => attempt.hints ?? {});
   const hintsRef = useRef(hintLevel);
   const setHintLevel = (f: (m: Record<string, number>) => Record<string, number>) => { const next = f(hintsRef.current); hintsRef.current = next; setHintLevelState(next); persist(actionsRef.current); };
+  const [quick, setQuick] = useState<RecordSuggestion | null>(null);
   const [findings, setFindings] = useState<Extract<EngineEvent, { kind: 'apparatus' }>['findings'] | null>(null);
   const toastId = useRef(0);
   const stateRef = useRef(state); stateRef.current = state;
@@ -180,12 +183,16 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
       if (action.type === 'swirl') sc.gesture('swirl', action.vessel);
       if (action.type === 'burette-drop' || action.type === 'burette-run') sc.gesture('drop', action.burette);
     }
+    const reading = events.find((e): e is { kind: 'measurement'; measurement: Measurement } => e.kind === 'measurement');
+    if (reading) setQuick(suggestRecord(next.experimentId, next, reading.measurement));
+    else if (action.type === 'record' || action.type === 'wait') setQuick(null);
     for (const e of events) {
       if (e.kind === 'refused') toast(e.reason, 'error');
       else if (e.kind === 'hazard') { if (e.severity === 'notice') toast(e.what, 'warn'); else setHazard(e); }
       else if (e.kind === 'observation') toast(e.text);
       else if (e.kind === 'measurement' && e.measurement.instrument.startsWith('balance')) toast(`The balance shows ${e.measurement.displayedValue.toFixed(2)} g. Record it in your notebook (N).`, 'ok');
       else if (e.kind === 'measurement' && e.measurement.quantity === 'pH') toast(`The pH meter shows ${e.measurement.displayedValue.toFixed(2)}.`, 'ok');
+      else if (e.kind === 'measurement' && e.measurement.quantity === 'temperature') toast(`The thermometer reads ${e.measurement.displayedValue.toFixed(1)} °C.`, 'ok');
       else if (e.kind === 'reaction') toast(`Reaction in the flask: ${e.equation}`, 'ok');
       else if (e.kind === 'not-modelled') toast(e.message, 'warn');
       else if (e.kind === 'apparatus') { setFindings(e.findings); setPanel('actions'); }
@@ -258,6 +265,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
           <select value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (v === 'storage') dispatch({ type: 'return' }); else dispatch({ type: 'put', slot: v }); }}>
             <option value="">Choose a place…</option>{['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8'].map((s) => <option key={s} value={s}>Bench {s}</option>)}<option value="storage">Back in the cupboard</option>
           </select></label>}
+        {quick && <QuickRecord s={quick} onRecord={(key, value) => { dispatch({ type: 'record', key, value }); toast(`Recorded ${value} ${quick.unit} in your notebook.`, 'ok'); }} onDismiss={() => setQuick(null)} />}
         <ol className="cl-actions">
           {list.map((a, i) => <li key={a.id + i}><button className={a.kind === 'primary' ? 'primary' : ''} onClick={() => choose(a)}><kbd>{i < 9 ? i + 1 : ''}</kbd>{a.label}{a.amount ? '…' : ''}</button></li>)}
           {list.length === 0 && <li className="cl-empty">Look at an item, a bench position or the cupboard to see what you can do.</li>}
@@ -302,6 +310,19 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   </div>;
 }
 
+function QuickRecord({ s, onRecord, onDismiss }: { s: RecordSuggestion; onRecord: (key: string, value: number) => void; onDismiss: () => void }) {
+  const [key, setKey] = useState(s.key);
+  useEffect(() => setKey(s.key), [s.key, s.value]);
+  const label = s.options.find((o) => o.key === key)?.label ?? s.label;
+  return <div className="cl-quick" role="region" aria-label="Record this reading">
+    <p><b>{s.value} {s.unit}</b> <span>just read from the instrument</span></p>
+    <label className="cl-field">Notebook slot
+      <select value={key} onChange={(e) => setKey(e.target.value)}>{s.options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}</select>
+    </label>
+    <div className="cl-actions-row"><button type="button" className="text-button" onClick={onDismiss}>Not now</button><button type="button" className="button button-dark small" onClick={() => onRecord(key, s.value)}>Record as “{label}”</button></div>
+  </div>;
+}
+
 function Finding({ f }: { f: { code: string; severity: string; message: string; hint: string; reveal: string } }) {
   const [lvl, setLvl] = useState(0);
   return <div className={`cl-finding ${f.severity}`}><p>{f.message}</p>{lvl >= 1 && <p className="cl-hint">{f.hint}</p>}{lvl >= 2 && <p className="cl-hint"><b>{f.reveal}</b></p>}
@@ -315,17 +336,29 @@ function Notebook({ state, expId, onRecord, onObserve }: { state: LabState; expI
   const byKey = (k: string) => state.records.filter((r) => r.key === k);
   const groups = [...new Set(exp.dataKeys.map((d) => d.group ?? ''))];
   const titres = titresFromRecords(state);
+  const graph = graphFor(expId, state);
+  const [showAll, setShowAll] = useState<Record<string, boolean>>({});
+  // Long time series (e.g. 25 heating-curve slots): show what is recorded plus the next two slots.
+  const visible = (g: string) => {
+    const keys = exp.dataKeys.filter((d) => (d.group ?? '') === g);
+    if (keys.length <= 8 || showAll[g]) return { keys, hidden: 0 };
+    const firstEmpty = keys.findIndex((d) => byKey(d.key).length === 0);
+    const keep = keys.filter((d, i) => byKey(d.key).length > 0 || (firstEmpty >= 0 && i >= firstEmpty && i < firstEmpty + 2));
+    return { keys: keep, hidden: keys.length - keep.length };
+  };
   return <div className="cl-panel-body cl-notebook">
+    {graph && <DataGraph spec={graph} />}
     <p className="tiny">Raw readings are permanent. If you made a mistake, record a correction: both values are kept.</p>
-    {groups.map((g) => <fieldset key={g}><legend>{g || 'Data'}</legend>
-      {exp.dataKeys.filter((d) => (d.group ?? '') === g).map((d) => { const rec = byKey(d.key); const last = rec[rec.length - 1]; return <div key={d.key} className="cl-record">
+    {groups.map((g) => { const vis = visible(g); return <fieldset key={g}><legend>{g || 'Data'}</legend>
+      {vis.keys.map((d) => { const rec = byKey(d.key); const last = rec[rec.length - 1]; return <div key={d.key} className="cl-record">
         <span className="cl-record-label">{d.label}{d.unit ? ` (${d.unit})` : ''}</span>
         {rec.map((r, i) => <span key={r.seq} className={i < rec.length - 1 ? 'struck' : 'value'}>{r.value}</span>)}
         <form onSubmit={(e) => { e.preventDefault(); const v = Number(drafts[d.key]); if (drafts[d.key] === undefined || drafts[d.key] === '' || !Number.isFinite(v)) return; onRecord(d.key, v, last?.seq); setDrafts((x) => ({ ...x, [d.key]: '' })); }}>
           <input inputMode="decimal" aria-label={d.label} placeholder={last ? 'Correction' : 'Value'} value={drafts[d.key] ?? ''} onChange={(e) => setDrafts((x) => ({ ...x, [d.key]: e.target.value }))} />
           <button className="text-button">{last ? 'Correct' : 'Record'}</button>
         </form></div>; })}
-    </fieldset>)}
+      {vis.hidden > 0 && <button type="button" className="text-button" onClick={() => setShowAll((m) => ({ ...m, [g]: true }))}>Show all time slots ({vis.hidden} more)</button>}
+    </fieldset>; })}
     {titres.length > 0 && <table className="cl-table"><thead><tr><th>Titration</th><th>Initial</th><th>Final</th><th>Titre</th></tr></thead><tbody>{titres.map((t) => <tr key={t.n}><td>{t.n}</td><td>{t.initial?.toFixed(2) ?? '–'}</td><td>{t.final?.toFixed(2) ?? '–'}</td><td>{t.titre?.toFixed(2) ?? '–'}</td></tr>)}</tbody></table>}
     <fieldset><legend>Observations</legend>
       <ul className="cl-obs">{state.observations.slice(-12).map((o, i) => <li key={i} className={o.author}>{o.author === 'learner' ? 'You: ' : ''}{o.text}</li>)}</ul>
@@ -367,6 +400,7 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
     <h1 className="cl-title">Report: {exp.title}</h1>
     <DraftNotice />
     <h2>Results</h2>
+    {graphFor(attempt.experimentId, state) && <DataGraph spec={graphFor(attempt.experimentId, state)!} />}
     <table className="cl-table"><thead><tr><th>Quantity</th><th>Recorded</th></tr></thead><tbody>
       {exp.dataKeys.filter((d) => !d.key.startsWith('titre-')).map((d) => { const v = state.records.filter((r) => r.key === d.key).pop()?.value; return <tr key={d.key}><td>{d.label} ({d.unit})</td><td>{v ?? '–'}</td></tr>; })}
     </tbody></table>

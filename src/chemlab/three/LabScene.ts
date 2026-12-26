@@ -3,11 +3,12 @@
 // colours, volumes and displays all come from engine view functions.
 
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Pack } from '../engine/lab';
 import { analogueValue, buretteLevel, instrumentDisplay, vesselView } from '../engine/lab';
 import type { Instance, LabState } from '../engine/types';
 import type { Target } from '../ui/affordances';
-import { BURETTE, GLASS, buildHand, buildModel, drawDisplay, heightForVolume, liquidGeometry, type ModelInfo } from './models';
+import { BURETTE, GLASS, buildHand, buildModel, contactShadow, drawDisplay, heightForVolume, liquidGeometry, type ModelInfo } from './models';
 
 const BENCH_TOP = 0.9;
 const BENCH_Z = -0.6;
@@ -16,7 +17,7 @@ const SLOT_X = (i: number) => -2.1 + i * 0.6;
 const CELL: [number, number][] = [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.12], [0.14, 0.12], [0, 0]];
 const REACH = 2.4;
 
-interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; liquid: THREE.Mesh | null; solid: THREE.Mesh | null; liquidKey: string; ice: THREE.Group | null; bubbles: THREE.Group | null; liquidH: number }
+interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; shadow: THREE.Mesh | null; liquid: THREE.Mesh | null; solid: THREE.Mesh | null; liquidKey: string; ice: THREE.Group | null; bubbles: THREE.Group | null; liquidH: number }
 
 export interface SceneCallbacks {
   onTarget: (t: Target, name: string | null) => void;
@@ -33,8 +34,8 @@ export class LabScene {
   private items = new Map<string, ItemNode>();
   private pickables: THREE.Object3D[] = [];
   private raycaster = new THREE.Raycaster();
-  private yaw = 0.25; private pitch = -0.38;
-  private pos = new THREE.Vector3(-0.6, EYE, 0.95);
+  private yaw = 0.12; private pitch = -0.5;
+  private pos = new THREE.Vector3(-0.42, EYE, 0.42);
   private keys = new Set<string>();
   private touchMove = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
   private touchLook = { id: -1, x: 0, y: 0, moved: 0 };
@@ -78,6 +79,11 @@ export class LabScene {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.02, 40);
     this.scene.add(this.camera);
     this.scene.background = new THREE.Color(0xdfe5ea);
+    // Image-based lighting from a generated room: gives glass and metal real reflections. Built once,
+    // on the GPU, in a few milliseconds; no download.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
+    this.scene.environmentIntensity = 0.55;
     this.buildRoom();
     this.hands = { right: buildHand(1), left: buildHand(-1) };
     this.hands.right.group.position.set(0.2, -0.24, -0.42); this.hands.right.group.rotation.set(0.15, -0.15, 0);
@@ -97,11 +103,16 @@ export class LabScene {
   // ---------------------------------------------------------------- room
   private buildRoom() {
     const s = this.scene;
-    s.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.1));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1.5, 3.5, 2); s.add(sun);
+    s.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.75));
+    const sun = new THREE.DirectionalLight(0xfff8ee, 1.2); sun.position.set(1.5, 3.5, 2); s.add(sun);
     for (const x of [-1.6, 1.6]) { const p = new THREE.PointLight(0xfff6e8, 6, 6, 2); p.position.set(x, 2.7, -0.2); s.add(p); }
     const mat = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), mat(0x9aa3a8)); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.8); s.add(floor);
+    // Vinyl floor tiles (canvas texture, repeated).
+    const fc = document.createElement('canvas'); fc.width = fc.height = 128; const fg = fc.getContext('2d')!;
+    fg.fillStyle = '#a7aeb1'; fg.fillRect(0, 0, 128, 128); fg.fillStyle = '#9ca3a6'; fg.fillRect(0, 0, 64, 64); fg.fillRect(64, 64, 64, 64);
+    fg.strokeStyle = 'rgba(60,66,70,.35)'; fg.lineWidth = 2; fg.strokeRect(0, 0, 128, 128); fg.beginPath(); fg.moveTo(64, 0); fg.lineTo(64, 128); fg.moveTo(0, 64); fg.lineTo(128, 64); fg.stroke();
+    const ft = new THREE.CanvasTexture(fc); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(11, 8); ft.colorSpace = THREE.SRGBColorSpace;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.7 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.8); s.add(floor);
     const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), mat(0xf3f3f0)); ceiling.rotation.x = Math.PI / 2; ceiling.position.set(0, 3, 0.8); s.add(ceiling);
     const wall = (w: number, x: number, z: number, ry: number, c = 0xe9ece6) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 3), mat(c)); m.position.set(x, 1.5, z); m.rotation.y = ry; s.add(m); };
     wall(7, 0, -1.7, 0); wall(5, -3.3, 0.8, Math.PI / 2); wall(5, 3.3, 0.8, -Math.PI / 2); wall(7, 0, 3.3, Math.PI, 0xdfe3dc);
@@ -109,7 +120,44 @@ export class LabScene {
     // Bench with a resin top and cupboards beneath.
     const top = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 0.85), mat(0x2d3338, 0.5)); top.position.set(0, BENCH_TOP - 0.02, BENCH_Z); s.add(top);
     const base = new THREE.Mesh(new THREE.BoxGeometry(5.1, BENCH_TOP - 0.04, 0.8), mat(0xc9b48e)); base.position.set(0, (BENCH_TOP - 0.04) / 2, BENCH_Z); s.add(base);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 0.05), mat(0xd9dcd6)); back.position.set(0, BENCH_TOP + 0.25, -1.04); s.add(back);
+    // Tiled splashback behind the bench.
+    const tc = document.createElement('canvas'); tc.width = 128; tc.height = 64; const tg = tc.getContext('2d')!;
+    tg.fillStyle = '#eef0ec'; tg.fillRect(0, 0, 128, 64); tg.strokeStyle = '#c9ccc5'; tg.lineWidth = 3; tg.strokeRect(0, 0, 64, 32); tg.strokeRect(64, 0, 64, 32); tg.strokeRect(32, 32, 64, 32); tg.strokeRect(-32, 32, 64, 32); tg.strokeRect(96, 32, 64, 32);
+    const tt = new THREE.CanvasTexture(tc); tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(26, 3); tt.colorSpace = THREE.SRGBColorSpace;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 0.05), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.35 })); back.position.set(0, BENCH_TOP + 0.25, -1.04); s.add(back);
+    // Bench top edge, cupboard doors and handles under the bench.
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.045, 0.02), mat(0x1f2428, 0.4)); edge.position.set(0, BENCH_TOP - 0.022, BENCH_Z + 0.43); s.add(edge);
+    const doorMat = mat(0xd3c19c, 0.6), handleMat = new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.9, roughness: 0.3 });
+    for (let i = 0; i < 8; i++) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, BENCH_TOP - 0.16, 0.015), doorMat); door.position.set(-2.24 + i * 0.64, (BENCH_TOP - 0.04) / 2 + 0.03, BENCH_Z + 0.405); s.add(door);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, 0.018), handleMat); handle.position.set(-2.24 + i * 0.64, BENCH_TOP - 0.16, BENCH_Z + 0.42); s.add(handle);
+    }
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.08, 0.02), mat(0x3a3f44)); plinth.position.set(0, 0.04, BENCH_Z + 0.4); s.add(plinth);
+    // Wall cabinets with glass doors and reagent bottles behind them.
+    const cabMat = mat(0xe6e2d6, 0.6);
+    const doorGlass = new THREE.MeshPhysicalMaterial({ color: 0xdfeaf0, transparent: true, opacity: 0.22, roughness: 0.05, clearcoat: 1, depthWrite: false });
+    const bottleCols = [0x6b3a1e, 0x8a5a2b, 0xdedede, 0x2f5d8a, 0x6b3a1e, 0x8a5a2b];
+    for (let c = 0; c < 4; c++) {
+      const cx = -1.95 + c * 1.3;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.62, 0.32), cabMat); box.position.set(cx, 2.05, -1.53); s.add(box);
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.015, 0.28), mat(0xd6d1c3)); shelf.position.set(cx, 2.05, -1.38); s.add(shelf);
+      for (let b = 0; b < 7; b++) { const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 12), new THREE.MeshStandardMaterial({ color: bottleCols[(b + c) % bottleCols.length], roughness: 0.25, transparent: true, opacity: 0.85 })); bottle.position.set(cx - 0.45 + b * 0.15, 1.85, -1.33); s.add(bottle); }
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.58), doorGlass); pane.position.set(cx, 2.05, -1.365); s.add(pane);
+      const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.02), cabMat); frameBar.position.set(cx, 2.05, -1.36); s.add(frameBar);
+    }
+    // A window on the right wall lets daylight in (an emissive pane; no extra light cost).
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshBasicMaterial({ color: 0xe9f3fb })); win.position.set(3.29, 1.85, -0.6); win.rotation.y = -Math.PI / 2; s.add(win);
+    for (const [w, h, y, z] of [[0.04, 1.06, 1.85, -1.3], [0.04, 1.06, 1.85, 0.1], [0.04, 1.06, 1.85, -0.6], [1.44, 0.04, 2.36, -0.6], [1.44, 0.04, 1.34, -0.6]] as [number, number, number, number][]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, h, w), mat(0xf4f4f1)); bar.position.set(3.28, y, z); s.add(bar);
+    }
+    // Fume cupboard beyond the sink.
+    const hood = new THREE.Group();
+    const hoodMat = mat(0xeceae4, 0.5);
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, 0.8), hoodMat); hb.position.set(0, 0.7, 0); hood.add(hb);
+    const sash = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), doorGlass); sash.position.set(0, 0.62, 0.405); hood.add(sash);
+    const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.62), mat(0x3b4045)); inner.position.set(0, 0.62, 0.401); hood.add(inner);
+    const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.5, 16), mat(0xb9bdbf, 0.4)); fan.position.set(0, 1.62, 0); hood.add(fan);
+    hood.position.set(-2.95 + 6.0, BENCH_TOP, -1.25); hood.scale.set(0.7, 0.7, 0.55); s.add(hood);
     // Sink and labelled waste at the right-hand end.
     const sink = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.35), mat(0x9aa0a6, 0.3)); sink.position.set(2.45, BENCH_TOP + 0.002, BENCH_Z); s.add(sink);
     const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xb0b6bc, metalness: 0.8, roughness: 0.3 })); tap.position.set(2.45, BENCH_TOP + 0.15, BENCH_Z - 0.2); s.add(tap);
@@ -154,7 +202,7 @@ export class LabScene {
     this.spill.visible = state.spills > 0;
     this.shards.visible = Object.values(state.instances).some((i) => i.location.kind === 'broken');
     const gloves = state.ppe.includes('gloves'); const coat = state.ppe.includes('coat');
-    for (const h of [this.hands.left, this.hands.right]) { h.skin.color.set(gloves ? 0x4a7bd8 : 0xb98a6a); h.sleeve.color.set(coat ? 0xf2f2ef : 0x3c4a5d); }
+    for (const h of [this.hands.left, this.hands.right]) { h.skin.color.set(gloves ? 0x4a7bd8 : 0xa8775a); h.sleeve.color.set(coat ? 0xf2f2ef : 0x3c4a5d); }
   }
 
   private createItem(inst: Instance): ItemNode {
@@ -166,8 +214,12 @@ export class LabScene {
     const proxy = new THREE.Mesh(new THREE.BoxGeometry(Math.max(size.x, 0.05) + 0.02, Math.max(size.y, 0.03) + 0.02, Math.max(size.z, 0.05) + 0.02), new THREE.MeshBasicMaterial());
     proxy.position.copy(centre); proxy.visible = false; proxy.userData.pick = { kind: 'instance', id: inst.id };
     root.add(proxy); this.pickables.push(proxy);
+    // Grounding shadow for things that stand on a surface.
+    const def = this.pack.equipment[inst.equipment];
+    const shadow = def?.freeStanding && size.y > 0.005 ? contactShadow(Math.max(size.x, 0.04) * 1.5, Math.max(size.z, 0.04) * 1.5) : null;
+    if (shadow) root.add(shadow);
     this.scene.add(root);
-    const node: ItemNode = { inst, info, root, proxy, liquid: null, solid: null, liquidKey: '', ice: null, bubbles: null, liquidH: 0 };
+    const node: ItemNode = { inst, info, root, proxy, shadow, liquid: null, solid: null, liquidKey: '', ice: null, bubbles: null, liquidH: 0 };
     this.items.set(inst.id, node);
     return node;
   }
@@ -242,6 +294,7 @@ export class LabScene {
         }
         node.root.visible = L.kind !== 'worn' && L.kind !== 'broken';
       }
+      if (node.shadow) node.shadow.visible = L.kind !== 'hand' && L.kind !== 'in-top' && L.kind !== 'in-clamp' && L.kind !== 'on-stand';
       this.updateLiquid(node, state);
       if (node.info.display) { const text = instrumentDisplay(this.pack, state, inst.id); if (text) drawDisplay(node.info.display, text); }
       if (node.info.gauge) { const v = analogueValue(state, inst.id); if (v !== null) node.info.gauge(v); }
@@ -293,15 +346,16 @@ export class LabScene {
     if (geo) {
       const base = new THREE.Color(0.62, 0.8, 0.95); const ind = new THREE.Color(c.rgb[0] / 255, c.rgb[1] / 255, c.rgb[2] / 255);
       const col = base.lerp(ind, Math.min(1, c.alpha * 1.1));
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: Math.min(0.97, (inst.equipment === 'burette-50' || inst.equipment === 'pipette-25' || info.opaque ? 0.7 : 0.45) + 0.45 * c.alpha), roughness: 0.1, depthWrite: false }));
+      const clear = c.alpha < 0.02;
+      const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: clear ? new THREE.Color(0.78, 0.9, 0.98) : col, transparent: true, opacity: Math.min(0.97, (inst.equipment === 'burette-50' || inst.equipment === 'pipette-25' || info.opaque ? 0.7 : clear ? 0.28 : 0.45) + 0.45 * c.alpha), roughness: 0.04, clearcoat: 1, ior: 1.33, envMapIntensity: 1.4, depthWrite: false }));
       m.renderOrder = 2; node.root.add(m); node.liquid = m;
     }
     if (node.ice) { node.root.remove(node.ice); node.ice = null; }
     if (view.iceG > 0.5) {
       const ice = new THREE.Group(); const n = Math.min(14, 3 + Math.round(view.iceG / 10));
       const r = info.profile[info.profile.length - 1][0] * 0.6; const top = Math.max(h, info.profile[0][1] + 0.01);
-      const mat = new THREE.MeshStandardMaterial({ color: 0xeef8ff, transparent: true, opacity: 0.75, roughness: 0.15 });
-      for (let k = 0; k < n; k++) { const cube = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.011, 0.012), mat); cube.position.set(Math.cos(k * 2.4) * r * ((k % 3) / 3 + 0.3), Math.max(0.008, top - 0.004 - (k % 4) * 0.009), Math.sin(k * 2.4) * r * ((k % 3) / 3 + 0.3)); cube.rotation.set(k, k * 0.7, k * 1.3); ice.add(cube); }
+      const mat = new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.72, roughness: 0.22, clearcoat: 1, ior: 1.31, envMapIntensity: 1.3 });
+      for (let k = 0; k < n; k++) { const cube = new THREE.Mesh(new THREE.DodecahedronGeometry(0.0072 + (k % 3) * 0.0012, 0), mat); cube.position.set(Math.cos(k * 2.4) * r * ((k % 3) / 3 + 0.3), Math.max(0.008, top - 0.004 - (k % 4) * 0.009), Math.sin(k * 2.4) * r * ((k % 3) / 3 + 0.3)); cube.rotation.set(k, k * 0.7, k * 1.3); ice.add(cube); }
       node.root.add(ice); node.ice = ice;
     }
     if (node.bubbles) { node.root.remove(node.bubbles); node.bubbles = null; }
@@ -333,7 +387,9 @@ export class LabScene {
     const wp = node.root.getWorldPosition(new THREE.Vector3()); wp.y += node.info.topY * 0.5;
     const d = wp.sub(this.pos);
     const flat = Math.hypot(d.x, d.z);
-    if (flat > 1.6) { const k = (flat - 0.9) / flat; this.pos.x += d.x * k; this.pos.z += d.z * k; this.clampPos(); }
+    // Walk up to the item so it fills the view: about arm's length, a little closer on a portrait phone.
+    const stand = this.camera.aspect < 0.8 ? 0.55 : 0.68;
+    if (flat > stand + 0.1) { const k = (flat - stand) / flat; this.pos.x += d.x * k; this.pos.z += d.z * k; this.clampPos(); }
     const d2 = node.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, node.info.topY * 0.5, 0)).sub(this.pos);
     this.focus = { yaw: Math.atan2(-d2.x, -d2.z), pitch: Math.atan2(d2.y, Math.hypot(d2.x, d2.z)) };
     this.setTarget({ kind: 'instance', id }, null);
@@ -407,7 +463,7 @@ export class LabScene {
     this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch));
   }
 
-  private clampPos() { this.pos.x = Math.max(-2.55, Math.min(2.9, this.pos.x)); this.pos.z = Math.max(0.05, Math.min(2.9, this.pos.z)); }
+  private clampPos() { this.pos.x = Math.max(-2.55, Math.min(2.9, this.pos.x)); this.pos.z = Math.max(-0.05, Math.min(2.9, this.pos.z)); }
 
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;

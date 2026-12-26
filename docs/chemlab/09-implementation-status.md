@@ -23,6 +23,21 @@ ChemLab runs end to end inside the learner portal. A learner can open a practica
 | Phone care | The 3D lab draws only while something changes, so an idle lab issues no GPU work. Phones are capped at 1.5× resolution (1× on low-memory devices), the resolution drops automatically if frames are slow, and losing the GPU context falls back to the item list. | The e2e test checks that an idle lab makes no draw calls. |
 | Bundle budget | The 3D scene loads as its own chunk, only on entering the lab. | `npm run check:bundle` in CI. |
 
+## Science Labs stages 2 and 5 (26 December 2026)
+
+Visual foundation and the heating-curve vertical slice. Changes:
+- physical glass with an environment map;
+- graduations at true volume heights;
+- a thermometer scale;
+- contact shadows;
+- a furnished room;
+- rebuilt hands;
+- live graphs from recorded data;
+- one-tap recording;
+- an engine fix for pouring ice (engine 0.2.1).
+
+Details and statuses are in `docs/science-labs/00-audit.md`. The acceptance test is `tests/e2e/chemlab-heating.cjs`.
+
 ## Live state (21 December 2026)
 
 - **Database:** the ChemLab foundation migration is applied to the live Supabase project: 9 tables, all with row-level security, and no direct client writes. Its three feature codes are granted to no plan. The security advisor reports no ChemLab table without a policy.

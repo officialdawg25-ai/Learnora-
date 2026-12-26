@@ -4,8 +4,13 @@
 
 import * as THREE from 'three';
 
-export const GLASS = new THREE.MeshStandardMaterial({ color: 0xdfeef5, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
-const METAL = new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.35, metalness: 0.8 });
+// Borosilicate glass: physically based, reflects the room's environment map, alpha-blended rather than
+// using a transmission pass (a second render of the scene, too costly for entry-level phones).
+export const GLASS = new THREE.MeshPhysicalMaterial({ color: 0xeaf3f7, transparent: true, opacity: 0.2, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.47, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide });
+/** The thicker, more visible rolled rim of a beaker or flask. */
+const RIM = new THREE.MeshPhysicalMaterial({ color: 0xf2f8fb, transparent: true, opacity: 0.55, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.6, depthWrite: false });
+
+const METAL = new THREE.MeshStandardMaterial({ color: 0xa9afb6, roughness: 0.28, metalness: 0.9, envMapIntensity: 1.2 });
 const DARK = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6 });
 const WHITE = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.4 });
 const PLASTIC = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 });
@@ -121,6 +126,46 @@ function graduationTexture(): THREE.CanvasTexture {
 
 let gradTex: THREE.CanvasTexture | null = null;
 
+/**
+ * White printed volume marks on a beaker or measuring cylinder, drawn on a strip facing the viewer.
+ * Each mark sits at the height that holds that volume in the vessel's own profile, so the print agrees
+ * with the liquid the engine's volume draws. Marks are approximate, as on real beakers.
+ */
+function graduations(profile: Profile, maxMl: number, stepMl: number, labelEveryMl: number, radius: number): THREE.Mesh {
+  const top = profile[profile.length - 1][1];
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512;
+  const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = '#ffffff'; g.font = 'bold 30px Arial, Helvetica, sans-serif'; g.textBaseline = 'middle';
+  for (let ml = stepMl; ml <= maxMl + 1e-9; ml += stepMl) {
+    const y = c.height * (1 - heightForVolume(profile, ml) / top);
+    const major = Math.abs(ml % labelEveryMl) < 1e-9;
+    g.fillRect(6, y - 2, major ? 44 : 26, major ? 4 : 3);
+    if (major) g.fillText(String(ml), 56, y + 1);
+  }
+  g.font = 'bold 22px Arial, Helvetica, sans-serif'; g.fillText('mL', 56, c.height - 22);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const arc = 0.95;
+  const geo = new THREE.CylinderGeometry(radius, radius, top, 16, 1, true, -arc / 2, arc);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.FrontSide }));
+  m.position.y = top / 2; m.renderOrder = 3; return m;
+}
+
+function rim(radius: number, y: number): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.0016, 6, 32), RIM); m.rotation.x = Math.PI / 2; m.position.y = y; return m;
+}
+
+/** A soft round shadow that grounds an item on the bench (cheaper than real shadow maps). */
+let shadowTex: THREE.CanvasTexture | null = null;
+export function contactShadow(w: number, d: number): THREE.Mesh {
+  if (!shadowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32); grad.addColorStop(0, 'rgba(0,0,0,0.55)'); grad.addColorStop(0.55, 'rgba(0,0,0,0.25)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64); shadowTex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.8 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.0015; m.renderOrder = 1; m.userData.shadow = true; return m;
+}
+
 export const BURETTE = { tipToZero: 0.66, tipToFifty: 0.13, length: 0.74 }; // metres from the tip
 
 export function buildModel(equipment: string, stockLabel?: { name: string; hazard?: string; solid?: boolean }): ModelInfo {
@@ -158,15 +203,19 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     }
     case 'conical-flask-250': {
       const profile: Profile = [[0.043, 0.002], [0.043, 0.012], [0.018, 0.115], [0.016, 0.125], [0.016, 0.15]];
-      add(lathe(profile.map(([rr, y]) => [rr + 0.0015, y] as [number, number]), GLASS));
+      add(lathe(profile.map(([rr, y]) => [rr + 0.0015, y] as [number, number]), GLASS, 36));
+      g.add(rim(0.0175, 0.15));
       return { group: g, profile, topY: 0.15 };
     }
     case 'beaker-100': case 'beaker-250': {
       const big = equipment === 'beaker-250';
       const r = big ? 0.034 : 0.025, h = big ? 0.098 : 0.072;
       const profile: Profile = [[r, 0.002], [r, h]];
-      add(lathe([[r + 0.0015, 0], [r + 0.0015, h]], GLASS));
-      add(new THREE.Mesh(new THREE.CircleGeometry(r, 24), GLASS), 0, 0.001, 0).rotation.x = -Math.PI / 2;
+      add(lathe([[r + 0.0015, 0], [r + 0.0015, h]], GLASS, 36));
+      add(new THREE.Mesh(new THREE.CircleGeometry(r + 0.0015, 36), GLASS), 0, 0.001, 0).rotation.x = -Math.PI / 2;
+      g.add(rim(r + 0.0015, h));
+      const spout = add(new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0015, 6, 12, Math.PI), RIM), -(r + 0.003), h + 0.0005, 0); spout.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+      g.add(graduations(profile, big ? 250 : 100, big ? 25 : 10, big ? 50 : 20, r + 0.0018));
       return { group: g, profile, topY: h };
     }
     case 'volumetric-flask-250': {
@@ -179,7 +228,9 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     case 'measuring-cylinder-50': {
       const profile: Profile = [[0.0115, 0.012], [0.0115, 0.185]];
       add(lathe([[0.013, 0.012], [0.013, 0.185]], GLASS));
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 6), GLASS), 0, 0.006, 0);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 6), new THREE.MeshStandardMaterial({ color: 0x2f6fb0, roughness: 0.5 })), 0, 0.006, 0);
+      g.add(rim(0.013, 0.185));
+      g.add(graduations(profile, 50, 5, 10, 0.0133));
       return { group: g, profile, topY: 0.185 };
     }
     case 'funnel': {
@@ -246,9 +297,16 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     }
     case 'thermometer': {
       // Origin at the bulb. Scale −10 to 110 °C over 0.24 m.
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.3, 10), GLASS), 0, 0.15, 0);
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), PLASTIC(0xc0392b)), 0, 0.004, 0);
-      const thread = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 1, 6), PLASTIC(0xc0392b)), 0, 0.03, 0);
+      // A white enamel backing strip carries the printed scale, so the red thread is readable at arm's length.
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.3, 12), GLASS), 0, 0.15, 0);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.0052, 12, 10), PLASTIC(0xc0392b)), 0, 0.004, 0);
+      const sc = document.createElement('canvas'); sc.width = 64; sc.height = 1024; const sg = sc.getContext('2d')!;
+      sg.fillStyle = '#fbfbf7'; sg.fillRect(0, 0, 64, 1024); sg.fillStyle = '#1d2430'; sg.font = 'bold 22px Arial, Helvetica, sans-serif'; sg.textBaseline = 'middle';
+      const yOf = (t: number) => 1024 * (1 - (0.03 + ((t + 10) / 120) * 0.24 - 0.006 - 0.02) / 0.26);
+      for (let t = -10; t <= 110; t += 2) { const y = yOf(t); const ten = t % 10 === 0; sg.fillRect(0, y - (ten ? 2 : 1), ten ? 26 : 14, ten ? 4 : 2); if (ten && t % 20 === 0) sg.fillText(String(t), 28, y); }
+      const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+      add(new THREE.Mesh(new THREE.PlaneGeometry(0.0068, 0.26), new THREE.MeshBasicMaterial({ map: st })), 0, 0.15, -0.0012);
+      const thread = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 1, 6), PLASTIC(0xc0392b)), 0, 0.03, 0.0006);
       const set = (t: number) => { const h = Math.max(0.002, 0.03 + ((Math.max(-10, Math.min(110, t)) + 10) / 120) * 0.24 - 0.006); thread.scale.y = h; thread.position.y = 0.006 + h / 2; };
       set(22);
       return { group: g, topY: 0.3, gauge: set };
@@ -326,19 +384,42 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
   }
 }
 
-/** First-person hands, built from simple shapes. Gloves and coat sleeves change their look. */
+/**
+ * First-person hands: a sculpted palm, three-segment fingers with knuckles, a two-segment thumb, a wrist and
+ * a sleeve cuff, relaxed and slightly curled as if ready to grasp. Gloves and coat sleeves change the look.
+ */
 export function buildHand(side: 1 | -1): { group: THREE.Group; skin: THREE.MeshStandardMaterial; sleeve: THREE.MeshStandardMaterial; grip: THREE.Object3D } {
-  const skin = new THREE.MeshStandardMaterial({ color: 0xb98a6a, roughness: 0.75 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xa8775a, roughness: 0.62, metalness: 0, envMapIntensity: 0.35 });
   const sleeve = new THREE.MeshStandardMaterial({ color: 0x3c4a5d, roughness: 0.9 });
   const group = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.09), skin); palm.position.set(0, 0, 0); group.add(palm);
+  // Palm: a flattened rounded block, narrower at the wrist.
+  const palmGeo = new THREE.SphereGeometry(1, 20, 14); palmGeo.scale(0.041, 0.016, 0.05);
+  const pos = palmGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) { const z = pos.getZ(i); const taper = 1 - Math.max(0, z / 0.05) * 0.22; pos.setX(i, pos.getX(i) * taper); }
+  palmGeo.computeVertexNormals();
+  const palm = new THREE.Mesh(palmGeo, skin); group.add(palm);
+  // Fingers: index to little, each three segments that curl progressively.
+  const lengths = [[0.024, 0.016, 0.013], [0.027, 0.018, 0.014], [0.025, 0.017, 0.013], [0.019, 0.013, 0.011]];
+  const radii = [0.0082, 0.0084, 0.008, 0.007];
   for (let f = 0; f < 4; f++) {
-    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.045, 4, 8), skin);
-    finger.position.set(-0.027 + f * 0.018, 0.008, -0.07); finger.rotation.x = Math.PI / 2 - 0.5; group.add(finger);
+    const x = -side * (0.025 - f * 0.0168);
+    let joint: THREE.Object3D = new THREE.Object3D(); joint.position.set(x, 0.002, -0.045 + Math.abs(f - 1.3) * 0.003); joint.rotation.x = -0.12 - f * 0.04; group.add(joint);
+    for (let k = 0; k < 3; k++) {
+      const len = lengths[f][k]; const r = radii[f] * (1 - k * 0.1);
+      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), skin); seg.rotation.x = Math.PI / 2; seg.position.z = -len / 2; joint.add(seg);
+      const next = new THREE.Object3D(); next.position.z = -len; next.rotation.x = -0.16 - k * 0.08; joint.add(next); joint = next;
+    }
   }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.035, 4, 8), skin);
-  thumb.position.set(-side * 0.045, 0.01, -0.02); thumb.rotation.z = side * 0.9; thumb.rotation.x = 0.6; group.add(thumb);
-  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.3, 12), sleeve); forearm.rotation.x = Math.PI / 2; forearm.position.set(0, -0.005, 0.19); group.add(forearm);
+  // Thumb: from the side of the palm, angled in.
+  let tj: THREE.Object3D = new THREE.Object3D(); tj.position.set(-side * 0.038, -0.004, -0.008); tj.rotation.set(-0.2, -side * 0.75, -side * 0.5); group.add(tj);
+  for (const [len, r] of [[0.024, 0.0105], [0.02, 0.0092]] as [number, number][]) {
+    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), skin); seg.rotation.x = Math.PI / 2; seg.position.z = -len / 2; tj.add(seg);
+    const next = new THREE.Object3D(); next.position.z = -len; next.rotation.x = -0.3; next.rotation.y = -side * 0.2; tj.add(next); tj = next;
+  }
+  // Wrist and forearm with a cuff.
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.05, 16), skin); wrist.rotation.x = Math.PI / 2; wrist.position.set(0, -0.002, 0.065); wrist.scale.set(1, 1, 0.72); group.add(wrist);
+  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.3, 18), sleeve); forearm.rotation.x = Math.PI / 2; forearm.position.set(0, -0.004, 0.235); group.add(forearm);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.005, 6, 20), sleeve); cuff.position.set(0, -0.004, 0.088); group.add(cuff);
   const grip = new THREE.Object3D(); grip.position.set(0, 0.02, -0.07); group.add(grip);
   return { group, skin, sleeve, grip };
 }

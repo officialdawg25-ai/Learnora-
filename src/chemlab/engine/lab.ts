@@ -7,7 +7,7 @@ import { solvePH, mixedColour, type AcidBaseMixture, type Colour, type Indicator
 import type { ApparatusFinding, EngineEvent, EquipmentDef, HazardEvent, Instance, LabAction, LabState, Measurement, SoluteDef, SubstanceDef, VesselState } from './types.ts';
 import { GAS, PRECIPITATE_INFO, RATE, THERMAL, adiabaticTemp, boylePressure, carbonateRate, electrodePotential, equilibrate, mixTemperature, molarVolumeL, precipitate, relax, thermalStep } from './physics.ts';
 
-export const ENGINE_VERSION = 'chemlab-engine/0.2.0';
+export const ENGINE_VERSION = 'chemlab-engine/0.2.1';
 
 export interface Pack {
   version: string;
@@ -427,6 +427,9 @@ function apply(c: Ctx, a: LabAction): void {
       if (a.volumeMl <= 0 || a.volumeMl > 500) refuse('Choose a volume between 0 and 500 mL.');
       if (src.vessel.volumeMl + 1e-9 < a.volumeMl && !src.stock) refuse('There is not that much liquid to pour.');
       if (src.stock && c.pack.substances[src.stock].form === 'solid') refuse('Solids are transferred with a spatula, not poured.');
+      // Crushed ice is a solid too: pouring it must not turn into room-temperature liquid water.
+      if (src.stock && c.pack.substances[src.stock].form === 'ice') refuse('Crushed ice is a solid: scoop it into the beaker instead of pouring it.');
+      if (src.stock && c.pack.substances[src.stock].form === 'metal') refuse('A metal is a solid and cannot be poured.');
       if (src.stock && c.pack.substances[src.stock].form === 'indicator') refuse('Indicators are added drop by drop.');
       c.checkPPE(src, dst);
       if (dst.equipment === 'burette-50' && !c.isClampedBurette(dst)) {

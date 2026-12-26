@@ -190,7 +190,7 @@ Object.assign(PROCEDURES, {
       done: (s) => !!inVessel(s, 'thermometer') },
     { id: 'start', title: 'Record the starting temperature, start the stopwatch and switch the hotplate on',
       hints: ['A heating curve needs a reading at time zero.', 'Read the thermometer, then use the stopwatch and the hotplate dial.', 'Keep the heating setting the same for the whole experiment so the energy supplied per minute is constant.', 'Read the thermometer and record "Temperature at 0 s", start the stopwatch, then set the hotplate to 5 or 6.'],
-      done: (s) => recordsWith(s, 'temp-').length >= 1 && did(s, 'start-timer') && Object.values(s.instances).some((i) => (i.power ?? 0) > 0) },
+      done: (s) => recordsWith(s, 'temp-').length >= 1 && did(s, 'start-timer') && did(s, 'hotplate', (x) => Number(x.setting) > 0) },
     { id: 'readings', title: 'Every 30 s: stir, read the thermometer and record the temperature',
       hints: ['Keep going until the water has boiled for at least two minutes.', 'Use "Wait 30 s", then stir and read.', 'Stirring makes sure the thermometer shows the temperature of the whole mixture.', 'Repeat: wait 30 s → stir → read → record the next time slot, until you have readings across both plateaus.'],
       done: (s) => recordsWith(s, 'temp-').length >= 15 },

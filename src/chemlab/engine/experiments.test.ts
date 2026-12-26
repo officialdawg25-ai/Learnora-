@@ -67,6 +67,13 @@ describe('CL-04 heating curve', () => {
     expect(vesselView(PACK, s, 'beaker-3')!.boiling).toBe(true);
     expect(s.clockS).toBe(25 * 30);
   });
+  it('crushed ice cannot be poured as liquid water (it must be scooped)', () => {
+    const s0 = run(createLab(PACK, 'CL-04', 5), [{ type: 'take', instance: 'beaker-3' }, { type: 'attach', target: 'hotplate-1' }, { type: 'take', instance: 'jar-ice' }]).state;
+    const r = run(s0, [{ type: 'pour', to: 'beaker-3', volumeMl: 100 }], true);
+    expect(r.all.some((e) => e.kind === 'refused')).toBe(true);
+    expect(r.state.instances['beaker-3'].vessel!.volumeMl).toBe(0);
+    expect(r.state.instances['beaker-3'].vessel!.iceG ?? 0).toBe(0);
+  });
   it('a lower setting takes longer to reach the boiling plateau', () => {
     const time100 = (setting: number) => { let s = run(createLab(PACK, 'CL-04', 11), setup(100, setting)).state; let t = 0; while (t < 1800) { s = run(s, [{ type: 'wait', seconds: 10 }]).state; t += 10; if ((s.instances['beaker-3'].vessel!.tempC ?? 0) >= 100) return t; } return Infinity; };
     expect(time100(3)).toBeGreaterThan(time100(6));
