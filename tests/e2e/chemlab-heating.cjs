@@ -70,7 +70,7 @@ const calls = { start: 0, submit: [] };
   await goTo(/Stopwatch/); await act(/Start/);
   await goTo(/Hotplate/); await act(/hotplate dial/); await amount(6);
 
-  const temps = [];
+  const temps = []; let maxToasts = 0;
   for (let k = 1; k <= 16; k++) {
     await act(/^\d*\s*Wait 30 s$/);
     await goTo(/Beaker, 250/); await act(/Stir/);
@@ -78,11 +78,12 @@ const calls = { start: 0, submit: [] };
     const v = Number((await quick.locator('b').innerText()).replace(/[^\d.-]/g, ''));
     const slot = await quick.locator('select').evaluate((s) => s.options[s.selectedIndex].text);
     expect(`reading ${k} proposed for ${k * 30} s`, slot === `Temperature at ${k * 30} s`);
-    temps.push(v);
+    temps.push(v); maxToasts = Math.max(maxToasts, await p.locator('.cl-toast').count());
     await quick.getByRole('button', { name: /Record as/ }).click(); await p.waitForTimeout(150);
     if (k === 6) await shot('2-heating');
   }
   console.log('  temperatures (°C):', temps.join(', '));
+  expect(`at most ${phone ? 2 : 4} notices over the 3D view at once`, maxToasts <= (phone ? 2 : 4));
   expect('melting plateau at 0 °C at the start', temps[0] === 0 && temps[1] === 0);
   expect('temperature never falls while heating', temps.every((t, i) => i === 0 || t >= temps[i - 1] - 0.5));
   expect('the water reaches and holds the boiling point', temps.filter((t) => t >= 99.5).length >= 2);

@@ -25,6 +25,11 @@ export interface SceneCallbacks {
   onLockChange: (locked: boolean) => void;
   /** The device took the GPU context away (memory pressure); the item list still works. */
   onContextLost?: () => void;
+  /** Whether an item may be picked up by dragging it (the workspace asks the engine's affordances). */
+  canDrag?: (id: string) => boolean;
+  /** A dragged item was released over a target (or over nothing). The workspace turns this into the
+   *  same engine actions the action list offers, so a drag can never do what the menu could not. */
+  onDrop?: (id: string, target: Target) => void;
 }
 
 export class LabScene {
@@ -40,6 +45,9 @@ export class LabScene {
   private touchMove = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
   private touchLook = { id: -1, x: 0, y: 0, moved: 0 };
   private mouse = { x: 0, y: 0, inside: false, down: false, dragged: 0 };
+  /** An item being dragged: pending until the pointer moves a few pixels, then it follows the pointer. */
+  private drag: { id: string; x0: number; y0: number; touch: number; active: boolean } | null = null;
+  private dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BENCH_TOP);
   private hands: { right: ReturnType<typeof buildHand>; left: ReturnType<typeof buildHand> };
   private raf = 0; private last = 0;
   private state: LabState | null = null;
@@ -95,6 +103,7 @@ export class LabScene {
     for (let k = 0; k < 9; k++) { const s = new THREE.Mesh(new THREE.TetrahedronGeometry(0.012 + (k % 3) * 0.006), GLASS); s.position.set(Math.cos(k * 2.1) * 0.09, 0.006, Math.sin(k * 1.7) * 0.07); s.rotation.set(k, k * 2, k * 3); this.shards.add(s); }
     this.shards.position.set(0.3, BENCH_TOP, BENCH_Z + 0.1); this.shards.visible = false; this.scene.add(this.shards);
     this.bindInput();
+    (this.renderer.domElement as HTMLCanvasElement & { labProbe?: unknown }).labProbe = { screenPoint: (id: string) => this.screenPoint(id) };
     this.resize();
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
@@ -387,8 +396,9 @@ export class LabScene {
     const wp = node.root.getWorldPosition(new THREE.Vector3()); wp.y += node.info.topY * 0.5;
     const d = wp.sub(this.pos);
     const flat = Math.hypot(d.x, d.z);
-    // Walk up to the item so it fills the view: about arm's length, a little closer on a portrait phone.
-    const stand = this.camera.aspect < 0.8 ? 0.55 : 0.68;
+    // Walk up to the item: about arm's length, so it is large but the neighbouring bench positions stay in
+    // view for dragging (a portrait phone has a narrow field of view, so it stands a little further back).
+    const stand = this.camera.aspect < 0.8 ? 0.72 : 0.68;
     if (flat > stand + 0.1) { const k = (flat - stand) / flat; this.pos.x += d.x * k; this.pos.z += d.z * k; this.clampPos(); }
     const d2 = node.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, node.info.topY * 0.5, 0)).sub(this.pos);
     this.focus = { yaw: Math.atan2(-d2.x, -d2.z), pitch: Math.atan2(d2.y, Math.hypot(d2.x, d2.z)) };
@@ -410,6 +420,7 @@ export class LabScene {
     const blur = () => this.keys.clear(); window.addEventListener('blur', blur);
     el.addEventListener('click', () => {
       if (this.mouse.dragged > 6) return;
+      if (this.mouse.dragged < 0) { this.mouse.dragged = 0; return; } // a drag just ended
       if (document.pointerLockElement === el) { this.cb.onSelect(this.target); return; }
       this.pickAt(this.mouse.x, this.mouse.y); this.cb.onSelect(this.target);
     });
@@ -419,15 +430,23 @@ export class LabScene {
     el.addEventListener('mousemove', (e) => {
       const r = el.getBoundingClientRect(); this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top; this.mouse.inside = true; this.mouseMoved = true; this.wake();
       if (document.pointerLockElement === el) { this.look(e.movementX, e.movementY); return; }
+      if (this.drag) { this.moveDrag(this.mouse.x, this.mouse.y); return; }
       if (this.mouse.down) { this.mouse.dragged += Math.abs(e.movementX) + Math.abs(e.movementY); this.look(e.movementX, e.movementY); }
     });
-    el.addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouse.down = true; this.mouse.dragged = 0; } });
-    window.addEventListener('mouseup', () => { this.mouse.down = false; });
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      const r = el.getBoundingClientRect();
+      if (document.pointerLockElement !== el && this.beginDrag(e.clientX - r.left, e.clientY - r.top, -1)) return;
+      this.mouse.down = true; this.mouse.dragged = 0;
+    });
+    const mouseUp = () => { this.mouse.down = false; if (this.drag && this.drag.touch === -1) { if (this.endDrag()) this.mouse.dragged = -1; } };
+    window.addEventListener('mouseup', mouseUp);
     el.addEventListener('mouseleave', () => { this.mouse.inside = false; });
     el.addEventListener('touchstart', (e) => {
       const r = el.getBoundingClientRect(); this.wake();
       for (const t of Array.from(e.changedTouches)) {
         const x = t.clientX - r.left;
+        if (!this.drag && this.beginDrag(x, t.clientY - r.top, t.identifier)) continue;
         if (x < r.width * 0.4 && this.touchMove.id < 0) this.touchMove = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
         else if (this.touchLook.id < 0) this.touchLook = { id: t.identifier, x: t.clientX, y: t.clientY, moved: 0 };
       }
@@ -435,7 +454,9 @@ export class LabScene {
     }, { passive: false });
     el.addEventListener('touchmove', (e) => {
       this.wake();
+      const r = el.getBoundingClientRect();
       for (const t of Array.from(e.changedTouches)) {
+        if (this.drag && t.identifier === this.drag.touch) { this.moveDrag(t.clientX - r.left, t.clientY - r.top); continue; }
         if (t.identifier === this.touchMove.id) { this.touchMove.dx = t.clientX - this.touchMove.x0; this.touchMove.dy = t.clientY - this.touchMove.y0; }
         if (t.identifier === this.touchLook.id) { const dx = t.clientX - this.touchLook.x, dy = t.clientY - this.touchLook.y; this.touchLook.moved += Math.abs(dx) + Math.abs(dy); this.look(dx * 1.6, dy * 1.6); this.touchLook.x = t.clientX; this.touchLook.y = t.clientY; }
       }
@@ -444,6 +465,11 @@ export class LabScene {
     const end = (e: TouchEvent) => {
       const r = el.getBoundingClientRect();
       for (const t of Array.from(e.changedTouches)) {
+        if (this.drag && t.identifier === this.drag.touch) {
+          const wasTap = !this.drag.active;
+          if (!this.endDrag() && wasTap) { this.pickAt(t.clientX - r.left, t.clientY - r.top); this.cb.onSelect(this.target); }
+          continue;
+        }
         if (t.identifier === this.touchMove.id) this.touchMove = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
         if (t.identifier === this.touchLook.id) {
           if (this.touchLook.moved < 10) { this.pickAt(t.clientX - r.left, t.clientY - r.top); this.cb.onSelect(this.target); }
@@ -453,7 +479,7 @@ export class LabScene {
     };
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
     const ro = new ResizeObserver(() => this.resize()); ro.observe(this.host);
-    this.unbind = () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); document.removeEventListener('pointerlockchange', lockChange); ro.disconnect(); };
+    this.unbind = () => { window.removeEventListener('mouseup', mouseUp); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); document.removeEventListener('pointerlockchange', lockChange); ro.disconnect(); };
   }
   private unbind: () => void = () => {};
 
@@ -474,6 +500,64 @@ export class LabScene {
     const el = this.renderer.domElement;
     const ndc = new THREE.Vector2((x / el.clientWidth) * 2 - 1, -(y / el.clientHeight) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera); this.applyPick();
+  }
+
+  /** The pick target under a screen point, skipping one item (the one being dragged). */
+  private targetAt(x: number, y: number, skip: string | null): Target {
+    const el = this.renderer.domElement;
+    this.raycaster.setFromCamera(new THREE.Vector2((x / el.clientWidth) * 2 - 1, -(y / el.clientHeight) * 2 + 1), this.camera);
+    this.raycaster.far = REACH;
+    for (const h of this.raycaster.intersectObjects(this.pickables, false)) {
+      const p = h.object.userData.pick as Target | undefined; if (!p) continue;
+      if (p.kind === 'instance') {
+        if (p.id === skip) continue;
+        const inst = this.state?.instances[p.id];
+        if (!inst || inst.location.kind === 'hand' || inst.location.kind === 'worn' || inst.location.kind === 'broken') continue;
+      }
+      return p;
+    }
+    return null;
+  }
+
+  private beginDrag(x: number, y: number, touch: number): boolean {
+    if (!this.cb.canDrag || !this.state) return false;
+    const t = this.targetAt(x, y, null);
+    if (t?.kind !== 'instance' || !this.cb.canDrag(t.id)) return false;
+    this.drag = { id: t.id, x0: x, y0: y, touch, active: false }; return true;
+  }
+
+  /** Moves the dragged item under the pointer, lifted above the bench, and highlights the drop target. */
+  private moveDrag(x: number, y: number) {
+    const d = this.drag; if (!d) return;
+    if (!d.active && Math.hypot(x - d.x0, y - d.y0) < 8) return;
+    d.active = true; this.focus = null;
+    const node = this.items.get(d.id); const el = this.renderer.domElement;
+    this.raycaster.setFromCamera(new THREE.Vector2((x / el.clientWidth) * 2 - 1, -(y / el.clientHeight) * 2 + 1), this.camera);
+    const hit = new THREE.Vector3();
+    if (node && this.raycaster.ray.intersectPlane(this.dragPlane, hit) && hit.distanceTo(this.pos) < REACH + 0.5) {
+      node.root.position.set(hit.x, BENCH_TOP + 0.05, Math.max(BENCH_Z - 0.38, Math.min(BENCH_Z + 0.38, hit.z)));
+      if (node.shadow) node.shadow.visible = false;
+    }
+    this.setTarget(this.targetAt(x, y, d.id), null); this.wake();
+  }
+
+  private endDrag(): boolean {
+    const d = this.drag; this.drag = null;
+    if (!d || !d.active) return false;
+    const target = this.target;
+    if (this.state) this.layout(this.state); // back where the engine says it is until the actions run
+    this.cb.onDrop?.(d.id, target); this.wake(); return true;
+  }
+
+  /** Where an item appears in the canvas, in CSS pixels (or null if behind the camera). Read-only:
+   *  exposed on the canvas element as `labProbe` so automated tests can press and drag on real items. */
+  screenPoint(id: string): { x: number; y: number } | null {
+    const n = this.items.get(id); if (!n) return null;
+    this.camera.updateMatrixWorld(); n.proxy.updateWorldMatrix(true, false);
+    const b = new THREE.Box3().setFromObject(n.proxy); const c = b.getCenter(new THREE.Vector3()).project(this.camera);
+    if (c.z > 1) return null;
+    const el = this.renderer.domElement;
+    return { x: (c.x + 1) / 2 * el.clientWidth, y: (1 - c.y) / 2 * el.clientHeight };
   }
 
   private applyPick() {
@@ -539,7 +623,7 @@ export class LabScene {
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
       // Aim: crosshair when pointer-locked, mouse when hovering.
       if (document.pointerLockElement === this.renderer.domElement) { this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera); this.applyPick(); }
-      else if (this.mouse.inside && !this.mouse.down && this.mouseMoved) { this.pickAt(this.mouse.x, this.mouse.y); this.mouseMoved = false; }
+      else if (this.mouse.inside && !this.mouse.down && !this.drag && this.mouseMoved) { this.pickAt(this.mouse.x, this.mouse.y); this.mouseMoved = false; }
       this.animateGestures(dt);
       if (!this.reducedMotion) for (const n of this.items.values()) if (n.bubbles) for (const b of n.bubbles.children) { b.position.y += dt * 0.05; if (b.position.y > n.liquidH) b.position.y = n.info.profile?.[0][1] ?? 0; }
       if (this.highlight) this.highlight.update();

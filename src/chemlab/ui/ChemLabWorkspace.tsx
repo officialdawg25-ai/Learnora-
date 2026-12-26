@@ -146,7 +146,9 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const stateRef = useRef(state); stateRef.current = state;
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
-    const id = ++toastId.current; setToasts((t) => [...t.slice(-3), { id, text, tone }]);
+    // At most two notices on a phone (four on larger screens), so they never bury the 3D view.
+    const keep = window.matchMedia?.('(max-width: 700px)').matches ? 1 : 3;
+    const id = ++toastId.current; setToasts((t) => [...t.filter((x) => x.text !== text).slice(-keep), { id, text, tone }]);
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4200);
   }, []);
 
@@ -156,7 +158,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
     import('../three/LabScene').then(({ LabScene }) => {
       if (!alive || !hostRef.current) return;
       try {
-        scene = new LabScene(hostRef.current, PACK, { onTarget: (t) => setTarget(t), onSelect: (t) => setTarget(t), onLockChange: setLocked, onContextLost: () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the item list and action panel, or leave and resume the attempt to restart the 3D view.') });
+        scene = new LabScene(hostRef.current, PACK, { onTarget: (t) => setTarget(t), onSelect: (t) => setTarget(t), onLockChange: setLocked, canDrag: (id) => dragRef.current.canDrag(id), onDrop: (id, t) => dragRef.current.onDrop(id, t), onContextLost: () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the item list and action panel, or leave and resume the attempt to restart the 3D view.') });
         sceneRef.current = scene; scene.setState(stateRef.current);
       } catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
@@ -176,7 +178,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
     const before = stateRef.current;
     const { state: next, events } = stepLab(PACK, before, action);
     actionsRef.current = [...actionsRef.current, action];
-    setState(next); persist(actionsRef.current);
+    stateRef.current = next; setState(next); persist(actionsRef.current);
     const sc = sceneRef.current;
     if (sc) {
       if (action.type === 'pour' || action.type === 'pipette-deliver' || action.type === 'add-indicator' || action.type === 'transfer-solid') sc.gesture('pour', before.held ?? '');
@@ -200,6 +202,32 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   }, [closeUp, persist, toast]);
 
   const list = useMemo(() => [...affordances(PACK, state, target), ...globalAffordances(state)], [state, target]);
+
+  // Drag and drop in the 3D view. A drop is resolved to the same actions the action list offers:
+  // pick the item up (if it is not already in hand), then place it with the drop target's placing
+  // action (fit, stand on, put into, put down, return). When the target offers no placing action
+  // (for example a beaker dropped on a flask, which means pouring), the item stays in hand and the
+  // target is selected so the learner chooses what to do and how much. Nothing bypasses the engine.
+  const PLACING = ['attach', 'put', 'return'];
+  const dragRef = useRef<{ canDrag: (id: string) => boolean; onDrop: (id: string, t: Target) => void }>({ canDrag: () => false, onDrop: () => {} });
+  dragRef.current.canDrag = (id: string) => {
+    const s = stateRef.current;
+    if (s.held === id) return false;
+    return !s.held && affordances(PACK, s, { kind: 'instance', id }).some((a) => a.id === 'take');
+  };
+  dragRef.current.onDrop = (id: string, t: Target) => {
+    const s0 = stateRef.current; const inst = s0.instances[id]; if (!inst) return;
+    const name = displayName(PACK, inst);
+    if (!t) { toast(`Drop ${name} onto a bench position, the cupboard or another item.`, 'warn'); return; }
+    const take: LabAction = { type: 'take', instance: id };
+    const sim = stepLab(PACK, s0, take);
+    const refusal = sim.events.find((e) => e.kind === 'refused');
+    if (refusal && refusal.kind === 'refused') { toast(refusal.reason, 'error'); return; }
+    const place = affordances(PACK, sim.state, t).find((a) => PLACING.includes(a.id) && !a.amount);
+    dispatch(take);
+    if (place) { dispatch(place.build(0)); setTarget(t); }
+    else { setTarget(t); setPanel('actions'); toast(`You are holding ${name}. Choose what to do with it.`); }
+  };
 
   const choose = useCallback((a: Affordance) => {
     if (a.amount) { setAmountFor(a); setAmount(a.amount.initial); return; }

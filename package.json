@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test \"tests/unit/**/*.test.ts\" && vitest run",
     "check:bundle": "node scripts/check-bundle-budget.mjs",
-    "test:e2e": "node tests/e2e/logo-pieces.cjs && node tests/e2e/mocked-flows.cjs && node tests/e2e/auth-flows.cjs && node tests/e2e/onboarding.cjs && node tests/e2e/intro.cjs && node tests/e2e/landing.cjs && node tests/e2e/educator-verification.cjs && node tests/e2e/chemlab.cjs && node tests/e2e/chemlab-heating.cjs && E2E_PHONE=1 node tests/e2e/chemlab-heating.cjs && node tests/e2e/chemlab-offline.cjs && node tests/e2e/visual-widgets.cjs && node tests/e2e/visual-catalogue.cjs",
+    "test:e2e": "node tests/e2e/logo-pieces.cjs && node tests/e2e/mocked-flows.cjs && node tests/e2e/auth-flows.cjs && node tests/e2e/onboarding.cjs && node tests/e2e/intro.cjs && node tests/e2e/landing.cjs && node tests/e2e/educator-verification.cjs && node tests/e2e/chemlab.cjs && node tests/e2e/chemlab-drag.cjs && node tests/e2e/chemlab-heating.cjs && E2E_PHONE=1 node tests/e2e/chemlab-heating.cjs && node tests/e2e/chemlab-offline.cjs && node tests/e2e/visual-widgets.cjs && node tests/e2e/visual-catalogue.cjs",
     "test:chemlab": "vitest run"
   },
   "dependencies": {
