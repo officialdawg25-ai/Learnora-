@@ -58,10 +58,10 @@ ChemLab is much further along than a generic demo. These parts are kept, and lat
 | 1 | This audit | done |
 | 2 | Visual foundation in the existing renderer | done (see below) |
 | 5 | Heating curve vertical slice (graph, fast data capture, report graph) | done (see below) |
-| 3–4 | Direct manipulation: drag to move, snap to compatible attachment points (same engine actions underneath), rotate to inspect | PROPOSED |
-| 6 | Chemistry expansion on the same systems (filtration and titration already exist; add the qualitative-analysis set) | PROPOSED |
-| 7 | PhysicsLab: separate room, a reusable circuit/optics/mechanics engine on the same deterministic reducer pattern, first experiment a pendulum or Ohm's law | PROPOSED |
-| 9 | Discipline/grade/topic catalogue with verified CAPS references | BLOCKED on curriculum review (people, not code) |
+| 3–4 | Direct manipulation: drag to move, snap to compatible attachment points (same engine actions underneath), rotate to inspect | Drag and drop done (below). Rotate-to-inspect not built. |
+| 6 | Chemistry expansion on the same systems | Correction: the qualitative-analysis set (anion tests with silver nitrate and barium chloride on an unknown) already exists as CL-06, so nothing was duplicated. New experiments (for example cation or flame tests) need new reaction models and science review: PROPOSED. |
+| 7 | PhysicsLab: separate room, deterministic engine on the ChemLab pattern, first experiment | Done for the simple pendulum (PL-01), as practice only (below). |
+| 9 | Discipline/grade/topic catalogue with verified CAPS references | Catalogue built, showing the draft grades and topics, each marked awaiting verification (below). Verified CAPS references: BLOCKED on review by subject educators. |
 | 11 | Low-end Android profiling | BLOCKED here: no device or emulator in this environment |
 
 ## Stage 2 and 5 results (26 December 2026)
@@ -108,9 +108,21 @@ It runs in `npm run test:e2e`, both sizes.
 
 | Item | Status |
 |---|---|
-| Drag-to-move, snap and rotate-to-inspect manipulation | PROPOSED |
-| PhysicsLab | PROPOSED (not started) |
-| Catalogue with verified CAPS references | BLOCKED on curriculum review |
+| Rotate-to-inspect | PROPOSED |
+| Verified CAPS references | BLOCKED on curriculum review |
 | Frame rate and memory on a low-end Android phone | BLOCKED here: tested in headless Chromium with software WebGL only, no device |
 | Offline in the Android app | Not claimed: verified in the browser only |
-| Several toasts can stack over the 3D view on a phone during fast recording | VERIFIED as a remaining annoyance; not yet changed |
+| Several toasts can stack over the 3D view on a phone during fast recording | Fixed: at most two on a phone (tested) |
+
+## Stages 3–4, 7 and 9 results (26 December 2026)
+
+| Item | What was built | Status |
+|---|---|---|
+| Drag and drop (ChemLab) | Press an item in the 3D view and drag it onto another item, a bench position or the cupboard, with a mouse or by touch. A drop becomes the same engine actions the action list offers (take, then fit / stand on / put down / return), so it is in the action log, replays, and is server-verifiable. When the target offers no placing action (a beaker dropped on a flask means pouring), the item stays in hand and the target is selected so the learner chooses what to do and how much. | VERIFIED: `tests/e2e/chemlab-drag.cjs`, real mouse and touch events, desktop and phone |
+| Phone notices | At most two notices over the 3D view on a phone, four on larger screens; a repeated notice replaces itself. | VERIFIED (e2e) |
+| PhysicsLab engine | `src/physicslab/engine/pendulum.ts`: a seeded, deterministic reducer. The finite-amplitude period series is tested against the exact elliptic-integral value up to 40°. It models light damping. Readings keep true and displayed values: metre rule (1 mm), calipers (0.1 mm), protractor (1°), and a hand stopwatch with human reaction time (σ ≈ 0.07 s per timing, tested over 400 seeds). | VERIFIED (17 unit tests) |
+| PhysicsLab room | A separate 3D room with its own look: sage walls, timber floor and bench, chalkboard, physics kit on a shelf. It holds a retort stand with a split-cork clamp, string and brass bob, metre rule, protractor, calipers and stopwatch. The swing is animated from the engine's period; readings come from the engine only. It keeps ChemLab's phone safeguards (on-demand drawing, resolution caps, context-loss fallback). | VERIFIED (screenshots); frame rate on a phone not measured |
+| PL-01 experiment | Actions, a hinted Guide, and a Notebook separating learner readings from calculated T and T². The T²-against-L graph has a best-fit line through the origin, labelled as calculated. g is checked against the learner's own data, with an automatic technique rubric: range of lengths, 10 oscillations, small angle, radius added. | VERIFIED: `tests/e2e/physicslab.cjs`, desktop and phone, with g computed independently by the test from the recorded values |
+| PhysicsLab limits | Practice only: attempts are saved on the device. They are not sent to a teacher, not verified by the server (no new tables or Edge Function were added), and not mapped to CAPS. The app states this on the home page, the brief and the report. | VERIFIED (e2e checks the wording) |
+| Catalogue | On the ChemLab home: all 9 ChemLab experiments and PL-01, sorted by draft grade. Grades and topics appear exactly as drafted in the content files, every row is marked "Awaiting verification" or "Not yet mapped", and the cards say "(draft)". | VERIFIED (e2e, axe) |
+| Shared three.js | three.js is one named chunk (`three3d`, 123 kB gzip), shared by both rooms. ChemLab's 3D download is unchanged: 137.7 kB, was 137.1 kB. PhysicsLab adds 14 kB. | VERIFIED (`npm run check:bundle`) |

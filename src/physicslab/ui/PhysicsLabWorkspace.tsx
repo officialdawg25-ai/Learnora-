@@ -4,6 +4,7 @@ import { ANGLE_RANGE, BOB_DIAMETER_M, DATA_KEYS, LENGTH_RANGE, PL_ENGINE_VERSION
 import { PL01, PL01_STEPS, checkG, completePairs, pairs, pendulumGraph, pendulumRubric } from '../learning/analysis';
 import { loadPAttempt, newPSeed, savePAttempt, type PAttempt } from '../learning/store';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
+import { PHYSICS_ROWS, ScienceCatalogue } from '../../science/ScienceCatalogue';
 import type { PendulumScene } from '../three/PendulumScene';
 import '../../chemlab/ui/chemlab.css';
 import './physicslab.css';
@@ -35,7 +36,8 @@ export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
         <span className="cl-card-foot">{saved ? (saved.submittedAt ? 'Report written' : `In progress · ${saved.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
       </button>
     </div>
-    <p className="tiny">More physics experiments are planned; only the pendulum is available now.</p>
+    <p className="tiny">More physics experiments are planned; only the pendulum is available now. Chemistry experiments are in ChemLab, where the full catalogue is listed.</p>
+    <ScienceCatalogue rows={PHYSICS_ROWS} />
   </section>;
   if (phase === 'brief') return <section className="cl-page pl-page">
     <button className="text-button" onClick={() => setPhase('home')}><ArrowLeft size={14} /> All experiments</button>

@@ -38,6 +38,16 @@ Visual foundation and the heating-curve vertical slice. Changes:
 
 Details and statuses are in `docs/science-labs/00-audit.md`. The acceptance test is `tests/e2e/chemlab-heating.cjs`.
 
+## Science Labs stages 3–4, 7 and 9 (26 December 2026)
+
+Added:
+- drag-and-drop assembly through the same engine actions;
+- a cap on notices on phones;
+- PhysicsLab with the simple pendulum (PL-01): practice only, stored on the device;
+- the Science Labs catalogue with draft curriculum links, all awaiting verification.
+
+Details are in `docs/science-labs/00-audit.md`.
+
 ## Live state (21 December 2026)
 
 - **Database:** the ChemLab foundation migration is applied to the live Supabase project: 9 tables, all with row-level security, and no direct client writes. Its three feature codes are granted to no plan. The security advisor reports no ChemLab table without a policy.

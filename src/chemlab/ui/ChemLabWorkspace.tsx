@@ -14,6 +14,7 @@ import { MeniscusCloseUp } from './MeniscusCloseUp';
 import { DataGraph } from './DataGraph';
 import { graphFor, suggestRecord, type RecordSuggestion } from '../learning/graphs';
 import type { LabScene } from '../three/LabScene';
+import { PHYSICS_ROWS, ScienceCatalogue, type CatalogueRow } from '../../science/ScienceCatalogue';
 import './chemlab.css';
 
 type Phase = 'choose' | 'brief' | 'lab' | 'report';
@@ -83,11 +84,12 @@ function Chooser({ saved, assignments, onPick, onAssignment }: { saved: Record<s
     </div><h2 className="cl-subhead">Practise on your own</h2></>}
     <div className="cl-cards">
       {GUIDED.map((id) => { const e = EXPERIMENTS[id]; const s = saved[id]; return <button key={id} className="cl-card" onClick={() => onPick(id)}>
-        <span className="cl-card-tag">{e.mode === 'guided' ? `Guided · Grade ${e.curriculum.grade}` : 'Explore'}</span>
+        <span className="cl-card-tag">{e.mode === 'guided' ? `Guided · Grade ${e.curriculum.grade} (draft)` : 'Explore'}</span>
         <strong>{e.title}</strong><span className="cl-card-aim">{e.aim}</span>
         <span className="cl-card-foot">{s ? (s.submittedAt ? 'Submitted' : `In progress · ${s.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
       </button>; })}
     </div>
+    <ScienceCatalogue rows={[...GUIDED.map((id): CatalogueRow => { const e = EXPERIMENTS[id]; return { id, lab: 'ChemLab', discipline: 'Chemistry', title: e.title, grade: e.curriculum.grade, topic: e.curriculum.topic, status: 'awaiting_verification' }; }), ...PHYSICS_ROWS]} />
   </section>;
 }
 

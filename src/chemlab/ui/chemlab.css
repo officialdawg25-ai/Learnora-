@@ -117,3 +117,10 @@
 
 .cl-graph svg .fit { stroke: #b5532b; stroke-width: 1.6; stroke-dasharray: 5 4; fill: none; }
 .cl-graph-key i.dash { background: none; border-top: 2px dashed #b5532b; border-radius: 0; height: 0; width: 18px; align-self: center; }
+
+/* Science Labs catalogue (shared by ChemLab and PhysicsLab). */
+.sci-catalogue { margin-top: 28px; }
+.sci-scroll { overflow-x: auto; }
+.sci-table { width: 100%; border-collapse: collapse; font: 13px Arial, Helvetica, sans-serif; }
+.sci-table th, .sci-table td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #dfe3e6; vertical-align: top; }
+.sci-table th { font-weight: 700; color: #2b333c; background: #f3f5f6; }
