@@ -7,7 +7,10 @@ import { solvePH, mixedColour, type AcidBaseMixture, type Colour, type Indicator
 import type { ApparatusFinding, EngineEvent, EquipmentDef, HazardEvent, Instance, LabAction, LabState, Measurement, SoluteDef, SubstanceDef, VesselState } from './types.ts';
 import { GAS, PRECIPITATE_INFO, RATE, THERMAL, adiabaticTemp, boylePressure, carbonateRate, electrodePotential, equilibrate, mixTemperature, molarVolumeL, precipitate, relax, thermalStep } from './physics.ts';
 
-export const ENGINE_VERSION = 'chemlab-engine/0.2.1';
+// Stays 0.2.0 until the chemlab-attempt Edge Function is redeployed: the state hash includes this
+// string, so a client ahead of the server would fail every verification. The one change since 0.2.0
+// (pouring crushed ice is refused) is on a path the UI no longer offers.
+export const ENGINE_VERSION = 'chemlab-engine/0.2.0';
 
 export interface Pack {
   version: string;

@@ -34,7 +34,7 @@ Visual foundation and the heating-curve vertical slice. Changes:
 - rebuilt hands;
 - live graphs from recorded data;
 - one-tap recording;
-- an engine fix for pouring ice (engine 0.2.1).
+- an engine fix for pouring ice (engine version kept at 0.2.0 until the Edge Function is redeployed).
 
 Details and statuses are in `docs/science-labs/00-audit.md`. The acceptance test is `tests/e2e/chemlab-heating.cjs`.
 

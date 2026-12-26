@@ -83,7 +83,7 @@ ChemLab is much further along than a generic demo. These parts are kept, and lat
 | One-tap recording: after a reading, a card offers "Record as …", pre-selecting the empty time slot nearest the running stopwatch. The learner can pick another slot. Nothing is recorded without that tap. | VERIFIED (e2e) |
 | A "Wait 30 s" action. One reading cycle is now Wait 30 s → stir → read → record (4 taps instead of about 8). | VERIFIED (e2e) |
 | Long time series in the Notebook show recorded slots plus the next two, with "Show all time slots". | VERIFIED (e2e) |
-| Engine fix: pouring from the crushed-ice jar used to deliver room-temperature liquid water. It is now refused ("scoop it"), and the pour action is no longer offered for ice or metal. Engine version 0.2.1; server copy synced. | VERIFIED (unit test) |
+| Engine fix: pouring from the crushed-ice jar used to deliver room-temperature liquid water. It is now refused ("scoop it"), and the pour action is no longer offered for ice or metal. The server copy is synced but not yet deployed (CI has no SUPABASE_ACCESS_TOKEN). The engine version stays 0.2.0, because the state hash includes it: a bump before the function is redeployed would fail every verification. | VERIFIED (unit test) |
 | Guide fix: the "switch the hotplate on" step stayed ticked only while the hotplate was on, so switching off at the end (the next step) unticked it. It now stays done once it happened. | VERIFIED (e2e) |
 
 ### End-to-end acceptance test
