@@ -33,7 +33,7 @@ async function run(b, phone) {
   // Catalogue on the ChemLab home: every experiment of both labs, each with an honest curriculum status.
   await p.getByRole('button', { name: 'ChemLab', exact: true }).first().click(); await p.waitForTimeout(1200);
   const rows = await p.locator('.sci-table tbody tr').allInnerTexts();
-  expect(`${tag}: catalogue lists 9 ChemLab and 1 PhysicsLab experiments`, rows.length === 10 && rows.filter((r) => /PhysicsLab/.test(r)).length === 1);
+  expect(`${tag}: catalogue lists 9 ChemLab and 3 PhysicsLab experiments`, rows.length === 12 && rows.filter((r) => /PhysicsLab/.test(r)).length === 3);
   expect(`${tag}: no catalogue row claims a verified CAPS link`, rows.every((r) => /Awaiting verification|Not yet mapped/.test(r)));
   await axe('ChemLab home with catalogue');
   if (phone) { await p.getByRole('button', { name: 'Open menu' }).click(); await p.waitForTimeout(400); }

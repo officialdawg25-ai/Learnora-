@@ -1,0 +1,145 @@
+// PhysicsLab PL-02 (Hooke's law) and PL-03 (Ohm's law), each run through the real UI at desktop and
+// phone size with Supabase mocked. Readings come from the engines; the test records them with the quick
+// record, computes k and R itself (least squares through the origin) from the recorded values, and
+// checks the app agrees. It also wires an ammeter across the resistor on purpose to check the fuse.
+const { chromium } = require('playwright');
+const BASE = process.env.E2E_BASE_URL || 'http://localhost:4173/';
+const SHOTS = process.env.E2E_SHOTS || '';
+const AXE = require.resolve('axe-core/axe.min.js');
+let failed = 0; const expect = (name, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + name); if (!ok) failed++; };
+const UID = '11111111-1111-4111-8111-111111111111';
+const session = { access_token: 'x.' + Buffer.from(JSON.stringify({ sub: UID, exp: 4102444800, role: 'authenticated' })).toString('base64url') + '.y', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'r', user: { id: UID, email: 'learner@test.invalid', user_metadata: { display_name: 'Test Learner', onboarding: { version: 1, completed_at: '2026-01-01T00:00:00Z' } }, app_metadata: {}, aud: 'authenticated', created_at: '2026-01-01T00:00:00Z' } };
+const fit = (pts) => pts.reduce((a, p) => a + p.x * p.y, 0) / pts.reduce((a, p) => a + p.x * p.x, 0);
+
+async function open(b, phone) {
+  const ctx = await b.newContext(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('dialog', (d) => d.accept());
+  await p.addInitScript(([s]) => { localStorage.setItem('sb-e2etest-auth-token', JSON.stringify(s)); sessionStorage.setItem('learnora-intro-seen', '1'); }, [session]);
+  await p.route('**/*.supabase.co/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const j = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    if (path.includes('/auth/v1/user')) return j(session.user);
+    if (path.endsWith('/user_roles')) return j([{ role: 'learner', status: 'active' }]);
+    if (path.endsWith('/rpc/my_entitlements')) return j({ plans: ['learner_free'], features: {} });
+    return j(route.request().headers()['accept']?.includes('vnd.pgrst.object') ? null : []);
+  });
+  await p.goto(BASE, { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
+  if (phone) { await p.getByRole('button', { name: 'Open menu' }).click(); await p.waitForTimeout(400); }
+  await p.getByRole('button', { name: 'PhysicsLab', exact: true }).first().click(); await p.waitForTimeout(1000);
+  const panel = p.locator('.cl-panel');
+  const h = {
+    p, ctx, errors, panel,
+    act: async (re) => { const btn = panel.locator('.cl-actions button').filter({ hasText: re }).first(); if (!(await btn.count())) throw new Error('no action ' + re); await btn.click(); await p.waitForTimeout(120); },
+    amount: async (v) => { const d = p.locator('.cl-dialog'); await d.locator('input[type=number]').fill(String(v)); await d.getByRole('button', { name: 'Do it' }).click(); await p.waitForTimeout(120); },
+    quick: async () => { const q = panel.locator('.cl-quick'); const summary = await q.locator('b').innerText(); await q.locator('button').first().click(); await p.waitForTimeout(120); return summary; },
+    toasts: async () => (await p.locator('.cl-toast').allInnerTexts()).join(' | '),
+    tab: async (re) => { await panel.getByRole('tab', { name: re }).click(); await p.waitForTimeout(150); },
+    axe: async (label, tag) => {
+      await p.addScriptTag({ path: AXE });
+      const v = await p.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.flatMap((x) => x.nodes.map((n) => `${x.id}: ${n.target.join(' ')}`)));
+      expect(`${tag}: accessibility (WCAG 2 AA): ${label}`, v.length === 0); if (v.length) console.log('  ' + v.slice(0, 8).join('\n  '));
+    },
+  };
+  return h;
+}
+
+async function enter(h, cardRe) {
+  await h.p.getByRole('button', { name: cardRe }).click(); await h.p.waitForTimeout(300);
+  await h.p.getByRole('button', { name: 'Enter the laboratory' }).click();
+  await h.p.waitForSelector('.pl-lab'); await h.p.waitForTimeout(2500);
+}
+
+async function report(h, tag, label, value, shot) {
+  await h.tab(/Guide/);
+  expect(`${tag}: guide ticks off every step`, (await h.panel.locator('.cl-steps li.done').count()) === (await h.panel.locator('.cl-steps li').count()));
+  await h.tab(/Actions/);
+  await h.p.getByRole('button', { name: 'Write up results' }).click(); await h.p.waitForTimeout(500);
+  await h.p.getByLabel(label).fill(value); await h.p.waitForTimeout(200);
+  const rep = await h.p.innerText('main');
+  expect(`${tag}: app agrees with the test's value ("Correct from your data")`, /Correct from your data/.test(rep));
+  const marks = [...rep.matchAll(/(\d)\/(\d) /g)].map((m) => [Number(m[1]), Number(m[2])]);
+  expect(`${tag}: technique rubric fully met for careful work`, marks.length >= 4 && marks.every(([a, b]) => a === b)); if (!marks.every(([a, b]) => a === b)) console.log(rep.slice(rep.indexOf('Technique'), rep.indexOf('Conclusion')));
+  await h.p.locator('.cl-conclusion').fill('The graph is a straight line through the origin, so the relationship is proportional within the range tested.');
+  await h.p.getByRole('button', { name: 'Save report' }).click(); await h.p.waitForTimeout(600);
+  expect(`${tag}: saved, with an honest practice status`, /Saved on this device\. PhysicsLab reports are practice/.test(await h.p.innerText('main')));
+  if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/${shot}-report.png`, fullPage: true });
+  await h.axe('report', tag);
+  await h.p.getByRole('button', { name: 'Back to PhysicsLab' }).click(); await h.p.waitForTimeout(600);
+}
+
+async function hooke(b, phone) {
+  const tag = `${phone ? 'phone' : 'desktop'} PL-02`;
+  const h = await open(b, phone);
+  const home = await h.p.innerText('main');
+  expect(`${tag}: home lists all three physics experiments`, /simple pendulum/.test(home) && /Hooke’s law/.test(home) && /Ohm’s law/.test(home));
+  await enter(h, /Hooke’s law/);
+  expect(`${tag}: 3D spring rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
+  const rows = [];
+  const take = async () => { const s = await h.quick(); const m = s.match(/Load (\d+) g · pointer ([\d.]+) m/); rows.push({ g: Number(m[1]), r: Number(m[2]) }); };
+  await h.act(/Read the pointer/); await take();
+  await h.act(/Hang the 50 g mass hanger/);
+  expect(`${tag}: the hanger bounces until it is steadied`, /bouncing/.test(await h.p.locator('.cl-aim').innerText()));
+  await h.act(/Steady the hanger/); await h.act(/Read the pointer/); await take();
+  for (let i = 0; i < 6; i++) { await h.act(/Add a 50 g slotted mass/); await h.act(/Steady the hanger/); await h.act(/Read the pointer/); await take(); }
+  if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/pl02-${phone ? 'phone' : 'desktop'}-lab.png` });
+  for (let i = 0; i < 6; i++) await h.act(/Remove a 50 g slotted mass/);
+  await h.act(/Lift the hanger off/); await h.act(/Steady the hanger/); await h.act(/Read the pointer/);
+  // Read it from the notebook's list of instrument readings (newest first): notices expire after a few seconds.
+  await h.tab(/Notebook/);
+  const back = Number((await h.panel.locator('.pl-readings li').first().innerText()).match(/pointer reads ([\d.]+) m/)?.[1]);
+  await h.tab(/Actions/);
+  console.log(`  unloaded again: ${back} m (first zero reading ${rows[0].r} m)`);
+  expect(`${tag}: within the elastic limit the spring returns to its zero reading (±2 mm)`, Math.abs(back - rows[0].r) <= 0.002);
+  console.log('  rows:', rows.map((q) => `${q.g} g → ${q.r} m`).join('; '));
+  const k = fit(rows.map((q) => ({ x: q.r - rows[0].r, y: (q.g / 1000) * 9.81 })));
+  expect(`${tag}: k from the data is within the spring batch range 22–28 N/m (${k.toFixed(2)})`, k > 21.5 && k < 28.5);
+  await h.tab(/Notebook/);
+  expect(`${tag}: graph plots the 8 recorded rows`, (await h.panel.locator('.cl-graph circle').count()) === 8);
+  expect(`${tag}: graph shows a labelled calculated best-fit line`, (await h.panel.locator('.cl-graph line.fit').count()) === 1 && /calculated from your points/.test(await h.panel.locator('.cl-graph').innerText()));
+  expect(`${tag}: calculated columns labelled`, (await h.panel.locator('.pl-table th small').allInnerTexts()).filter((x) => x === 'calculated').length === 2);
+  if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/pl02-${phone ? 'phone' : 'desktop'}-notebook.png` });
+  await h.axe('lab with notebook', tag);
+  await report(h, tag, /k from your graph/, k.toFixed(2), `pl02-${phone ? 'phone' : 'desktop'}`);
+  expect(`${tag}: no page errors`, h.errors.length === 0); if (h.errors.length) console.log(h.errors.join('\n'));
+  await h.ctx.close();
+}
+
+async function ohm(b, phone) {
+  const tag = `${phone ? 'phone' : 'desktop'} PL-03`;
+  const h = await open(b, phone);
+  await enter(h, /Ohm’s law/);
+  expect(`${tag}: 3D circuit rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
+  const pairs = [];
+  const take = async () => { const s = await h.quick(); const m = s.match(/Voltmeter ([\d.]+) V · ammeter ([\d.]+) mA/); pairs.push({ V: Number(m[1]), mA: Number(m[2]) }); };
+  await h.act(/Connect the ammeter in series/); await h.act(/Connect the voltmeter in parallel/);
+  await h.act(/Set the supply voltage/); await h.amount(1); await h.act(/Switch on/);
+  await h.act(/Read both meters/); await take();
+  for (const v of [2, 3, 4, 5, 6]) { await h.act(/Set the supply voltage/); await h.amount(v); await h.act(/Read both meters/); await take(); }
+  if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/pl03-${phone ? 'phone' : 'desktop'}-lab.png` });
+  await h.act(/Switch off/);
+  console.log('  pairs:', pairs.map((q) => `${q.V} V, ${q.mA} mA`).join('; '));
+  const R = fit(pairs.map((q) => ({ x: q.mA / 1000, y: q.V })));
+  expect(`${tag}: R from the data is within the resistor's 100 Ω ±5 % band, allowing meter error (${R.toFixed(1)} Ω)`, R > 93.5 && R < 106.5);
+  // A deliberate mistake: an ammeter wired across the resistor blows its fuse.
+  await h.act(/Connect the ammeter in parallel/); await h.act(/Switch on/);
+  expect(`${tag}: an ammeter across the resistor blows its fuse`, /fuse blew/.test(await h.toasts()) && /fuse blown/.test(await h.p.locator('.cl-aim').innerText()));
+  await h.act(/Switch off/); await h.act(/Replace the ammeter fuse/); await h.act(/Connect the ammeter in series/);
+  expect(`${tag}: fuse replaced and circuit restored`, !/fuse blown/.test(await h.p.locator('.cl-aim').innerText()) && /ammeter in series, voltmeter in parallel/.test(await h.p.locator('.cl-aim').innerText()));
+  await h.tab(/Notebook/);
+  expect(`${tag}: graph plots the 6 recorded pairs`, (await h.panel.locator('.cl-graph circle').count()) === 6);
+  expect(`${tag}: graph shows a labelled calculated best-fit line`, (await h.panel.locator('.cl-graph line.fit').count()) === 1);
+  await h.axe('lab with notebook', tag);
+  await report(h, tag, /R from your graph/, R.toFixed(1), `pl03-${phone ? 'phone' : 'desktop'}`);
+  const home = await h.p.innerText('main');
+  expect(`${tag}: home keeps the report as written`, /Report written/.test(home));
+  expect(`${tag}: no page errors`, h.errors.length === 0); if (h.errors.length) console.log(h.errors.join('\n'));
+  await h.ctx.close();
+}
+
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  await hooke(b, false); await ohm(b, false); await hooke(b, true); await ohm(b, true);
+  await b.close();
+  if (failed) { console.log(failed + ' failed'); process.exit(1); }
+  console.log('all PhysicsLab PL-02/PL-03 e2e checks passed');
+})().catch((e) => { console.error(e); process.exit(1); });

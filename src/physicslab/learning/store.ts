@@ -3,8 +3,9 @@
 
 import type { PAction } from '../engine/pendulum';
 
-export interface PAttempt {
-  experimentId: 'PL-01'; seed: number; actions: PAction[]; engineVersion: string;
+export interface PAttempt<A = PAction> {
+  experimentId: 'PL-01' | 'PL-02' | 'PL-03'; seed: number; actions: A[]; engineVersion: string;
+  /** The learner's answer from the graph: g for PL-01, k for PL-02, R for PL-03 (field kept as g for stored PL-01 attempts). */
   g: number | null; conclusion: string; hints: Record<string, number>;
   startedAt: string; savedAt: string; submittedAt?: string;
 }
@@ -33,10 +34,10 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 
 const key = (userId: string, id: string) => `${userId}:${id}`;
 
-export async function loadPAttempt(userId: string, id: string): Promise<PAttempt | null> {
-  try { return (await tx<PAttempt | undefined>('readonly', (s) => s.get(key(userId, id)) as IDBRequest<PAttempt | undefined>)) ?? null; } catch { return null; }
+export async function loadPAttempt<A = PAction>(userId: string, id: string): Promise<PAttempt<A> | null> {
+  try { return (await tx<PAttempt<A> | undefined>('readonly', (s) => s.get(key(userId, id)) as IDBRequest<PAttempt<A> | undefined>)) ?? null; } catch { return null; }
 }
-export async function savePAttempt(userId: string, a: PAttempt): Promise<boolean> {
+export async function savePAttempt<A>(userId: string, a: PAttempt<A>): Promise<boolean> {
   try { await tx('readwrite', (s) => s.put(a, key(userId, a.experimentId))); return true; } catch { return false; }
 }
 export function newPSeed(): number { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; }

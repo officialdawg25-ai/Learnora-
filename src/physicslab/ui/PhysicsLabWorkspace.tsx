@@ -5,6 +5,10 @@ import { PL01, PL01_STEPS, checkG, completePairs, pairs, pendulumGraph, pendulum
 import { loadPAttempt, newPSeed, savePAttempt, type PAttempt } from '../learning/store';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { PHYSICS_ROWS, ScienceCatalogue } from '../../science/ScienceCatalogue';
+import type { AnyLinearExperiment } from '../learning/experiment';
+import { HOOKE } from '../learning/hooke';
+import { OHM } from '../learning/ohm';
+import { LinearLab, LinearReport } from './LinearLab';
 import type { PendulumScene } from '../three/PendulumScene';
 import '../../chemlab/ui/chemlab.css';
 import './physicslab.css';
@@ -12,50 +16,61 @@ import './physicslab.css';
 type Phase = 'home' | 'brief' | 'lab' | 'report';
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 
-const PracticeNotice = () => <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content. PhysicsLab attempts are practice: they are saved on this device only, are not yet sent to a teacher or checked by the server, and the experiment is not yet mapped to a CAPS grade or topic (awaiting review by a physical sciences educator).</p>;
+const PracticeNotice = () => <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content. PhysicsLab attempts are practice: they are saved on this device only, are not yet sent to a teacher or checked by the server, and the experiments are not yet mapped to a CAPS grade or topic (awaiting review by a physical sciences educator).</p>;
+
+type ExpId = 'PL-01' | 'PL-02' | 'PL-03';
+const LINEAR: Record<'PL-02' | 'PL-03', AnyLinearExperiment> = { 'PL-02': HOOKE, 'PL-03': OHM };
+const META: Record<ExpId, { tag: string; title: string; aim: string; objectives: readonly string[]; background: readonly string[]; safety: readonly string[]; note: string; engineVersion: string }> = {
+  'PL-01': { tag: 'Mechanics', title: PL01.title, aim: PL01.aim, objectives: PL01.objectives, background: PL01.background, safety: PL01.safety, note: PL01.curriculum.note, engineVersion: PL_ENGINE_VERSION },
+  'PL-02': { tag: HOOKE.tag, title: HOOKE.title, aim: HOOKE.aim, objectives: HOOKE.objectives, background: HOOKE.background, safety: HOOKE.safety, note: HOOKE.curriculumNote, engineVersion: HOOKE.engineVersion },
+  'PL-03': { tag: OHM.tag, title: OHM.title, aim: OHM.aim, objectives: OHM.objectives, background: OHM.background, safety: OHM.safety, note: OHM.curriculumNote, engineVersion: OHM.engineVersion },
+};
+const IDS: ExpId[] = ['PL-01', 'PL-02', 'PL-03'];
 
 export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
   const [phase, setPhase] = useState<Phase>('home');
-  const [saved, setSaved] = useState<PAttempt | null | undefined>(undefined);
-  const [attempt, setAttempt] = useState<PAttempt | null>(null);
-  useEffect(() => { void loadPAttempt(userId, 'PL-01').then(setSaved); }, [userId, phase]);
+  const [active, setActive] = useState<ExpId>('PL-01');
+  const [saved, setSaved] = useState<Partial<Record<ExpId, PAttempt<unknown> | null>>>({});
+  const [attempt, setAttempt] = useState<PAttempt<unknown> | null>(null);
+  useEffect(() => { void Promise.all(IDS.map((id) => loadPAttempt<unknown>(userId, id))).then((all) => setSaved(Object.fromEntries(IDS.map((id, i) => [id, all[i]])))); }, [userId, phase]);
+  const meta = META[active]; const mine = saved[active] ?? null;
   const start = async (resume: boolean) => {
     const now = new Date().toISOString();
-    const a: PAttempt = resume && saved && !saved.submittedAt ? saved : { experimentId: 'PL-01', seed: newPSeed(), actions: [], engineVersion: PL_ENGINE_VERSION, g: null, conclusion: '', hints: {}, startedAt: now, savedAt: now };
+    const a: PAttempt<unknown> = resume && mine && !mine.submittedAt ? mine : { experimentId: active, seed: newPSeed(), actions: [], engineVersion: meta.engineVersion, g: null, conclusion: '', hints: {}, startedAt: now, savedAt: now };
     await savePAttempt(userId, a); setAttempt(a); setPhase('lab');
   };
   if (phase === 'home') return <section className="cl-page pl-page">
     <p className="eyebrow"><span className="eyebrow-line" />LEARNORA PHYSICSLAB</p>
     <h1 className="cl-title">Virtual physics laboratory</h1>
-    <p className="cl-lede">Set up real apparatus, take your own measurements, and find physical laws from your data. Every reading comes from the physics engine, including your reaction time on the stopwatch.</p>
+    <p className="cl-lede">Set up real apparatus, take your own measurements, and find physical laws from your data. Every reading comes from the physics engine, including your reaction time on the stopwatch and the calibration of each meter.</p>
     <PracticeNotice />
-    <div className="cl-cards">
-      <button className="cl-card" onClick={() => setPhase('brief')}>
-        <span className="cl-card-tag">Mechanics · Practice</span>
-        <strong>{PL01.title}</strong><span className="cl-card-aim">{PL01.aim}</span>
-        <span className="cl-card-foot">{saved ? (saved.submittedAt ? 'Report written' : `In progress · ${saved.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
-      </button>
-    </div>
-    <p className="tiny">More physics experiments are planned; only the pendulum is available now. Chemistry experiments are in ChemLab, where the full catalogue is listed.</p>
+    <div className="cl-cards">{IDS.map((id) => { const m = META[id]; const sv = saved[id]; return <button key={id} className="cl-card" onClick={() => { setActive(id); setPhase('brief'); }}>
+      <span className="cl-card-tag">{m.tag} · Practice</span>
+      <strong>{m.title}</strong><span className="cl-card-aim">{m.aim}</span>
+      <span className="cl-card-foot">{sv ? (sv.submittedAt ? 'Report written' : `In progress · ${sv.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
+    </button>; })}</div>
+    <p className="tiny">Chemistry experiments are in ChemLab, where the full Science Labs catalogue is listed.</p>
     <ScienceCatalogue rows={PHYSICS_ROWS} />
   </section>;
   if (phase === 'brief') return <section className="cl-page pl-page">
     <button className="text-button" onClick={() => setPhase('home')}><ArrowLeft size={14} /> All experiments</button>
-    <h1 className="cl-title">{PL01.title}</h1><p className="cl-lede">{PL01.aim}</p>
+    <h1 className="cl-title">{meta.title}</h1><p className="cl-lede">{meta.aim}</p>
     <PracticeNotice />
     <div className="cl-brief-grid">
-      <div><h2>Objectives</h2><ul>{PL01.objectives.map((o) => <li key={o}>{o}</li>)}</ul><h2>Background</h2><ul>{PL01.background.map((o) => <li key={o}>{o}</li>)}</ul></div>
-      <div><h2>Safety</h2><ul className="cl-safety">{PL01.safety.map((o) => <li key={o}>{o}</li>)}</ul>
+      <div><h2>Objectives</h2><ul>{meta.objectives.map((o) => <li key={o}>{o}</li>)}</ul><h2>Background</h2><ul>{meta.background.map((o) => <li key={o}>{o}</li>)}</ul></div>
+      <div><h2>Safety</h2><ul className="cl-safety">{meta.safety.map((o) => <li key={o}>{o}</li>)}</ul>
         <h2>Controls</h2><ul className="cl-controls"><li><b>Look:</b> drag across the view.</li><li><b>Act:</b> use the action panel. Everything works without the 3D view.</li><li><b>Notebook:</b> your raw readings cannot be overwritten; record a correction instead.</li></ul>
-        <p className="tiny">Curriculum: {PL01.curriculum.note}</p></div>
+        <p className="tiny">Curriculum: {meta.note}</p></div>
     </div>
     <div className="cl-actions-row">
-      {saved && !saved.submittedAt && <button className="button button-dark" onClick={() => void start(true)}>Resume attempt</button>}
-      <button className={`button ${saved && !saved.submittedAt ? '' : 'button-dark'}`} onClick={() => void start(false)}>{saved ? 'Start a new attempt' : 'Enter the laboratory'}</button>
+      {mine && !mine.submittedAt && <button className="button button-dark" onClick={() => void start(true)}>Resume attempt</button>}
+      <button className={`button ${mine && !mine.submittedAt ? '' : 'button-dark'}`} onClick={() => void start(false)}>{mine ? 'Start a new attempt' : 'Enter the laboratory'}</button>
     </div>
   </section>;
-  if (phase === 'lab' && attempt) return <PendulumLab userId={userId} attempt={attempt} onExit={() => setPhase('home')} onReport={(a) => { setAttempt(a); setPhase('report'); }} />;
-  if (phase === 'report' && attempt) return <PendulumReport userId={userId} attempt={attempt} onBack={() => setPhase('lab')} onDone={() => setPhase('home')} />;
+  if (phase === 'lab' && attempt && active !== 'PL-01') return <LinearLab exp={LINEAR[active]} userId={userId} attempt={attempt} onExit={() => setPhase('home')} onReport={(a) => { setAttempt(a); setPhase('report'); }} />;
+  if (phase === 'report' && attempt && active !== 'PL-01') return <LinearReport exp={LINEAR[active]} userId={userId} attempt={attempt} onBack={() => setPhase('lab')} onDone={() => setPhase('home')} />;
+  if (phase === 'lab' && attempt) return <PendulumLab userId={userId} attempt={attempt as PAttempt} onExit={() => setPhase('home')} onReport={(a) => { setAttempt(a as PAttempt<unknown>); setPhase('report'); }} />;
+  if (phase === 'report' && attempt) return <PendulumReport userId={userId} attempt={attempt as PAttempt} onBack={() => setPhase('lab')} onDone={() => setPhase('home')} />;
   return null;
 }
 
