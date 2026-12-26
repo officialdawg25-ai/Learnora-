@@ -39,7 +39,14 @@ let offline = false;
   await sel.selectOption(await sel.locator('option').filter({ hasText: /Boyle/ }).first().getAttribute('value'));
   await panel.locator('.cl-actions button').filter({ hasText: /Read the volume scale/ }).first().click(); await p.waitForTimeout(300);
   await panel.getByRole('tab', { name: /Notebook/ }).click();
-  const input = panel.getByLabel('Reading 1: volume', { exact: true }); await input.fill('60'); await input.press('Enter'); await p.waitForTimeout(800);
+  const input = panel.getByLabel('Reading 1: volume', { exact: true }); await input.fill('60'); await input.press('Enter');
+  // Wait until the reading is committed to IndexedDB on this device before cutting the network,
+  // instead of a fixed pause that a busy CI runner can outlast.
+  const stored = await p.waitForFunction(() => new Promise((res) => {
+    const r = indexedDB.open('learnora-chemlab'); r.onerror = () => res(false);
+    r.onsuccess = () => { try { const g = r.result.transaction('attempts').objectStore('attempts').getAll(); g.onsuccess = () => { r.result.close(); res(g.result.some((a) => a.experimentId === 'CL-07' && a.actions.some((x) => x.type === 'record' && x.value === 60))); }; g.onerror = () => res(false); } catch { res(false); } };
+  }), null, { timeout: 15000, polling: 250 }).then(() => true).catch(() => false);
+  expect('reading saved on this device', stored);
 
   offline = true; await ctx.setOffline(true);
   await p.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await p.waitForTimeout(3500);
@@ -56,7 +63,8 @@ let offline = false;
     await p.waitForSelector('.cl-lab', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(2500);
     expect('3D lab loads offline', (await p.locator('.cl-viewport canvas').count()) > 0 && (await p.locator('.cl-fallback').count()) === 0);
     await p.locator('.cl-panel').getByRole('tab', { name: /Notebook/ }).click();
-    expect('recorded reading restored', /60/.test(await p.locator('.cl-record').first().innerText()));
+    const first = await p.locator('.cl-record').first().innerText().catch(() => '');
+    expect('recorded reading restored', /60/.test(first)); if (!/60/.test(first)) console.log('  first record shown: ' + JSON.stringify(first));
   }
   expect('no page errors', errors.length === 0); if (errors.length) console.log(errors.join('\n'));
   await b.close();
