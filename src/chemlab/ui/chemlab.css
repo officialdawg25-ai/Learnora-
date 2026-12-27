@@ -165,3 +165,8 @@
 .cl-inspect-controls { flex-wrap: wrap; gap: 6px; }
 .cl-inspect-controls .button { min-height: 40px; }
 .cl-inspect-facts { margin: 8px 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+/* A wide results table scrolls inside its box. The page's parent is a flex column that sizes children
+   to their content, so without this cap a wide table set the page's width and the whole page panned
+   sideways on phones (found on the PL-07 report at 393 px). */
+.cl-page { max-width: min(1100px, 100%); min-width: 0; }
+.pl-scroll { max-width: 100%; overflow-x: auto; }

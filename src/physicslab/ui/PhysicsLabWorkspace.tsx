@@ -249,7 +249,7 @@ function PNotebook({ state, onRecord }: { state: PState; onRecord: (k: string, v
   return <div className="cl-panel-body">
     <DataGraph spec={pendulumGraph(state)} />
     <p className="tiny">Bob diameter {(BOB_DIAMETER_M * 1000).toFixed(1)} mm (measure it with the calipers). Record L from the pivot to the centre of the bob. Raw readings are permanent; a correction keeps both values.</p>
-    <div className="pl-scroll"><table className="pl-table pl-entry-table"><thead><tr><th>#</th><th>L (m)<small>your reading</small></th><th>t for 10 (s)<small>your reading</small></th><th>T (s)<small>calculated</small></th><th>f (Hz)<small>calculated, 1 ÷ T</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Notebook table"><table className="pl-table pl-entry-table"><thead><tr><th>#</th><th>L (m)<small>your reading</small></th><th>t for 10 (s)<small>your reading</small></th><th>T (s)<small>calculated</small></th><th>f (Hz)<small>calculated, 1 ÷ T</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
       <tbody>{ps.slice(0, shown).map((p) => <tr key={p.pair}><td>{p.pair}</td>{field(`L-${p.pair}`, `Length ${p.pair}`, 'm')}{field(`t-${p.pair}`, `Time ${p.pair}`, 's')}<td>{p.T !== null ? p.T.toFixed(3) : '–'}</td><td>{p.T ? (1 / p.T).toFixed(3) : '–'}</td><td>{p.T2 !== null ? p.T2.toFixed(3) : '–'}</td></tr>)}</tbody></table></div>
     <h3 className="pl-sub">Latest instrument readings</h3>
     <ul className="pl-readings">{readings.length ? readings.map((m) => <li key={m.seq}>{describe(m)}</li>) : <li>No readings yet.</li>}</ul>
@@ -270,8 +270,8 @@ function PendulumReport({ userId, attempt, onBack, onDone }: { userId: string; a
     <h1 className="cl-title">Report: {PL01.title}</h1>
     <DataGraph spec={pendulumGraph(state)} />
     <h2>Results</h2>
-    <table className="pl-table"><thead><tr><th>#</th><th>L (m)</th><th>t for 10 (s)</th><th>T (s)<small>calculated</small></th><th>f (Hz)<small>calculated, 1 ÷ T</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
-      <tbody>{completePairs(state).map((p) => <tr key={p.pair}><td>{p.pair}</td><td>{p.L}</td><td>{p.t}</td><td>{p.T!.toFixed(3)}</td><td>{(1 / p.T!).toFixed(3)}</td><td>{p.T2!.toFixed(3)}</td></tr>)}</tbody></table>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table"><table className="pl-table"><thead><tr><th>#</th><th>L (m)</th><th>t for 10 (s)</th><th>T (s)<small>calculated</small></th><th>f (Hz)<small>calculated, 1 ÷ T</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
+      <tbody>{completePairs(state).map((p) => <tr key={p.pair}><td>{p.pair}</td><td>{p.L}</td><td>{p.t}</td><td>{p.T!.toFixed(3)}</td><td>{(1 / p.T!).toFixed(3)}</td><td>{p.T2!.toFixed(3)}</td></tr>)}</tbody></table></div>
     <h2>Calculation</h2>
     <label className="cl-field">g from your graph (m/s²)<input inputMode="decimal" value={g} onChange={(e) => setG(e.target.value)} disabled={submitted} /></label>
     {check.ok === true && <p className="ok">Correct from your data.</p>}{check.ok === false && <p className="warn">Not what your data gives. Check the gradient of T² against L, then g = 4π² ÷ gradient.</p>}

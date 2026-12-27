@@ -86,7 +86,7 @@ export default function ScienceLabsHome({ userId, onOpen }: { userId: string; on
           <p className="tiny"><BookOpen size={13} /> Every value you recorded, in the order you wrote it. Records are permanent: a correction is a new entry that refers to the one it replaces, so both stay visible.</p>
           {withRecords.map((e) => { const index = new Map(e.records.map((r, i) => [r.seq, i + 1])); return <article key={`${e.lab}-${e.kind}-${e.experimentId}-${e.startedAt}`} className="sci-notebook">
             <h3>{e.title} <span className="tiny">· {e.lab} · {e.kind} · started {date(e.startedAt)}</span></h3>
-            <div className="pl-scroll"><table className="pl-table"><thead><tr><th>Entry</th><th>Field</th><th>Value</th><th>Note</th></tr></thead>
+            <div className="pl-scroll" tabIndex={0} role="region" aria-label={`Notebook entries: ${e.title}`}><table className="pl-table"><thead><tr><th>Entry</th><th>Field</th><th>Value</th><th>Note</th></tr></thead>
               <tbody>{e.records.map((r, i) => <tr key={r.seq}><td>{i + 1}</td><td>{fieldName(e, r.key)}</td><td>{r.value}</td><td>{r.corrects !== undefined ? `Correction of entry ${index.get(r.corrects) ?? '?'}` : ''}</td></tr>)}</tbody></table></div>
           </article>; })}
         </>;
