@@ -57,7 +57,7 @@ export default function ScienceLabsHome({ userId, onOpen }: { userId: string; on
     <p className="eyebrow"><span className="eyebrow-line" />LEARNORA SCIENCE LABS</p>
     <h1 className="cl-title">Science Labs</h1>
     <p className="cl-lede">Your chemistry and physics practicals in one place: what you have started, what you recorded, and the practical skills your reports show.</p>
-    <p className="cl-draft" role="note"><ShieldAlert size={14} /> Everything on this page is read from this device. PhysicsLab work is practice only. ChemLab practicals set by your teacher are sent to your teacher when you submit them, as before.</p>
+    <p className="cl-draft" role="note"><ShieldAlert size={14} /> Everything on this page is read from this device and nothing here is sent anywhere. PhysicsLab work is practice only.</p>
     <div className="sci-open">
       <button className="cl-card" onClick={() => onOpen('ChemLab')}><span className="cl-card-tag"><FlaskConical size={13} /> Chemistry</span><strong>ChemLab</strong><span className="cl-card-aim">{chemGuided.length} guided practicals and free exploration.</span><span className="cl-card-foot">Open ChemLab<ChevronRight size={14} /></span></button>
       <button className="cl-card" onClick={() => onOpen('PhysicsLab')}><span className="cl-card-tag"><Atom size={13} /> Physics</span><strong>PhysicsLab</strong><span className="cl-card-aim">{LINEAR_LIST.length + 1} practicals, {LINEAR_LIST.length} of them also as challenges.</span><span className="cl-card-foot">Open PhysicsLab<ChevronRight size={14} /></span></button>
@@ -100,7 +100,7 @@ export default function ScienceLabsHome({ userId, onOpen }: { userId: string; on
         {EXPERIMENTS.EXPLORE && <li><strong>Free exploration</strong><p className="tiny">{EXPERIMENTS.EXPLORE.aim}</p><button className="button small" onClick={() => onOpen('ChemLab', 'EXPLORE')}>Open free exploration</button></li>}
         <li><strong>Challenges</strong><p className="tiny">{LINEAR_LIST.length} PhysicsLab practicals can be taken as a challenge: no Guide or hints, every reading typed in yourself, and met only with a correct result and every technique check. The pendulum ({PL01.title.toLowerCase()}) is guided only.</p>
           <button className="button small" onClick={() => onOpen('PhysicsLab')}>Choose a challenge in PhysicsLab</button></li>
-        <li><strong>Practical assessments</strong><p className="tiny">Set by your teacher in ChemLab. The server issues the unknown values and verifies your attempt when you submit. They appear at the top of ChemLab when your teacher sets one.</p>
+        <li><strong>Practical assessments</strong><p className="tiny">Set by your teacher in ChemLab, and shown at the top of ChemLab when your teacher sets one. An assessed practical needs Learnora’s checking service: if it cannot be reached, ChemLab says so and keeps your work on this device.</p>
           <button className="button small" onClick={() => onOpen('ChemLab')}>Open ChemLab</button></li>
       </ul>}
 
