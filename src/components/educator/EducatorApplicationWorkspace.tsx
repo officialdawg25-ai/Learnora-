@@ -137,7 +137,8 @@ export default function EducatorApplicationWorkspace({ userId, onNotice }: { use
         : await supabase.from('educator_profiles').insert({ ...values, verification_status: 'unverified', public_profile: false })
       if (result.error) { setProfileMsg({ kind: 'error', text: 'Not saved: ' + result.error.message }); return }
       const changedPlan = profile && profile.professional_category && profile.professional_category !== category
-      setDirty(false); setSaved(true)
+      // The write has succeeded: say so now. Reloading the profile below is not part of saving.
+      setDirty(false); setSaved(true); setSaving(false)
       setProfileMsg({ kind: 'ok', text: changedPlan ? 'Saved. Your checklist has changed to match your new category; evidence you already sent is kept.' : 'Profile saved. Next, send the evidence on your checklist.' })
       await load()
     } catch (e) {
@@ -267,7 +268,7 @@ export default function EducatorApplicationWorkspace({ userId, onNotice }: { use
               {profileMsg && <p className={'eva-msg is-' + profileMsg.kind} role={profileMsg.kind === 'error' ? 'alert' : 'status'}>{profileMsg.kind === 'error' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{profileMsg.text}</p>}
               <div className="eva-actions">
                 {profile && !dirty && profile.professional_category && <button type="button" className="eva-secondary" onClick={() => goTab('evidence')}>Go to checklist <ChevronRight size={15} /></button>}
-                <button className={'eva-primary' + (saved && !dirty ? ' is-saved' : '')} disabled={saving || (!!profile && !dirty)}>
+                <button className={'eva-primary' + (saved && !dirty ? ' is-saved' : '')} disabled={saving || (saved && !dirty) || (!!profile && !dirty)}>
                   {saving ? <><span className="button-spinner" aria-hidden="true" />Saving…</> : saved && !dirty ? <><Check size={16} />Saved</> : profile ? (dirty ? 'Save changes' : 'Saved') : 'Save and continue'}
                 </button>
               </div>
