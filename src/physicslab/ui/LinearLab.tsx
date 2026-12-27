@@ -1,5 +1,5 @@
-// The laboratory and report screens for PhysicsLab experiments analysed with a straight line through
-// the origin (PL-02 Hooke's law, PL-03 Ohm's law). Everything specific to an experiment comes from its
+// The laboratory and report screens for PhysicsLab experiments analysed with a straight-line graph
+// (PL-02 onwards). Everything specific to an experiment comes from its
 // definition (see learning/experiment.ts); the layout and behaviour match the pendulum's screens.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -130,7 +130,7 @@ function Notebook({ exp, state, onRecord }: { exp: AnyLinearExperiment; state: a
   const [draft, setDraft] = useState<Record<string, string>>({});
   const rec = latestOf(state);
   const filled = Array.from({ length: exp.rows }, (_, i) => exp.columns.some((c) => rec.has(`${c.key}-${i + 1}`))).lastIndexOf(true) + 1;
-  const shown = Math.min(exp.rows, Math.max(6, filled + 1));
+  const shown = exp.rowLabel ? exp.rows : Math.min(exp.rows, Math.max(6, filled + 1));
   const readings = (state.measurements as LMeasurement[]).slice(-6).reverse();
   const field = (key: string, label: string, unit: string) => {
     const recs = (state.records as { key: string; value: number; seq: number }[]).filter((r) => r.key === key); const last = recs[recs.length - 1];
@@ -143,7 +143,7 @@ function Notebook({ exp, state, onRecord }: { exp: AnyLinearExperiment; state: a
     <DataGraph spec={exp.graph(state)} />
     <p className="tiny">{exp.notebookNote}</p>
     <div className="pl-scroll"><table className="pl-table pl-entry-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}<small>your reading</small></th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
-      <tbody>{Array.from({ length: shown }, (_, i) => i + 1).map((row) => <tr key={row}><td>{row}</td>{exp.columns.map((c) => <Fragment key={c.key}>{field(`${c.key}-${row}`, c.fieldLabel(row), c.unit)}</Fragment>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
+      <tbody>{Array.from({ length: shown }, (_, i) => i + 1).map((row) => <tr key={row}><td>{exp.rowLabel?.(row) ?? row}</td>{exp.columns.map((c) => <Fragment key={c.key}>{field(`${c.key}-${row}`, c.fieldLabel(row), c.unit)}</Fragment>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
     <h3 className="pl-sub">Latest instrument readings</h3>
     <ul className="pl-readings">{readings.length ? readings.map((m) => <li key={`${m.seq}-${m.instrument}`}>{exp.describe(m)}</li>) : <li>No readings yet.</li>}</ul>
   </div>;
@@ -166,10 +166,10 @@ export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & {
     <DataGraph spec={exp.graph(state)} />
     <h2>Results</h2>
     <div className="pl-scroll"><table className="pl-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}</th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
-      <tbody>{rows.map((row) => <tr key={row}><td>{row}</td>{exp.columns.map((c) => <td key={c.key}>{rec.get(`${c.key}-${row}`)!.value}</td>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
+      <tbody>{rows.map((row) => <tr key={row}><td>{exp.rowLabel?.(row) ?? row}</td>{exp.columns.map((c) => <td key={c.key}>{rec.get(`${c.key}-${row}`)!.value}</td>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
     <h2>Calculation</h2>
     <label className="cl-field">{exp.result.label} ({exp.result.unit})<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} disabled={submitted} /></label>
-    {check.ok === true && <p className="ok">Correct from your data.</p>}{check.ok === false && <p className="warn">Not what your data gives. Check the gradient of your best-fit line through the origin.</p>}
+    {check.ok === true && <p className="ok">Correct from your data.</p>}{check.ok === false && <p className="warn">Not what your data gives. {exp.checkHint ?? 'Check the gradient of your best-fit line through the origin.'}</p>}
     {(check.ok !== null || check.expected === null) && <p className="tiny">{check.working}</p>}
     <h2>Technique (checked automatically from your attempt)</h2>
     <ul className="pl-rubric">{rubric.map((r) => <li key={r.id}><b>{r.awarded}/{r.marks}</b> {r.description}<span className="tiny"> · {r.evidence}</span></li>)}</ul>

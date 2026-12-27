@@ -1,5 +1,4 @@
-// The shape of a PhysicsLab experiment that is analysed with a straight-line graph through the origin
-// (PL-02 onwards). The generic laboratory and report screens are driven entirely by this definition:
+// The shape of a PhysicsLab experiment that is analysed with a straight-line graph (PL-02 onwards). The generic laboratory and report screens are driven entirely by this definition:
 // the engine, the actions offered, the notebook columns, the graph, the check and the rubric.
 
 import type { GraphSpec } from '../../chemlab/learning/graphs';
@@ -15,7 +14,7 @@ export type SceneCtor<S> = new (host: HTMLElement, onContextLost: () => void) =>
 export interface QuickRecord { label: string; summary: string; records: { key: string; value: number }[] }
 
 export interface LinearExperiment<S extends LBase<A>, A> {
-  id: 'PL-02' | 'PL-03' | 'PL-04'; tag: string; title: string; aim: string;
+  id: `PL-${string}`; tag: string; title: string; aim: string;
   objectives: string[]; background: string[]; safety: string[]; curriculumNote: string;
   engineVersion: string;
   create(seed: number): S;
@@ -25,7 +24,11 @@ export interface LinearExperiment<S extends LBase<A>, A> {
   describe(m: LMeasurement): string;
   quick(s: S, readings: LMeasurement[]): QuickRecord | null;
   recordAction(key: string, value: number, corrects?: number): A;
-  rows: number; columns: [LColumn, LColumn]; calcs: LCalc<S>[]; notebookNote: string;
+  rows: number; columns: [LColumn, LColumn, ...LColumn[]]; calcs: LCalc<S>[]; notebookNote: string;
+  /** A name for each row (shown instead of its number), when rows stand for different set-ups. */
+  rowLabel?: (row: number) => string;
+  /** Shown when the learner's value is not what their own data gives. */
+  checkHint?: string;
   graph(s: S): GraphSpec;
   result: { label: string; unit: string };
   check(s: S, value: number | null): PCheck;

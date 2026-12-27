@@ -10,6 +10,13 @@ export const PHYSICS_ROWS: CatalogueRow[] = [
   { id: 'PL-02', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Hooke’s law: the spring constant', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-03', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'Ohm’s law: the resistance of a resistor', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-04', lab: 'PhysicsLab', discipline: 'Physics: optics', title: 'Focal length of a converging lens', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-05', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Newton’s second law: force and acceleration', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-06', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Friction: the coefficient of kinetic friction', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-07', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Conservation of momentum in a collision', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-08', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Energy: potential to kinetic on a ramp', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-09', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Work and power: an electric motor lifting loads', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-10', lab: 'PhysicsLab', discipline: 'Physics: optics', title: 'Refraction: Snell’s law and refractive index', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-11', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'Resistors in series and in parallel', grade: null, topic: null, status: 'not_mapped' },
 ];
 
 export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {

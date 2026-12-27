@@ -76,7 +76,7 @@ async function hooke(b, phone) {
   const tag = `${phone ? 'phone' : 'desktop'} PL-02`;
   const h = await open(b, phone);
   const home = await h.p.innerText('main');
-  expect(`${tag}: home lists all four physics experiments`, /simple pendulum/.test(home) && /Hooke’s law/.test(home) && /Ohm’s law/.test(home) && /converging lens/.test(home));
+  expect(`${tag}: home lists all eleven physics experiments`, [/simple pendulum/, /Hooke’s law/, /Ohm’s law/, /converging lens/, /Newton’s second law/, /kinetic friction/, /momentum/, /potential to kinetic/, /Work and power/, /Snell’s law/, /series and in parallel/].every((re) => re.test(home)));
   await enter(h, /Hooke’s law/);
   expect(`${tag}: 3D spring rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
   const rows = [];

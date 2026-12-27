@@ -104,3 +104,12 @@ export const PL01_STEPS: PStep[] = [
 
 /** The notebook fields, in pairs, for rendering. */
 export const NOTEBOOK_FIELDS = DATA_KEYS;
+
+/** Least-squares straight line y = slope·x + intercept, or null with fewer than two distinct x values. */
+export function fitLine(points: { x: number; y: number }[]): { slope: number; intercept: number } | null {
+  const n = points.length; if (n < 2) return null;
+  const mx = points.reduce((a, p) => a + p.x, 0) / n, my = points.reduce((a, p) => a + p.y, 0) / n;
+  const sxx = points.reduce((a, p) => a + (p.x - mx) ** 2, 0); if (sxx === 0) return null;
+  const slope = points.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / sxx;
+  return { slope, intercept: my - slope * mx };
+}

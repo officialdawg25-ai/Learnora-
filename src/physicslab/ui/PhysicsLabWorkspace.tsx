@@ -5,10 +5,7 @@ import { PL01, PL01_STEPS, checkG, completePairs, pairs, pendulumGraph, pendulum
 import { loadPAttempt, newPSeed, savePAttempt, type PAttempt } from '../learning/store';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { PHYSICS_ROWS, ScienceCatalogue } from '../../science/ScienceCatalogue';
-import type { AnyLinearExperiment } from '../learning/experiment';
-import { HOOKE } from '../learning/hooke';
-import { OHM } from '../learning/ohm';
-import { LENS } from '../learning/lens';
+import { LINEAR, LINEAR_LIST } from '../learning/registry';
 import { LinearLab, LinearReport } from './LinearLab';
 import { QualityPicker } from '../../science/QualityPicker';
 import { SkillsSummary } from './SkillsSummary';
@@ -23,15 +20,13 @@ interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'o
 
 const PracticeNotice = () => <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content. PhysicsLab attempts are practice: they are saved on this device only, are not yet sent to a teacher or checked by the server, and the experiments are not yet mapped to a CAPS grade or topic (awaiting review by a physical sciences educator).</p>;
 
-type ExpId = 'PL-01' | 'PL-02' | 'PL-03' | 'PL-04';
-const LINEAR: Record<'PL-02' | 'PL-03' | 'PL-04', AnyLinearExperiment> = { 'PL-02': HOOKE, 'PL-03': OHM, 'PL-04': LENS };
-const META: Record<ExpId, { tag: string; title: string; aim: string; objectives: readonly string[]; background: readonly string[]; safety: readonly string[]; note: string; engineVersion: string }> = {
+type ExpId = `PL-${string}`;
+type Meta = { tag: string; title: string; aim: string; objectives: readonly string[]; background: readonly string[]; safety: readonly string[]; note: string; engineVersion: string };
+const META: Record<ExpId, Meta> = {
   'PL-01': { tag: 'Mechanics', title: PL01.title, aim: PL01.aim, objectives: PL01.objectives, background: PL01.background, safety: PL01.safety, note: PL01.curriculum.note, engineVersion: PL_ENGINE_VERSION },
-  'PL-02': { tag: HOOKE.tag, title: HOOKE.title, aim: HOOKE.aim, objectives: HOOKE.objectives, background: HOOKE.background, safety: HOOKE.safety, note: HOOKE.curriculumNote, engineVersion: HOOKE.engineVersion },
-  'PL-03': { tag: OHM.tag, title: OHM.title, aim: OHM.aim, objectives: OHM.objectives, background: OHM.background, safety: OHM.safety, note: OHM.curriculumNote, engineVersion: OHM.engineVersion },
-  'PL-04': { tag: LENS.tag, title: LENS.title, aim: LENS.aim, objectives: LENS.objectives, background: LENS.background, safety: LENS.safety, note: LENS.curriculumNote, engineVersion: LENS.engineVersion },
+  ...Object.fromEntries(LINEAR_LIST.map((e) => [e.id, { tag: e.tag, title: e.title, aim: e.aim, objectives: e.objectives, background: e.background, safety: e.safety, note: e.curriculumNote, engineVersion: e.engineVersion }])),
 };
-const IDS: ExpId[] = ['PL-01', 'PL-02', 'PL-03', 'PL-04'];
+const IDS: ExpId[] = ['PL-01', ...LINEAR_LIST.map((e) => e.id)];
 
 export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
   const [phase, setPhase] = useState<Phase>('home');

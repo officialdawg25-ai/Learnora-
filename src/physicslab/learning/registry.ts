@@ -1,0 +1,16 @@
+// Every PhysicsLab experiment analysed with a straight-line graph, in catalogue order.
+
+import type { AnyLinearExperiment } from './experiment';
+import { HOOKE } from './hooke';
+import { OHM } from './ohm';
+import { LENS } from './lens';
+import { NEWTON } from './newton';
+import { FRICTION } from './friction';
+import { MOMENTUM } from './momentum';
+import { ENERGY } from './energy';
+import { POWER } from './power';
+import { REFRACTION } from './refraction';
+import { NETWORKS_EXP } from './networks';
+
+export const LINEAR_LIST: AnyLinearExperiment[] = [HOOKE, OHM, LENS, NEWTON, FRICTION, MOMENTUM, ENERGY, POWER, REFRACTION, NETWORKS_EXP];
+export const LINEAR: Record<string, AnyLinearExperiment> = Object.fromEntries(LINEAR_LIST.map((e) => [e.id, e]));

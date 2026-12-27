@@ -19,6 +19,13 @@ const AREA: Record<string, Record<string, SkillArea>> = {
   'PL-02': { range: 'procedure', zero: 'measurement', rest: 'measurement', elastic: 'care', k: 'analysis' },
   'PL-03': { range: 'procedure', wiring: 'procedure', rating: 'care', R: 'analysis' },
   'PL-04': { range: 'procedure', sharp: 'measurement', both: 'procedure', f: 'analysis' },
+  'PL-05': { range: 'procedure', friction: 'procedure', mass: 'procedure', M: 'analysis' },
+  'PL-06': { range: 'procedure', kinetic: 'measurement', block: 'measurement', mu: 'analysis' },
+  'PL-07': { range: 'procedure', air: 'procedure', weighed: 'measurement', ratio: 'analysis' },
+  'PL-08': { range: 'procedure', vertical: 'measurement', rest: 'procedure', eta: 'analysis' },
+  'PL-09': { range: 'procedure', marks: 'measurement', P: 'analysis' },
+  'PL-10': { range: 'procedure', centre: 'measurement', n: 'analysis' },
+  'PL-11': { singles: 'procedure', range: 'procedure', rows: 'measurement', rating: 'care', ratio: 'analysis' },
 };
 
 export interface ReportResult { experimentId: string; title: string; rubric: PRubric[]; hintsUsed: number }
