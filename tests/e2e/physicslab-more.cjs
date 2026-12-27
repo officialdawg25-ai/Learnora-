@@ -73,7 +73,9 @@ const FLOWS = {
   for (const phone of process.env.E2E_PHONE === '1' ? [true] : process.env.E2E_PHONE === 'both' ? [false, true] : [false]) {
     for (const [id, flow] of Object.entries(FLOWS)) {
       if (only.length && !only.includes(id)) continue;
-      const tag = `${phone ? 'phone' : 'desktop'} ${id}`; const h = await open(b, phone);
+      const tag = `${phone ? 'phone' : 'desktop'} ${id}`; // Reduced motion: the stage then shows each reading at once, with no run animation, so these
+      // data-flow checks need not wait for runs (physicslab-stage.cjs covers the animated runs).
+      const h = await open(b, phone, { reducedMotion: 'reduce' });
       await enter(h, flow.card);
       expect(`${tag}: 3D apparatus rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
       let value;

@@ -1,0 +1,141 @@
+{
+  "skills": {
+    "threejs-accessibility": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "7e21d70c0f9404f8b4a82d844110790107870e79c04df92cf40bc12b62e5ac8d",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-accessibility/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-animation": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "efeaa90c607c2a959f0d71db33732fb6de18385a140cb65dfb26e39133eb2a6e",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-animation/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-assets": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "8c1e7a8cc0febaffb323e3323771ed1d91ef521da47700a34d2fd705baafdd5e",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-assets/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-debugging": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "52e56d9fcdde609222bde31d793d3298af0c0d3f3407ab92d03367011f2a1673",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-debugging/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-deployment": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "f3940a0e3a06974824161ba64bff1e101308b8865121e9a1e58588fe53dbc582",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-deployment/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-geometry": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "319a1aa30fbecf83fb8f570f791f04815ef6ae0ba84293fea252f402c337df3a",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-geometry/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-interaction": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "d013aa241eaecada9011674fb2eb8f2626409da1f334b4fa4ab64d7bab9b70e9",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-interaction/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-lighting": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "3eb71feb47d781c99fcddfebc844eed70ce7c4252ba10ff8ee1edf18150604a5",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-lighting/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-materials": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "e9e9958dbd32ce5eda6f907d64446c4762ea2bf67dba645283240a68cc62506a",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-materials/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-performance": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "b430505020f1e50ef1e1a010dba7f422d092991ca716c8e87433d001a8f27702",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-performance/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-physics": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "3f9b2769342318bc793f0eca0420dddc39598dc9a2059987fe2c9b5cfade402a",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-physics/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-postprocessing": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "3604331bec67079555ac2c44d6685f4c0d1bb139d959aa517be00727d5db63f7",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-postprocessing/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-product-viewer": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "32dfc9c44822ec348efc9b40bdd101a0a420a6552c86dd859a5c81490f80c0f2",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-product-viewer/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-scene": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "693f68b0ffc9a08ddd3772896e6ce22d7c1f92db997c9b817961cf8ee71ebbfa",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-scene/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-shaders": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "1737ff93803e2ef8adb4511435477b4fce81f5491855dea82b47047a527b7454",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-shaders/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-testing": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "8b26616e6eb3ae38aebfa87c98c5a5da0b829a4e51a161864d33d2fe74debbbd",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-testing/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-web": {
+      "commit": "5cfa51613fe0182dcca3a9369eb87ea51c4918a0",
+      "computedHash": "1544be4efdee3eaf59c76f69d2da5131a9236fb9122b969d20e2b93e7416134c",
+      "installMode": "copy",
+      "skillPath": "skills/threejs-web/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

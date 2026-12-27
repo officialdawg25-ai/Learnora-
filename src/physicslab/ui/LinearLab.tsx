@@ -11,6 +11,8 @@ import { savePAttempt, type PAttempt } from '../learning/store';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
+import { isInteractiveStage, type InteractiveStage } from '../../science/stage/Stage';
+import { emptyHud, StageHud, stageKeys, type HudState } from '../../science/stage/StageHud';
 
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 type Props = { exp: AnyLinearExperiment; userId: string; attempt: PAttempt<unknown> };
@@ -26,6 +28,10 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
   const [hints, setHints] = useState<Record<string, number>>(attempt.hints ?? {});
   const [saveFailed, setSaveFailed] = useState(false); const [loadError, setLoadError] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement>(null); const sceneRef = useRef<PhysicsSceneLike<unknown> | null>(null);
+  // Interactive stage scenes (PL-05 onwards) report selection, hover and runs; others leave these unused.
+  const [stage, setStage] = useState<InteractiveStage | null>(null); const [hud, setHud] = useState<HudState>(emptyHud);
+  const [sceneReady, setSceneReady] = useState(false);
+  const actByIdRef = useRef<(id: string, v?: number) => void>(() => undefined);
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
     const keep = window.matchMedia?.('(max-width: 700px)').matches ? 1 : 3;
@@ -39,11 +45,19 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     let alive = true; let scene: PhysicsSceneLike<unknown> | null = null;
     exp.loadScene().then((Scene) => {
       if (!alive || !hostRef.current) return;
-      try { scene = new Scene(hostRef.current, () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the action panel.')); sceneRef.current = scene; scene.setState(stateRef.current); }
+      try {
+        scene = new Scene(hostRef.current, () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the action panel.')); sceneRef.current = scene;
+        if (isInteractiveStage(scene)) {
+          const st = scene; setStage(st);
+          st.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), run: (r) => { setHud((h) => ({ ...h, run: r })); if (r === 'idle') flushHeld(); }, act: (id, v) => actByIdRef.current(id, v), say: (t) => toast(t, 'warn'), revealed: () => flushHeld() });
+          stageRef.current = st;
+        }
+        scene.setState(stateRef.current); setSceneReady(true);
+      }
       catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
-    return () => { alive = false; scene?.dispose(); sceneRef.current = null; };
-  }, [exp, simple]);
+    return () => { alive = false; scene?.dispose(); sceneRef.current = null; stageRef.current = null; flushHeld(); setStage(null); setHud(emptyHud); setSceneReady(false); };
+  }, [exp, simple, toast]);
   useEffect(() => { sceneRef.current?.setState(state); }, [state]);
 
   const persist = useCallback((actions: unknown[], h = hints) => {
@@ -51,23 +65,34 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     void savePAttempt(userId, a).then((ok) => setSaveFailed(!ok)); return a;
   }, [attempt, userId, hints]);
 
+  const stageRef = useRef<InteractiveStage | null>(null); const heldRef = useRef<(() => void) | null>(null);
+  const flushHeld = () => { const f = heldRef.current; heldRef.current = null; f?.(); };
   const dispatch = useCallback((actions: unknown[]) => {
-    let s = stateRef.current; const readings: LMeasurement[] = [];
+    let s = stateRef.current; const readings: LMeasurement[] = []; const said: string[] = [];
     for (const action of actions) {
       const { state: next, events } = exp.step(s, action); s = next;
       for (const e of events) {
         if (e.kind === 'refused') toast(e.reason, 'error');
         else if (e.kind === 'notice') toast(e.text, 'warn');
         else if (e.kind === 'observation') toast(e.text);
-        else { readings.push(e.measurement); toast(exp.describe(e.measurement), 'ok'); }
+        else { readings.push(e.measurement); said.push(exp.describe(e.measurement)); }
       }
     }
     actionsRef.current = [...actionsRef.current, ...actions]; stateRef.current = s; setState(s); persist(actionsRef.current);
-    setQuick(readings.length ? exp.quick(s, readings) : null);
+    const show = () => { said.forEach((t) => toast(t, 'ok')); setQuick(readings.length ? exp.quick(s, readings) : null); };
+    // On the 3D stage the reading appears on the data logger once the car has passed the second gate;
+    // the screen announces it then too, not before the run has shown it.
+    flushHeld(); if (readings.length && stageRef.current?.holdsReadings?.()) heldRef.current = show; else show();
   }, [exp, persist, toast]);
 
   const list = useMemo(() => exp.actions(state) as LAct<unknown>[], [exp, state]);
   const choose = (a: LAct<unknown>) => { if (a.amount) { setAmountFor(a); setAmount(a.amount.initial); } else dispatch([a.build(0)]); };
+  // An object's action on the 3D stage runs the same experiment action as the panel button.
+  actByIdRef.current = (id, v) => {
+    const a = (exp.actions(stateRef.current) as LAct<unknown>[]).find((x) => x.id === id);
+    if (!a) { toast('That cannot be done right now.', 'warn'); return; }
+    if (a.amount && v === undefined) choose(a); else dispatch([a.build(v ?? 0)]);
+  };
   // Keyboard shortcuts: 1–9 choose an action, N notebook, G guide (as in ChemLab).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -85,8 +110,11 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
 
   return <div className="cl-lab pl-lab">
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open; the next step will try again.</p>}
-    <div className="cl-viewport" ref={hostRef}>
+    <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${exp.title}: 3D laboratory. Arrow keys look around, plus and minus zoom, square brackets move between apparatus, Enter looks closely, Escape clears the selection.` : undefined}
+      onKeyDown={stage ? (e) => { if (e.target === e.currentTarget) stageKeys(stage, e, hud.selected?.id ?? null); } : undefined}>
       {simple && <SimplifiedNotice />}
+      {!simple && !sceneReady && !loadError && <div className="stage-loading" role="status"><span />Setting up the bench…</div>}
+      {stage && <StageHud stage={stage} hud={hud} onAct={(id) => actByIdRef.current(id)} busyReason="Wait for the run to finish, or return the car" />}
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the experiment with the action panel.</p></div>}
       <div className="cl-topbar"><button className="cl-chip" onClick={onExit}><ArrowLeft size={14} /> Exit</button><span className="cl-exp-title">{exp.title}</span></div>
       <div className="cl-aim" role="status"><b>{st.name}</b><span>{st.text}</span></div>

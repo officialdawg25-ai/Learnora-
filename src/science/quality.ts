@@ -34,3 +34,25 @@ export function renderSettings(q: LabQuality = effectiveQuality()): { dprCap: nu
 export const QUALITY_LABELS: Record<LabQuality, string> = {
   low: 'Low (entry-level phones)', balanced: 'Balanced (most phones)', high: 'High (tablets and computers)', simple: 'Simplified: no 3D view',
 };
+
+/** What the detailed Science Labs stage (src/science/stage) draws on each 3D profile. Lower profiles cut
+ *  rendering cost (resolution, shadow maps, texture size, background props), not the apparatus: the same
+ *  recognisable models and materials appear on every profile. */
+export interface StageProfile {
+  quality: Exclude<LabQuality, 'simple'>;
+  dprCap: number; antialias: boolean;
+  /** Real-time shadow map size, or 0 for none (soft contact shadows are always drawn). */
+  shadowMap: number; softShadows: boolean;
+  /** Edge length of the generated material textures. */
+  texture: number; anisotropy: number;
+  /** Draw the background room props (back bench, cupboards, notice board, stools). */
+  props: boolean;
+  /** Curve smoothness multiplier for lathe and tube geometry. */
+  detail: number;
+}
+export function stageProfile(q: LabQuality = effectiveQuality()): StageProfile {
+  const p = q === 'simple' ? 'low' : q;
+  return p === 'low' ? { quality: 'low', dprCap: 1, antialias: false, shadowMap: 0, softShadows: false, texture: 256, anisotropy: 1, props: true, detail: 0.6 }
+    : p === 'balanced' ? { quality: 'balanced', dprCap: 1.5, antialias: false, shadowMap: 1024, softShadows: false, texture: 512, anisotropy: 4, props: true, detail: 0.8 }
+      : { quality: 'high', dprCap: 2, antialias: true, shadowMap: 2048, softShadows: true, texture: 1024, anisotropy: 8, props: true, detail: 1 };
+}
