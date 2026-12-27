@@ -7,7 +7,9 @@ const { open, enter, expect, state, SHOTS } = require('./lib/physicslab-ui.cjs')
 const num = (t) => Number((t.match(/-?\d+\.\d+/) || [NaN])[0]);
 async function points(p) { return p.evaluate(() => document.querySelector('.cl-viewport').stage.testPoints()); }
 // The camera eases to a new view; SwiftShader draws slowly, so wait until the picture stops moving.
-async function settled(p) { let a = await points(p); for (let i = 0; i < 40; i++) { await p.waitForTimeout(250); const b = await points(p); if (Math.hypot(a.car.x - b.car.x, a.car.y - b.car.y) < 0.5) return b; a = b; } return a; }
+// Software rendering on CI can take a second or more per frame, so allow up to a minute.
+const camAt = (p) => p.evaluate(() => { const c = document.querySelector('.cl-viewport').stage.camera.position; return [c.x, c.y, c.z]; });
+async function settled(p) { let a = await camAt(p); for (let i = 0; i < 120; i++) { await p.waitForTimeout(500); const b = await camAt(p); if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-4) return points(p); a = b; } return points(p); }
 async function drag(p, a, b) { await p.mouse.move(a.x, a.y); await p.mouse.down(); for (let i = 1; i <= 12; i++) await p.mouse.move(a.x + ((b.x - a.x) * i) / 12, a.y + ((b.y - a.y) * i) / 12); await p.mouse.up(); await p.waitForTimeout(400); }
 async function pick(h, name) { await h.p.locator('.stage-tools button[aria-label="Apparatus list"]').click(); await h.p.locator('.stage-list button', { hasText: name }).first().click(); await h.p.waitForTimeout(300); }
 const card = (h) => h.p.locator('.stage-card');
@@ -37,7 +39,7 @@ const card = (h) => h.p.locator('.stage-card');
     await pick(h, 'Data logger');
     expect(`${tag}: the logger's card is still timing mid-run (no early reading)`, /Timing the run/.test(await card(h).innerText()));
     await h.p.locator('.stage-run').getByRole('button', { name: 'Resume' }).click();
-    await h.p.waitForSelector('.stage-run', { state: 'detached', timeout: 20000 }).catch(() => null);
+    await h.p.waitForSelector('.stage-run', { state: 'detached', timeout: 90000 }).catch(() => null); // the run plays in real time, slower when frames are very slow
     expect(`${tag}: run ends and the car returns`, (await h.p.locator('.stage-run').count()) === 0);
     const toastA = num(((await h.p.locator('.cl-quick b').innerText()).split('·').slice(-1)[0]) || '');
     expect(`${tag}: the reading is offered for the notebook once the logger shows it`, (await h.p.locator('.cl-quick').count()) === 1);
