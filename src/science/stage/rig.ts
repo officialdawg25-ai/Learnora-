@@ -25,6 +25,8 @@ export class CameraRig {
   }
   reset() { Object.assign(this.goal, clone(this.home)); if (this.reduced) this.snap(); }
   /** Advances the damped motion; returns true while the camera is still moving. */
+  /** True once the camera has reached where it was asked to go. */
+  atRest() { const n = this.now, g = this.goal; return n.target.distanceTo(g.target) <= 1e-4 && Math.abs(g.dist - n.dist) <= 1e-4 && Math.abs(g.az - n.az) <= 1e-4 && Math.abs(g.el - n.el) <= 1e-4; }
   update(dt: number): boolean {
     const k = 1 - Math.exp(-dt * 7.5);
     const n = this.now, g = this.goal;

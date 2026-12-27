@@ -6,17 +6,17 @@ const { open, enter, expect, state, SHOTS } = require('./lib/physicslab-ui.cjs')
 
 const num = (t) => Number((t.match(/-?\d+\.\d+/) || [NaN])[0]);
 async function points(p) { return p.evaluate(() => document.querySelector('.cl-viewport').stage.testPoints()); }
-// The camera eases to a new view; SwiftShader draws slowly, so wait until the picture stops moving.
-// Software rendering on CI can take a second or more per frame, so allow up to a minute.
-const camAt = (p) => p.evaluate(() => { const c = document.querySelector('.cl-viewport').stage.camera.position; return [c.x, c.y, c.z]; });
-async function settled(p) { let a = await camAt(p); for (let i = 0; i < 120; i++) { await p.waitForTimeout(500); const b = await camAt(p); if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-4) return points(p); a = b; } return points(p); }
+// The camera eases to a new view, and software rendering on CI can take a second or more per frame.
+// Ask the camera rig whether it has arrived (comparing positions over time fails when frames are slower
+// than the polling gap), for up to a minute.
+async function settled(p) { for (let i = 0; i < 120; i++) { if (await p.evaluate(() => document.querySelector('.cl-viewport').stage.rig.atRest())) break; await p.waitForTimeout(500); } await p.waitForTimeout(300); return points(p); }
 async function drag(p, a, b) { await p.mouse.move(a.x, a.y); await p.mouse.down(); for (let i = 1; i <= 12; i++) await p.mouse.move(a.x + ((b.x - a.x) * i) / 12, a.y + ((b.y - a.y) * i) / 12); await p.mouse.up(); await p.waitForTimeout(400); }
 async function pick(h, name) { await h.p.locator('.stage-tools button[aria-label="Apparatus list"]').click(); await h.p.locator('.stage-list button', { hasText: name }).first().click(); await h.p.waitForTimeout(300); }
 const card = (h) => h.p.locator('.stage-card');
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  for (const phone of process.env.E2E_PHONE === '1' ? [true] : [false, true]) {
+  for (const phone of process.env.E2E_PHONE === '1' ? [true] : process.env.E2E_PHONE === '0' ? [false] : [false, true]) {
     const tag = phone ? 'phone PL-05 stage' : 'desktop PL-05 stage';
     const h = await open(b, phone);
     await h.p.evaluate(() => { window.__LEARNORA_E2E__ = true; });
@@ -31,13 +31,16 @@ const card = (h) => h.p.locator('.stage-card');
     // With the 20 g hanger alone the run lasts about three seconds: pause it as soon as it starts.
     await card(h).getByRole('button', { name: 'Release the car' }).click();
     await h.p.locator('.stage-run').getByRole('button', { name: 'Pause' }).click(); await h.p.waitForTimeout(200);
-    expect(`${tag}: no reading is announced before the car reaches the second gate`, (await h.p.locator('.cl-quick').count()) === 0 && !/data logger shows/.test(await h.toasts()));
     expect(`${tag}: run controls appear during the run`, (await h.p.locator('.stage-run').innerText()).length > 0);
     expect(`${tag}: object actions are disabled during the run`, await card(h).getByRole('button', { name: 'Release the car' }).isDisabled());
     const s1 = (await points(h.p)).s; await h.p.waitForTimeout(700); const s2 = (await points(h.p)).s;
+    // The card passes the second gate at 0.80 m and the logger shows its reading 5 cm later. Usually the
+    // pause lands before that; on very slow rendering it may land after. Either way the rule must hold.
+    const past = s1 >= 0.85; const announced = (await h.p.locator('.cl-quick').count()) > 0 || /data logger shows/.test(await h.toasts());
+    expect(`${tag}: a reading is announced only once the car has passed the second gate (card at ${s1.toFixed(3)} m, ${announced ? 'announced' : 'not yet'})`, announced === past);
     expect(`${tag}: pause holds the car still (${s1.toFixed(3)} → ${s2.toFixed(3)})`, Math.abs(s2 - s1) < 1e-6 && /Paused/.test(await h.p.locator('.stage-run').innerText()));
     await pick(h, 'Data logger');
-    expect(`${tag}: the logger's card is still timing mid-run (no early reading)`, /Timing the run/.test(await card(h).innerText()));
+    expect(`${tag}: the logger's card shows a reading only after the second gate (${past ? 'past it' : 'still timing'})`, /Timing the run/.test(await card(h).innerText()) === !past);
     await h.p.locator('.stage-run').getByRole('button', { name: 'Resume' }).click();
     await h.p.waitForSelector('.stage-run', { state: 'detached', timeout: 90000 }).catch(() => null); // the run plays in real time, slower when frames are very slow
     expect(`${tag}: run ends and the car returns`, (await h.p.locator('.stage-run').count()) === 0);
@@ -76,6 +79,7 @@ const card = (h) => h.p.locator('.stage-card');
       pt = await settled(h.p); const before = pt.s; const n0 = await h.p.locator('.cl-toast').count();
       await drag(h.p, pt.car, pt.ahead); // 30 cm further along the track: past the start zone's end
       pt = await points(h.p);
+      if (!(pt.s > before)) console.log('  car drag diagnostics:', JSON.stringify({ before, after: pt.s, grabbed: await h.p.evaluate(([x, y]) => { const s = document.querySelector('.cl-viewport').stage; const r = s.pick(x, y); return r ? r.p.id : 'nothing'; }, [pt.car.x, pt.car.y]) }));
       expect(`${tag}: car drags forward but stops at the start zone's end (${before.toFixed(3)} → ${pt.s.toFixed(3)})`, pt.s > before && pt.s <= 0.25 + 1e-9);
       expect(`${tag}: moving the car creates no reading`, !/data logger shows/.test((await h.p.locator('.cl-toast').allInnerTexts()).slice(n0).join(' ')));
       if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/PL-05-stage-desktop-car.png` });

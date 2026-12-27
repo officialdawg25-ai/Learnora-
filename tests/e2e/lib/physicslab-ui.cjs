@@ -12,6 +12,9 @@ const fit = (pts) => pts.reduce((a, p) => a + p.x * p.y, 0) / pts.reduce((a, p) 
 async function open(b, phone, extra = {}) {
   const ctx = await b.newContext({ ...(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } }), ...extra });
   const p = await ctx.newPage(); const errors = [];
+  // E2E_SLOW_FRAMES=800 makes every animation frame take about that many milliseconds, to reproduce
+  // slow software rendering on CI.
+  if (process.env.E2E_SLOW_FRAMES) await p.addInitScript((ms) => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf((t) => { const end = performance.now() + ms; while (performance.now() < end); cb(t); }); }, Number(process.env.E2E_SLOW_FRAMES));
   // E2E_CPU=4 slows the page's CPU fourfold, to reproduce slower CI runners locally.
   if (process.env.E2E_CPU) { const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.E2E_CPU) }); } p.on('pageerror', (e) => errors.push(e.message)); p.on('dialog', (d) => d.accept());
   await p.addInitScript(([s]) => { localStorage.setItem('sb-e2etest-auth-token', JSON.stringify(s)); sessionStorage.setItem('learnora-intro-seen', '1'); }, [session]);

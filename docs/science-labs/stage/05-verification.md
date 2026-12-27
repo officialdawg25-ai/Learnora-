@@ -17,7 +17,7 @@ phone or Android device was used, so frame rates and the look on real hardware a
 - the stage loads with its tools; the apparatus list reaches the objects;
 - the car's card reports the engine's load; a card action runs the experiment action, and the card updates;
 - the hanger's card reports 40 g and F = mg = 0.392 N after a mass is moved;
-- a run shows run controls, disables object actions, **announces no reading before gate 2**, and the logger's card says it is still timing;
+- a run shows run controls and disables object actions; a reading is announced, and shown on the logger's card, **only once the car has passed gate 2** (checked against the car's position when paused, so it holds on slow machines too);
 - Pause holds the car still; Resume finishes the run; the car returns;
 - the number on the logger equals the engine's reading in the quick record;
 - keyboard moves between apparatus and Escape clears the selection;
@@ -54,7 +54,7 @@ Console: no page errors in any capture; only SwiftShader "GPU stall due to ReadP
 - Slotted masses were hard to grab (the slot is empty space) → invisible larger grab areas.
 - Grabbing the car made it jump → the grab offset is kept.
 - Choosing the selected object again from the list left the list open → the list closes on any choice.
-- Found through CI (an existing bug, also present before this work): on a phone, the lab report page grew wider than the screen because the results table's scroll box did not shrink inside the page (a flex item with `min-width: auto`), so Chrome zoomed the page out and taps landed beside "Save report". Fixed with `min-width: 0` on `.cl-page`; the table boxes now scroll sideways and are keyboard-focusable labelled regions (axe `scrollable-region-focusable`). Reproduced and checked with `E2E_CPU=4` (CPU throttling, added to `tests/e2e/lib/physicslab-ui.cjs`).
+- Found through CI (an existing bug, also present before this work): on a phone, the lab report page grew wider than the screen because the results table's scroll box did not shrink inside the page (a flex item with `min-width: auto`), so Chrome zoomed the page out and taps landed beside "Save report". Fixed with `min-width: 0` on `.cl-page`; the table boxes now scroll sideways and are keyboard-focusable labelled regions (axe `scrollable-region-focusable`). Reproduced and checked with `E2E_CPU=4` (CPU throttling) and `E2E_SLOW_FRAMES=800` (slow animation frames), both test-only options in `tests/e2e/lib/physicslab-ui.cjs`.
 
 ## Limits (honest)
 
