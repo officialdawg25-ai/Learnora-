@@ -1,0 +1,63 @@
+# Verification (Phases 12 and 15)
+
+Run on 27 December 2026 in the cloud container: headless Chromium with SwiftShader (software WebGL). No real GPU,
+phone or Android device was used, so frame rates and the look on real hardware are **not verified**.
+
+## Automated checks
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npm test` (Vitest) | 19 files, 193 tests passed |
+| `node scripts/check-bundle-budget.mjs` | 110 chunks within limits; index 124.3 / 125 kB, three3d 133.8 / 140 kB, scene chunk `NewtonStage` 17.7 kB gzip, car GLB 85.4 kB |
+| `tests/e2e/physicslab-stage.cjs` (desktop and phone) | all checks passed (list below) |
+| `tests/e2e/physicslab-more.cjs`, PL-05 to PL-11, desktop and phone | all checks passed (run with reduced motion, so readings show at once) |
+
+`physicslab-stage.cjs` checks, through the real UI with Supabase mocked:
+- the stage loads with its tools; the apparatus list reaches the objects;
+- the car's card reports the engine's load; a card action runs the experiment action, and the card updates;
+- the hanger's card reports 40 g and F = mg = 0.392 N after a mass is moved;
+- a run shows run controls, disables object actions, **announces no reading before gate 2**, and the logger's card says it is still timing;
+- Pause holds the car still; Resume finishes the run; the car returns;
+- the number on the logger equals the engine's reading in the quick record;
+- keyboard moves between apparatus and Escape clears the selection;
+- desktop: dragging a spare mass onto the hanger and back runs the matching engine actions; dragging the car moves it only to the end of its start zone (0.155 → 0.250 m) and creates no reading;
+- the panel and the stage stay in step; axe WCAG 2 AA passes; no page errors.
+
+## Screenshots (Phase 12)
+
+| Required view | File |
+|---|---|
+| Before (old scene) | `shots/before-PL-05-desktop.jpg` |
+| 1. Laboratory, opening view (high) | `shots/desk-high-1-initial.jpg` |
+| 2. Whole experiment, car selected | `shots/desk-high-2-car.jpg` |
+| 3. Car inspected | `shots/desk-high-3-car-inspect.jpg` |
+| 4. Pulley inspected | `shots/desk-high-4-pulley.jpg` |
+| 5. Hanger interaction (phone, balanced) | `shots/phone-balanced-5-hanger.jpg` |
+| 6. Run in progress ("timing…", no early reading) | `shots/desk-high-6-running.jpg` |
+| 7. Result on the data logger | `shots/desk-high-7-results.jpg` |
+| 8. Phone layout (balanced and low) | `shots/phone-balanced-1-initial.jpg`, `shots/phone-low-1-initial.jpg`, `shots/phone-low-2-car.jpg` |
+| Car drag (e2e) | `shots/PL-05-stage-desktop-car.jpg` |
+| Car model in Blender (Cycles) | `shots/car-blender.jpg` |
+
+Console: no page errors in any capture; only SwiftShader "GPU stall due to ReadPixels" performance warnings.
+
+## Defects found by looking at renders, and fixed
+
+- Bench oak read as speckled granite → rewrote the oak generator (strips with sparse elongated pores).
+- Opening camera too close, later framed from the wrong side → reframed from the learner's front-right with the whole run and the logger in view.
+- Wheels displaced in the GLB → stale parent matrices in Blender; fixed with a view-layer update before parenting.
+- Selection highlight too strong; car paint too glossy → softened.
+- Phone: the apparatus list opened under the object card, and the card covered the tools → list stacks above, card leaves the tools column and caps its height.
+- Desktop: the card covered the run bar and the status line → both move to the right while a card is open.
+- Readings announced at release while the logger still said "timing…" → held until the logger shows them.
+- Slotted masses were hard to grab (the slot is empty space) → invisible larger grab areas.
+- Grabbing the car made it jump → the grab offset is kept.
+- Choosing the selected object again from the list left the list open → the list closes on any choice.
+
+## Limits (honest)
+
+- Software renders only; no measurement on a real low-end Android phone. The low profile was rendered at phone size and objects are recognisable, but its speed on hardware is unknown.
+- Textures are procedural, not photographic; one GLB asset (the car); no screen-space ambient occlusion or reflections, only shadow maps and contact-shadow decals.
+- PL-06 to PL-11 still use the older room; ChemLab is unchanged. The stage is ready for them (03-architecture) but they have not been moved.
+- The skills, plugins and Playwright MCP were verified in this container; a new session needs network access to GitHub to fetch the project plugins.

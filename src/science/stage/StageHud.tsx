@@ -30,8 +30,8 @@ export function StageHud({ stage, hud, onAct, busyReason }: { stage: Interactive
 
     {listOpen && <nav className="stage-list" aria-label="Apparatus on the bench">
       <h3>Apparatus</h3>
-      <ul>{objects.map((o) => <li key={o.id}><button className={sel?.id === o.id ? 'on' : ''} onClick={() => { stage.select(o.id); }} onDoubleClick={() => stage.inspect(o.id)}>{o.name}</button></li>)}</ul>
-      <p>Click an object on the bench, or choose it here. Double-click to look closely.</p>
+      <ul>{objects.map((o) => <li key={o.id}><button className={sel?.id === o.id ? 'on' : ''} onClick={() => { stage.select(o.id); setListOpen(false); }}>{o.name}</button></li>)}</ul>
+      <p>Click an object on the bench, or choose it here; then use Look closely on its card.</p>
     </nav>}
 
     {running && <div className="stage-run" role="group" aria-label="Run controls">

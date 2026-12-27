@@ -34,6 +34,8 @@ const card = (h) => h.p.locator('.stage-card');
     expect(`${tag}: object actions are disabled during the run`, await card(h).getByRole('button', { name: 'Release the car' }).isDisabled());
     const s1 = (await points(h.p)).s; await h.p.waitForTimeout(700); const s2 = (await points(h.p)).s;
     expect(`${tag}: pause holds the car still (${s1.toFixed(3)} → ${s2.toFixed(3)})`, Math.abs(s2 - s1) < 1e-6 && /Paused/.test(await h.p.locator('.stage-run').innerText()));
+    await pick(h, 'Data logger');
+    expect(`${tag}: the logger's card is still timing mid-run (no early reading)`, /Timing the run/.test(await card(h).innerText()));
     await h.p.locator('.stage-run').getByRole('button', { name: 'Resume' }).click();
     await h.p.waitForSelector('.stage-run', { state: 'detached', timeout: 20000 }).catch(() => null);
     expect(`${tag}: run ends and the car returns`, (await h.p.locator('.stage-run').count()) === 0);

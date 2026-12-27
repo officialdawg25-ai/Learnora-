@@ -182,7 +182,7 @@ export class NewtonStage extends Stage implements InteractiveStage {
       info: () => { const e = this.info('light-gate', `Gate ${i + 1} of 2 · ${i ? 'second' : 'first'} timing point · the gates are 0.50 m apart · beam ${this.beamBlocked(i) ? 'blocked' : 'clear'}`, []); return { ...e, id: `light-gate-${i + 1}`, name: `Light gate ${i + 1}` }; },
       focus: () => ({ target: g.group.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.08, 0)), dist: 0.42 }) }));
     this.register({ id: 'data-logger', root: this.logger.group,
-      info: () => { const m = this.lastReading(); return this.info('data-logger', m ? `Last run: a = ${m.displayedValue.toFixed(3)} m/s²${m.quantity.includes('pushed') ? ' (pushed, string unhooked)' : ''}` : 'No run yet', this.runActions()); },
+      info: () => { const m = this.lastReading(); return this.info('data-logger', m && !this.cardPassedSecondGate() ? 'Timing the run: the reading appears when the card has passed gate 2' : m ? `Last run: a = ${m.displayedValue.toFixed(3)} m/s²${m.quantity.includes('pushed') ? ' (pushed, string unhooked)' : ''}` : 'No run yet', this.runActions()); },
       focus: () => ({ target: this.logger.group.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.05, 0.02)), dist: 0.36 }) });
   }
 
@@ -332,7 +332,7 @@ export class NewtonStage extends Stage implements InteractiveStage {
         if (this.s >= CATCH || stopped || r.t > 12) { r.done = true; this.writeLogger(); this.refreshSelection(); }
       } else if ((r.hold += dt) > 1.4) { this.run = null; this.returning = { from: this.s, t: 0 }; this.ui?.run('idle'); }
       const ds = this.s - before; this.wheelTurn += ds / 0.0182; if (this.state?.hooked && this.s <= LAND_S + 1e-6) this.pulleyTurn += ds / GROOVE;
-      if (before < G2 + 0.05 && this.s >= G2 + 0.05) this.writeLogger();
+      if (before < G2 + 0.05 && this.s >= G2 + 0.05) { this.writeLogger(); this.refreshSelection(); }
       moving = true;
     } else if (this.returning) {
       const rt = this.returning; rt.t += dt; const k = Math.min(1, rt.t / 0.9); const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
