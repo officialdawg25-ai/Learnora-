@@ -3,6 +3,7 @@
 // colours, volumes and displays all come from engine view functions.
 
 import * as THREE from 'three';
+import { renderSettings } from '../../science/quality';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Pack } from '../engine/lab';
 import { analogueValue, buretteLevel, instrumentDisplay, vesselView } from '../engine/lab';
@@ -69,12 +70,11 @@ export class LabScene {
 
   constructor(private host: HTMLElement, private pack: Pack, private cb: SceneCallbacks) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const lowMemory = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
-    // Phones: at most 1.5× resolution (1× on low-memory devices) and no MSAA, which
-    // keeps the GPU cool; desktops keep up to 2× with antialiasing.
-    this.dprCap = lowMemory ? 1 : coarse ? 1.5 : 2;
-    this.renderer = new THREE.WebGLRenderer({ antialias: !coarse && !lowMemory, powerPreference: 'default' });
+    // Resolution and antialiasing come from the learner's display-quality choice (Automatic: phones at
+    // most 1.5× and no MSAA, 1× on low-memory devices; desktops up to 2× with antialiasing).
+    const rs = renderSettings();
+    this.dprCap = rs.dprCap;
+    this.renderer = new THREE.WebGLRenderer({ antialias: rs.antialias, powerPreference: 'default' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap));
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; this.cb.onContextLost?.(); });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.contextLost = false; this.wake(); });

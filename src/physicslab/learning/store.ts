@@ -4,8 +4,8 @@
 import type { PAction } from '../engine/pendulum';
 
 export interface PAttempt<A = PAction> {
-  experimentId: 'PL-01' | 'PL-02' | 'PL-03'; seed: number; actions: A[]; engineVersion: string;
-  /** The learner's answer from the graph: g for PL-01, k for PL-02, R for PL-03 (field kept as g for stored PL-01 attempts). */
+  experimentId: 'PL-01' | 'PL-02' | 'PL-03' | 'PL-04'; seed: number; actions: A[]; engineVersion: string;
+  /** The learner's answer from the graph: g for PL-01, k for PL-02, R for PL-03, f for PL-04 (field kept as g for stored PL-01 attempts). */
   g: number | null; conclusion: string; hints: Record<string, number>;
   startedAt: string; savedAt: string; submittedAt?: string;
 }

@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { renderSettings } from '../../science/quality';
 
 export const BENCH = 0.9;
 
@@ -24,10 +25,9 @@ export abstract class PhysicsRoomScene {
 
   constructor(protected host: HTMLElement, private onContextLost: () => void, chalk: [string, ...string[]]) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const lowMem = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
-    this.renderer = new THREE.WebGLRenderer({ antialias: !lowMem, powerPreference: 'low-power' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowMem ? 1 : coarse ? 1.5 : 2));
+    const rs = renderSettings(); // the learner's display-quality choice on this device
+    this.renderer = new THREE.WebGLRenderer({ antialias: rs.antialias, powerPreference: 'low-power' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, rs.dprCap));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.appendChild(this.renderer.domElement);

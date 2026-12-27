@@ -138,3 +138,46 @@ It runs in `npm run test:e2e`, both sizes.
 | 3D rooms | Both use the shared PhysicsLab room (`three/room.ts`); the pendulum was moved onto it unchanged. The spring stretches to the engine's pointer position and bobs until steadied, with slotted masses on the hanger and spares on the bench. The circuit's leads are drawn as wired; the meter displays and supply panel show the engine's values. | VERIFIED (screenshots, desktop and phone); frame rate on a phone not measured |
 | Through the UI | `tests/e2e/physicslab-linear.cjs`, desktop and phone: both whole experiments, with the test computing k and R independently from the recorded values. It also blows the ammeter fuse on purpose, then replaces it. Checks the graph, guide, report, rubric, saving, WCAG 2 AA, and no page errors. | VERIFIED |
 | Limits | As for PL-01: practice only, saved on the device, not sent to a teacher, not verified by the server, not mapped to CAPS. The catalogue lists all three as "Not yet mapped". | VERIFIED (e2e) |
+
+## Settings, safety, optics (PL-04) and practical skills, 27 December 2026
+
+| Item | What was built | Status |
+|---|---|---|
+| Display quality (Phase 12) | A "3D display on this device" choice on both lab home pages. Options: Automatic (suggested from device memory and touch input; same settings ChemLab used before), Low (1×, no antialiasing), Balanced (1.5×), High (2× with antialiasing) and Simplified. It is stored on the device and applies to ChemLab and PhysicsLab. | VERIFIED: `tests/e2e/science-settings.cjs` (desktop) |
+| Simplified laboratory (Phase 12) | With Simplified chosen, no 3D view is created and three.js is not downloaded. Every action, reading, record and report works the same through the panel, and the lab says so. | VERIFIED (e2e: no canvas in either lab; actions still offered and run) |
+| Keyboard (Phase 12) | 1–9 choose an action, N opens the Notebook and G the Guide in every PhysicsLab experiment, as in ChemLab. Before this, the numbers were shown but did nothing. | VERIFIED (e2e, keyboard only) |
+| Safety (Phase 13) | PhysicsLab briefs need "I have read the safety points" ticked before entering. Both labs' briefs state that a simulation does not certify the learner to do the procedure in a real laboratory. | VERIFIED (e2e) |
+| PL-04 engine (`src/physicslab/engine/lens.ts`) | Seeded thin-lens reducer. Each lens has its own f (9.5–15.5 cm). A real image forms only when u > f. The blur patch b = A·\|s − v\|/v (4 cm aperture); the image counts as sharp below 0.5 mm, so depth of focus, as on a real bench, is the main error in v. The learner is told whether each screen move made the image sharper or more blurred. Rule readings 1 mm, σ 0.5 mm at each end. Aberrations and lens thickness are not modelled. | VERIFIED (8 unit tests: lens formula, no-image case, blur law, a learner refocusing always reaches a sharp image, refusals, determinism) |
+| PL-04 analysis | uv against (u + v), best-fit line through the origin, gradient f, from the learner's records. Rubric: range, read in focus, both magnified and diminished images, f within 1 % of their own data. | VERIFIED: a careful learner's f is within 2 % of the lens (mean under 1 %) over 40 seeds |
+| PL-04 scene | Optical bench with metre rule, lamp box with cross-wire, lens in holder, white screen showing the image with the engine's blur and magnification, and two principal rays that stop at the screen. | VERIFIED (screenshots, desktop and phone); frame rate on a phone not measured |
+| PL-04 through the UI | In `physicslab-linear.cjs`, desktop and phone. The test focuses by "sharper / more blurred" feedback only, records six pairs, computes f itself and checks the app agrees. It also checks the graph, guide, rubric, report, WCAG 2 AA and no page errors. The first run caught the test itself recording unfocused pairs: the rubric gave 0 for focus, as it should. | VERIFIED |
+| Practical skills (Phase 14) | "Your practical skills" on the PhysicsLab home. The technique checks of the learner's written reports are grouped into four areas: measurement technique, experimental procedure, safe and careful use of apparatus, and analysis and calculation. Each area shows how many checks were met and what to try next, plus the hints used. It is replayed from attempts already on the device: nothing new is stored, no identity or progress record is added, and nothing is sent to a teacher. Wording is neutral ("Next to practise", never a negative label). | VERIFIED (3 unit tests; e2e after each report, desktop and phone) |
+
+## Master prompt: status by phase
+
+Statuses: DONE (built and tested here), PARTIAL (built for the experiments listed, the rest not), BLOCKED (needs something this environment cannot provide), NOT BUILT.
+
+| Phase | Status | Detail |
+|---|---|---|
+| 0 Audit | DONE | This document. |
+| 1 Visual foundation | PARTIAL | Built: modelled glassware, materials, lighting and hands in ChemLab, and a separate PhysicsLab room. Not built: photographic or scanned assets, or realistic hand models. |
+| 2 Interaction engine | PARTIAL | Built: action panel, item list, drag-and-drop (mouse and touch), keyboard, and a cupboard as the equipment inventory. Rotate-to-inspect: PROPOSED, not built. |
+| 3 Assembly engine | PARTIAL | ChemLab assembly (fit, stand on, put down, return) is validated by the engine. PhysicsLab assembly covers hanging masses, wiring meters in series or parallel, and placing lens and screen. There is no general free-form assembly. |
+| 4 Equipment library | PARTIAL | Only the equipment the 9 ChemLab and 4 PhysicsLab experiments use. |
+| 5 Simulation engines | DONE for what is built; server redeploy BLOCKED | Engines: chemistry (`chemlab-engine/0.2.0`), pendulum, Hooke, Ohm and lens, all seeded, deterministic and replayable. ChemLab assessed attempts are re-checked on the server. The server checker can't be redeployed from here: it needs a `SUPABASE_ACCESS_TOKEN` secret. |
+| 6 §9.1 Chemistry | DONE | Heating curve, sand and salt, titration (two), precipitation and ion tests, plus a galvanic cell, rate of reaction and free exploration. |
+| 6 §9.2 A Circuits | PARTIAL | Ohm's law, with series and parallel meter wiring and a fuse. Not built: the learner choosing resistors for series and parallel networks. |
+| 6 §9.2 B Optics | PARTIAL | Converging lens: object and screen, principal rays, image distance, focal length. Not built: other ray-optics experiments (reflection, refraction, diverging lenses). |
+| 6 §9.2 C Pendulum | DONE | Period, T² against L, g. Frequency is not shown separately. |
+| 6 §9.2 D Mechanics | PARTIAL | Springs (Hooke's law). Not built: motion, forces, friction, acceleration, momentum, energy, work and power. |
+| 7 Actions / Guide / Notebook | DONE | In both labs: hinted Guide, permanent raw records with corrections, calculated columns labelled. |
+| 8 Science Labs home | PARTIAL | Built: lab homes, catalogue, Guided and Free Exploration (ChemLab), teacher-assigned practical assessments (ChemLab), notebooks inside each experiment. Not built: Challenges, a combined "My Laboratory" page, a separate notebook page. Discovery fields: title, discipline, draft grade and topic, objectives, safety, mode. Duration is not shown because none has been validated. |
+| 9 Catalogue and curriculum | PARTIAL; CAPS BLOCKED | The catalogue lists 13 experiments. CAPS references need review by a physical sciences educator: ChemLab rows say "Awaiting verification", PhysicsLab rows "Not yet mapped". |
+| 10 Data-driven architecture | DONE | ChemLab content pack; PhysicsLab experiments as definition objects (`LinearExperiment`) served by one generic lab. |
+| 11 Technical architecture | DONE | Lazy-loaded 3D (one shared three.js chunk), IndexedDB attempts, seeded replay, bundle budget enforced in CI. |
+| 12 Mobile performance and accessibility | PARTIAL; device BLOCKED | Built: quality profiles, Simplified mode, on-demand drawing, resolution caps, context-loss fallback, keyboard, reduced motion (camera turns snap, the spring does not bob), WCAG 2 AA checks. Not measured: frame rate and memory on a real low-end phone (no device here). Offline: tested in the browser (`chemlab-offline.cjs`), not claimed for the Android app. |
+| 13 Safety | DONE for what is built | ChemLab: PPE prompt, hazard dialogs, safety lists. PhysicsLab: safety lists and acknowledgement; over-loading a spring or over-rating a resistor costs rubric marks and is never a correct answer. Real-world notice in both labs. |
+| 14 Learning intelligence | PARTIAL | PhysicsLab practical skills summary from the learner's own reports. ChemLab has its rubric per report but no cross-experiment summary yet. |
+| 15 UX and visual QA | DONE for what is built | Screenshots reviewed at 393×851 and 1280×900 for every new screen; framing problems found were fixed (PSU crop, phone distance, lens bench crop). |
+| 16 Testing | DONE | 231 unit tests and 642 browser checks (desktop and phone), all run in CI. |
+| 17 Delivery | DONE | Main deploys to the live site automatically; the Android app loads the live site. |

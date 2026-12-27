@@ -1,0 +1,50 @@
+// Practical skills summary for the PhysicsLab home page. It is built only from the technique rubrics of
+// the learner's own written reports, replayed on this device from their saved attempts. It is not
+// stored anywhere, not sent to a server and adds no identity or progress record of its own.
+// Wording describes what the reports show and what to practise next. It never labels the learner.
+
+import type { PRubric } from './analysis';
+
+export type SkillArea = 'measurement' | 'procedure' | 'care' | 'analysis';
+export const SKILL_AREAS: { id: SkillArea; title: string; about: string }[] = [
+  { id: 'measurement', title: 'Measurement technique', about: 'Reading instruments carefully: timing enough oscillations, measuring to the right point, reading at rest or in focus.' },
+  { id: 'procedure', title: 'Experimental procedure', about: 'Planning a good range of readings, keeping the conditions the law needs, and setting up the apparatus correctly.' },
+  { id: 'care', title: 'Safe and careful use of apparatus', about: 'Keeping apparatus within its limits, such as a spring’s elastic limit and a resistor’s power rating.' },
+  { id: 'analysis', title: 'Analysis and calculation', about: 'Finding a physical quantity from your own graph.' },
+];
+
+/** Which area each rubric criterion evidences, per experiment. A criterion not listed is not counted. */
+const AREA: Record<string, Record<string, SkillArea>> = {
+  'PL-01': { range: 'procedure', ten: 'measurement', small: 'procedure', radius: 'measurement', g: 'analysis' },
+  'PL-02': { range: 'procedure', zero: 'measurement', rest: 'measurement', elastic: 'care', k: 'analysis' },
+  'PL-03': { range: 'procedure', wiring: 'procedure', rating: 'care', R: 'analysis' },
+  'PL-04': { range: 'procedure', sharp: 'measurement', both: 'procedure', f: 'analysis' },
+};
+
+export interface ReportResult { experimentId: string; title: string; rubric: PRubric[]; hintsUsed: number }
+export interface SkillSummary {
+  area: SkillArea; title: string; about: string;
+  /** Criteria met in full / criteria checked, across the learner's reports. */ met: number; checked: number;
+  status: 'shown' | 'partly' | 'practise' | 'none';
+  /** What to practise next: criteria not yet met in full, with the experiment they come from. */ next: { experiment: string; criterion: string }[];
+}
+
+export function skillsFrom(reports: ReportResult[]): { areas: SkillSummary[]; reports: number; hintsUsed: number } {
+  const areas = SKILL_AREAS.map((a): SkillSummary => {
+    let met = 0, checked = 0; const next: SkillSummary['next'] = [];
+    for (const r of reports) for (const c of r.rubric) {
+      if (AREA[r.experimentId]?.[c.id] !== a.id) continue;
+      checked++; if (c.awarded === c.marks) met++; else next.push({ experiment: r.title, criterion: c.description });
+    }
+    const status = checked === 0 ? 'none' : met === checked ? 'shown' : met > 0 ? 'partly' : 'practise';
+    return { area: a.id, title: a.title, about: a.about, met, checked, status, next };
+  });
+  return { areas, reports: reports.length, hintsUsed: reports.reduce((n, r) => n + r.hintsUsed, 0) };
+}
+
+export const STATUS_TEXT: Record<SkillSummary['status'], string> = {
+  shown: 'Shown in every check so far',
+  partly: 'Shown in some checks: keep practising',
+  practise: 'Next to practise',
+  none: 'Not checked yet: write a report to see this',
+};

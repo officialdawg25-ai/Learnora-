@@ -15,7 +15,7 @@ export type SceneCtor<S> = new (host: HTMLElement, onContextLost: () => void) =>
 export interface QuickRecord { label: string; summary: string; records: { key: string; value: number }[] }
 
 export interface LinearExperiment<S extends LBase<A>, A> {
-  id: 'PL-02' | 'PL-03'; tag: string; title: string; aim: string;
+  id: 'PL-02' | 'PL-03' | 'PL-04'; tag: string; title: string; aim: string;
   objectives: string[]; background: string[]; safety: string[]; curriculumNote: string;
   engineVersion: string;
   create(seed: number): S;

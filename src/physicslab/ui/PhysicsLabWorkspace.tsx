@@ -8,7 +8,12 @@ import { PHYSICS_ROWS, ScienceCatalogue } from '../../science/ScienceCatalogue';
 import type { AnyLinearExperiment } from '../learning/experiment';
 import { HOOKE } from '../learning/hooke';
 import { OHM } from '../learning/ohm';
+import { LENS } from '../learning/lens';
 import { LinearLab, LinearReport } from './LinearLab';
+import { QualityPicker } from '../../science/QualityPicker';
+import { SkillsSummary } from './SkillsSummary';
+import { RealWorldNotice, SimplifiedNotice } from '../../science/notices';
+import { effectiveQuality } from '../../science/quality';
 import type { PendulumScene } from '../three/PendulumScene';
 import '../../chemlab/ui/chemlab.css';
 import './physicslab.css';
@@ -18,20 +23,22 @@ interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'o
 
 const PracticeNotice = () => <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content. PhysicsLab attempts are practice: they are saved on this device only, are not yet sent to a teacher or checked by the server, and the experiments are not yet mapped to a CAPS grade or topic (awaiting review by a physical sciences educator).</p>;
 
-type ExpId = 'PL-01' | 'PL-02' | 'PL-03';
-const LINEAR: Record<'PL-02' | 'PL-03', AnyLinearExperiment> = { 'PL-02': HOOKE, 'PL-03': OHM };
+type ExpId = 'PL-01' | 'PL-02' | 'PL-03' | 'PL-04';
+const LINEAR: Record<'PL-02' | 'PL-03' | 'PL-04', AnyLinearExperiment> = { 'PL-02': HOOKE, 'PL-03': OHM, 'PL-04': LENS };
 const META: Record<ExpId, { tag: string; title: string; aim: string; objectives: readonly string[]; background: readonly string[]; safety: readonly string[]; note: string; engineVersion: string }> = {
   'PL-01': { tag: 'Mechanics', title: PL01.title, aim: PL01.aim, objectives: PL01.objectives, background: PL01.background, safety: PL01.safety, note: PL01.curriculum.note, engineVersion: PL_ENGINE_VERSION },
   'PL-02': { tag: HOOKE.tag, title: HOOKE.title, aim: HOOKE.aim, objectives: HOOKE.objectives, background: HOOKE.background, safety: HOOKE.safety, note: HOOKE.curriculumNote, engineVersion: HOOKE.engineVersion },
   'PL-03': { tag: OHM.tag, title: OHM.title, aim: OHM.aim, objectives: OHM.objectives, background: OHM.background, safety: OHM.safety, note: OHM.curriculumNote, engineVersion: OHM.engineVersion },
+  'PL-04': { tag: LENS.tag, title: LENS.title, aim: LENS.aim, objectives: LENS.objectives, background: LENS.background, safety: LENS.safety, note: LENS.curriculumNote, engineVersion: LENS.engineVersion },
 };
-const IDS: ExpId[] = ['PL-01', 'PL-02', 'PL-03'];
+const IDS: ExpId[] = ['PL-01', 'PL-02', 'PL-03', 'PL-04'];
 
 export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
   const [phase, setPhase] = useState<Phase>('home');
   const [active, setActive] = useState<ExpId>('PL-01');
   const [saved, setSaved] = useState<Partial<Record<ExpId, PAttempt<unknown> | null>>>({});
   const [attempt, setAttempt] = useState<PAttempt<unknown> | null>(null);
+  const [ack, setAck] = useState(false);
   useEffect(() => { void Promise.all(IDS.map((id) => loadPAttempt<unknown>(userId, id))).then((all) => setSaved(Object.fromEntries(IDS.map((id, i) => [id, all[i]])))); }, [userId, phase]);
   const meta = META[active]; const mine = saved[active] ?? null;
   const start = async (resume: boolean) => {
@@ -44,11 +51,13 @@ export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
     <h1 className="cl-title">Virtual physics laboratory</h1>
     <p className="cl-lede">Set up real apparatus, take your own measurements, and find physical laws from your data. Every reading comes from the physics engine, including your reaction time on the stopwatch and the calibration of each meter.</p>
     <PracticeNotice />
-    <div className="cl-cards">{IDS.map((id) => { const m = META[id]; const sv = saved[id]; return <button key={id} className="cl-card" onClick={() => { setActive(id); setPhase('brief'); }}>
+    <div className="cl-cards">{IDS.map((id) => { const m = META[id]; const sv = saved[id]; return <button key={id} className="cl-card" onClick={() => { setActive(id); setAck(false); setPhase('brief'); }}>
       <span className="cl-card-tag">{m.tag} · Practice</span>
       <strong>{m.title}</strong><span className="cl-card-aim">{m.aim}</span>
       <span className="cl-card-foot">{sv ? (sv.submittedAt ? 'Report written' : `In progress · ${sv.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
     </button>; })}</div>
+    <SkillsSummary saved={saved} linear={LINEAR} />
+    <QualityPicker />
     <p className="tiny">Chemistry experiments are in ChemLab, where the full Science Labs catalogue is listed.</p>
     <ScienceCatalogue rows={PHYSICS_ROWS} />
   </section>;
@@ -62,9 +71,11 @@ export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
         <h2>Controls</h2><ul className="cl-controls"><li><b>Look:</b> drag across the view.</li><li><b>Act:</b> use the action panel. Everything works without the 3D view.</li><li><b>Notebook:</b> your raw readings cannot be overwritten; record a correction instead.</li></ul>
         <p className="tiny">Curriculum: {meta.note}</p></div>
     </div>
+    <RealWorldNotice />
+    <label className="sci-ack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I have read the safety points for this experiment.</label>
     <div className="cl-actions-row">
-      {mine && !mine.submittedAt && <button className="button button-dark" onClick={() => void start(true)}>Resume attempt</button>}
-      <button className={`button ${mine && !mine.submittedAt ? '' : 'button-dark'}`} onClick={() => void start(false)}>{mine ? 'Start a new attempt' : 'Enter the laboratory'}</button>
+      {mine && !mine.submittedAt && <button className="button button-dark" disabled={!ack} onClick={() => void start(true)}>Resume attempt</button>}
+      <button disabled={!ack} className={`button ${mine && !mine.submittedAt ? '' : 'button-dark'}`} onClick={() => void start(false)}>{mine ? 'Start a new attempt' : 'Enter the laboratory'}</button>
     </div>
   </section>;
   if (phase === 'lab' && attempt && active !== 'PL-01') return <LinearLab exp={LINEAR[active]} userId={userId} attempt={attempt} onExit={() => setPhase('home')} onReport={(a) => { setAttempt(a); setPhase('report'); }} />;
@@ -117,7 +128,9 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4500);
   }, []);
 
+  const [simple] = useState(() => effectiveQuality() === 'simple');
   useEffect(() => {
+    if (simple) return;
     let alive = true; let scene: PendulumScene | null = null;
     import('../three/PendulumScene').then(({ PendulumScene }) => {
       if (!alive || !hostRef.current) return;
@@ -153,6 +166,17 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
 
   const list = useMemo(() => actionsFor(state), [state]);
   const choose = (a: Act) => { if (a.amount) { setAmountFor(a); setAmount(a.amount.initial); } else dispatch(a.build(0)); };
+  // Keyboard shortcuts: 1–9 choose an action, N notebook, G guide (as in ChemLab).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [role=dialog]') || amountFor || e.ctrlKey || e.metaKey || e.altKey) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= 9 && list[n - 1]) { e.preventDefault(); choose(list[n - 1]); }
+      else if (e.key === 'n' || e.key === 'N') setPanel((p) => (p === 'notebook' ? 'actions' : 'notebook'));
+      else if (e.key === 'g' || e.key === 'G') setPanel((p) => (p === 'guide' ? 'actions' : 'guide'));
+    };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  });
   const stepDone = PL01_STEPS.map((s) => s.done(state)); const current = stepDone.indexOf(false);
   const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; actionsRef.current = []; const s = createPendulumLab(attempt.seed); setState(s); persist([]); };
   const amp = currentAmplitude(state);
@@ -160,6 +184,7 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
   return <div className="cl-lab pl-lab">
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open; the next step will try again.</p>}
     <div className="cl-viewport" ref={hostRef}>
+      {simple && <SimplifiedNotice />}
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the experiment with the action panel.</p></div>}
       <div className="cl-topbar"><button className="cl-chip" onClick={onExit}><ArrowLeft size={14} /> Exit</button><span className="cl-exp-title">{PL01.title}</span></div>
       <div className="cl-aim" role="status"><b>Pendulum</b><span> · string about {state.stringM.toFixed(2)} m · {state.swinging ? `swinging, about ${amp.toFixed(0)}°` : state.angleDeg > 0 ? `held aside at about ${state.angleDeg.toFixed(0)}°` : 'hanging still'}</span></div>

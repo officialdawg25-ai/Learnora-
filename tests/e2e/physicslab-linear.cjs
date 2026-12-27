@@ -45,6 +45,7 @@ async function open(b, phone) {
 
 async function enter(h, cardRe) {
   await h.p.getByRole('button', { name: cardRe }).click(); await h.p.waitForTimeout(300);
+  await h.p.getByLabel('I have read the safety points for this experiment.').check();
   await h.p.getByRole('button', { name: 'Enter the laboratory' }).click();
   await h.p.waitForSelector('.pl-lab'); await h.p.waitForTimeout(2500);
 }
@@ -65,13 +66,17 @@ async function report(h, tag, label, value, shot) {
   if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/${shot}-report.png`, fullPage: true });
   await h.axe('report', tag);
   await h.p.getByRole('button', { name: 'Back to PhysicsLab' }).click(); await h.p.waitForTimeout(600);
+  const skills = await h.p.locator('.pl-skills').innerText();
+  expect(`${tag}: home summarises practical skills from the written report`, /From the technique checks in your 1 written report on this device/.test(skills) && /Analysis and calculation\s*Shown in every check so far/.test(skills));
+  if (SHOTS) await h.p.locator('.pl-skills').screenshot({ path: `${SHOTS}/${shot}-skills.png` });
+  await h.axe('home with skills summary', tag);
 }
 
 async function hooke(b, phone) {
   const tag = `${phone ? 'phone' : 'desktop'} PL-02`;
   const h = await open(b, phone);
   const home = await h.p.innerText('main');
-  expect(`${tag}: home lists all three physics experiments`, /simple pendulum/.test(home) && /Hooke’s law/.test(home) && /Ohm’s law/.test(home));
+  expect(`${tag}: home lists all four physics experiments`, /simple pendulum/.test(home) && /Hooke’s law/.test(home) && /Ohm’s law/.test(home) && /converging lens/.test(home));
   await enter(h, /Hooke’s law/);
   expect(`${tag}: 3D spring rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
   const rows = [];
@@ -136,10 +141,53 @@ async function ohm(b, phone) {
   await h.ctx.close();
 }
 
+async function lens(b, phone) {
+  const tag = `${phone ? 'phone' : 'desktop'} PL-04`;
+  const h = await open(b, phone);
+  await enter(h, /Focal length of a converging lens/);
+  expect(`${tag}: 3D optical bench rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
+  const last = async () => (await h.p.locator('.cl-toast').allInnerTexts()).slice(-1)[0] ?? '';
+  // Focus as a learner does: 1 cm steps while the image improves, back one, then 2 mm steps.
+  const focusUI = async () => {
+    for (const [far, near] of [[/1 cm further/, /1 cm closer/], [/2 mm further/, /2 mm closer/]]) {
+      let dir = far, improved = false, flips = 0;
+      for (let i = 0; i < 70; i++) {
+        await h.act(dir); const t = await last();
+        if (/cross-wire is sharp/.test(t)) return true;
+        if (/No image forms|must stay/.test(t)) { if (++flips > 2) return false; dir = dir === far ? near : far; improved = false; continue; }
+        if (/more blurred/.test(t)) { if (improved) { await h.act(dir === far ? near : far); if (/cross-wire is sharp/.test(await last())) return true; break; } if (++flips > 2) break; dir = dir === far ? near : far; continue; }
+        if (/sharper/.test(t)) improved = true;
+      }
+    }
+    return /cross-wire is sharp/.test(await last());
+  };
+  const pairs = [];
+  for (const pos of [45, 35, 28, 23, 19, 17]) {
+    await h.act(/Place the lens on the bench/); await h.amount(pos);
+    if (/No image forms/.test(await h.toasts())) continue;
+    await h.act(/Place the screen on the bench/); await h.amount(Math.min(100, pos + 25));
+    if (!(await focusUI())) continue;
+    await h.act(/Read u and v/);
+    const sm = (await h.quick()).match(/u ([\d.]+) cm · v ([\d.]+) cm/); pairs.push({ u: Number(sm[1]), v: Number(sm[2]) });
+  }
+  console.log('  pairs:', pairs.map((q) => `u ${q.u} cm, v ${q.v} cm`).join('; '));
+  expect(`${tag}: at least five sharp images found and recorded, magnified and diminished`, pairs.length >= 5 && pairs.some((q) => q.v > q.u) && pairs.some((q) => q.v < q.u));
+  const f = fit(pairs.map((q) => ({ x: q.u + q.v, y: q.u * q.v })));
+  expect(`${tag}: f from the data is within the lens range 9.5–15.5 cm, allowing focus error (${f.toFixed(2)} cm)`, f > 9.2 && f < 15.9);
+  if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/pl04-${phone ? 'phone' : 'desktop'}-lab.png` });
+  await h.tab(/Notebook/);
+  expect(`${tag}: graph plots every recorded pair with a calculated best-fit line`, (await h.panel.locator('.cl-graph circle').count()) === pairs.length && (await h.panel.locator('.cl-graph line.fit').count()) === 1);
+  expect(`${tag}: three calculated columns labelled`, (await h.panel.locator('.pl-table th small').allInnerTexts()).filter((x) => x === 'calculated').length === 3);
+  await h.axe('lab with notebook', tag);
+  await report(h, tag, /f from your graph/, f.toFixed(2), `pl04-${phone ? 'phone' : 'desktop'}`);
+  expect(`${tag}: no page errors`, h.errors.length === 0); if (h.errors.length) console.log(h.errors.join('\n'));
+  await h.ctx.close();
+}
+
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  await hooke(b, false); await ohm(b, false); await hooke(b, true); await ohm(b, true);
+  await hooke(b, false); await ohm(b, false); await lens(b, false); await hooke(b, true); await ohm(b, true); await lens(b, true);
   await b.close();
   if (failed) { console.log(failed + ' failed'); process.exit(1); }
-  console.log('all PhysicsLab PL-02/PL-03 e2e checks passed');
+  console.log('all PhysicsLab PL-02/PL-03/PL-04 e2e checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

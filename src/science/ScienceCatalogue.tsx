@@ -9,6 +9,7 @@ export const PHYSICS_ROWS: CatalogueRow[] = [
   { id: 'PL-01', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'The simple pendulum: finding g', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-02', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Hooke’s law: the spring constant', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-03', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'Ohm’s law: the resistance of a resistor', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-04', lab: 'PhysicsLab', discipline: 'Physics: optics', title: 'Focal length of a converging lens', grade: null, topic: null, status: 'not_mapped' },
 ];
 
 export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {

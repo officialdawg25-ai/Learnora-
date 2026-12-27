@@ -124,3 +124,23 @@
 .sci-table { width: 100%; border-collapse: collapse; font: 13px Arial, Helvetica, sans-serif; }
 .sci-table th, .sci-table td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #dfe3e6; vertical-align: top; }
 .sci-table th { font-weight: 700; color: #2b333c; background: #f3f5f6; }
+
+/* Science Labs: display quality, real-world notice, safety acknowledgement. */
+.sci-quality { margin-top: 22px; display: grid; gap: 4px; max-width: 520px; font: 14px Arial, Helvetica, sans-serif; }
+.sci-quality label { font-weight: 700; color: #2b333c; }
+.sci-quality select { font: inherit; padding: 8px; border: 1px solid #a9b2bb; border-radius: 6px; background: #fff; min-height: 40px; }
+.sci-realworld { display: flex; gap: 8px; align-items: flex-start; font: 13px/1.5 Arial, Helvetica, sans-serif; color: #2b333c; background: #f1f4f2; border-left: 3px solid #4f6b5a; padding: 8px 10px; margin: 16px 0 10px; }
+.sci-realworld svg { flex: none; margin-top: 3px; }
+.sci-ack { display: flex; gap: 8px; align-items: center; font: 14px Arial, Helvetica, sans-serif; margin: 8px 0 4px; min-height: 40px; }
+.sci-ack input { width: 20px; height: 20px; }
+.sci-simple { background: #f4f6f7; }
+
+/* PhysicsLab practical skills summary. */
+.pl-skills { margin-top: 26px; max-width: 760px; font-family: Arial, Helvetica, sans-serif; }
+.pl-skills h2 { font: 700 20px Georgia, 'Times New Roman', serif; margin: 0 0 4px; }
+.pl-skills ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.pl-skill { border: 1px solid #d5dbe0; border-left: 4px solid #a9b2bb; border-radius: 6px; padding: 10px 12px; background: #fff; }
+.pl-skill.shown { border-left-color: #3d7a55; } .pl-skill.partly { border-left-color: #8a6d1f; } .pl-skill.practise { border-left-color: #3f5f86; }
+.pl-skill > div { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
+.pl-skill-status { font-size: 13px; color: #3a434c; }
+.pl-skill p { margin: 4px 0 0; }

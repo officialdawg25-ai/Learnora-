@@ -15,6 +15,9 @@ import { DataGraph } from './DataGraph';
 import { graphFor, suggestRecord, type RecordSuggestion } from '../learning/graphs';
 import type { LabScene } from '../three/LabScene';
 import { PHYSICS_ROWS, ScienceCatalogue, type CatalogueRow } from '../../science/ScienceCatalogue';
+import { QualityPicker } from '../../science/QualityPicker';
+import { RealWorldNotice, SimplifiedNotice } from '../../science/notices';
+import { effectiveQuality } from '../../science/quality';
 import './chemlab.css';
 
 type Phase = 'choose' | 'brief' | 'lab' | 'report';
@@ -89,6 +92,7 @@ function Chooser({ saved, assignments, onPick, onAssignment }: { saved: Record<s
         <span className="cl-card-foot">{s ? (s.submittedAt ? 'Submitted' : `In progress · ${s.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
       </button>; })}
     </div>
+    <QualityPicker />
     <ScienceCatalogue rows={[...GUIDED.map((id): CatalogueRow => { const e = EXPERIMENTS[id]; return { id, lab: 'ChemLab', discipline: 'Chemistry', title: e.title, grade: e.curriculum.grade, topic: e.curriculum.topic, status: 'awaiting_verification' }; }), ...PHYSICS_ROWS]} />
   </section>;
 }
@@ -112,6 +116,7 @@ function Brief({ expId, saved, assignment, error, onBack, onStart }: { expId: st
         <p className="tiny">Curriculum: {e.curriculum.note}</p>
       </div>
     </div>
+    <RealWorldNotice />
     {assignment && <p className="cl-draft">Set by your teacher for {assignment.class_name}. {assignment.assessed ? 'This is an assessed practical: the unknown values are issued by the server and your attempt is verified when you submit.' : ''} {assignment.hint_policy === 'none' ? 'Hints are switched off.' : assignment.hint_policy === 'limited' ? 'Only the first hint levels are available.' : ''} You need to be online to start.</p>}
     {error && <p className="cl-draft" role="alert">{error}</p>}
     <div className="cl-actions-row">
@@ -126,6 +131,7 @@ function Brief({ expId, saved, assignment, error, onBack, onStart }: { expId: st
 function LabView({ userId, attempt, onExit, onReport }: { userId: string; attempt: SavedAttempt; onExit: () => void; onReport: (a: SavedAttempt) => void }) {
   const exp = EXPERIMENTS[attempt.experimentId];
   const hostRef = useRef<HTMLDivElement>(null);
+  const [simple] = useState(() => effectiveQuality() === 'simple');
   const sceneRef = useRef<LabScene | null>(null);
   const [state, setState] = useState<LabState>(() => replay(PACK, attempt.experimentId, attempt.seed, attempt.actions).state);
   const actionsRef = useRef<LabAction[]>([...attempt.actions]);
@@ -156,6 +162,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
 
   // Scene lifecycle (three.js is loaded only when the lab opens).
   useEffect(() => {
+    if (simple) return;
     let alive = true; let scene: LabScene | null = null;
     import('../three/LabScene').then(({ LabScene }) => {
       if (!alive || !hostRef.current) return;
@@ -264,6 +271,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   return <div className={`cl-lab${state.ppe.includes('goggles') ? ' goggles' : ''}`}>
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open, free some space, and continue: the next step will try again.</p>}
     <div className="cl-viewport" ref={hostRef}>
+      {simple && <SimplifiedNotice />}
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the lab with the item list and action panel.</p></div>}
       {locked && <div className="cl-crosshair" aria-hidden />}
       <div className="cl-topbar">

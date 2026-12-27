@@ -9,6 +9,8 @@ import { latestOf } from '../engine/common';
 import { replayWith, type AnyLinearExperiment, type LAct, type PhysicsSceneLike, type QuickRecord } from '../learning/experiment';
 import { savePAttempt, type PAttempt } from '../learning/store';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
+import { SimplifiedNotice } from '../../science/notices';
+import { effectiveQuality } from '../../science/quality';
 
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 type Props = { exp: AnyLinearExperiment; userId: string; attempt: PAttempt<unknown> };
@@ -31,7 +33,9 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4500);
   }, []);
 
+  const [simple] = useState(() => effectiveQuality() === 'simple');
   useEffect(() => {
+    if (simple) return;
     let alive = true; let scene: PhysicsSceneLike<unknown> | null = null;
     exp.loadScene().then((Scene) => {
       if (!alive || !hostRef.current) return;
@@ -39,7 +43,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
       catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
     return () => { alive = false; scene?.dispose(); sceneRef.current = null; };
-  }, [exp]);
+  }, [exp, simple]);
   useEffect(() => { sceneRef.current?.setState(state); }, [state]);
 
   const persist = useCallback((actions: unknown[], h = hints) => {
@@ -64,6 +68,17 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
 
   const list = useMemo(() => exp.actions(state) as LAct<unknown>[], [exp, state]);
   const choose = (a: LAct<unknown>) => { if (a.amount) { setAmountFor(a); setAmount(a.amount.initial); } else dispatch([a.build(0)]); };
+  // Keyboard shortcuts: 1–9 choose an action, N notebook, G guide (as in ChemLab).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [role=dialog]') || amountFor || e.ctrlKey || e.metaKey || e.altKey) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= 9 && list[n - 1]) { e.preventDefault(); choose(list[n - 1]); }
+      else if (e.key === 'n' || e.key === 'N') setPanel((p) => (p === 'notebook' ? 'actions' : 'notebook'));
+      else if (e.key === 'g' || e.key === 'G') setPanel((p) => (p === 'guide' ? 'actions' : 'guide'));
+    };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  });
   const stepDone = exp.steps.map((s) => s.done(state)); const current = stepDone.indexOf(false);
   const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; actionsRef.current = []; const s = exp.create(attempt.seed); stateRef.current = s; setState(s); setQuick(null); persist([]); };
   const st = exp.status(state);
@@ -71,6 +86,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
   return <div className="cl-lab pl-lab">
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open; the next step will try again.</p>}
     <div className="cl-viewport" ref={hostRef}>
+      {simple && <SimplifiedNotice />}
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the experiment with the action panel.</p></div>}
       <div className="cl-topbar"><button className="cl-chip" onClick={onExit}><ArrowLeft size={14} /> Exit</button><span className="cl-exp-title">{exp.title}</span></div>
       <div className="cl-aim" role="status"><b>{st.name}</b><span>{st.text}</span></div>
