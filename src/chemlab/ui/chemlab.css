@@ -1,4 +1,5 @@
-.cl-page{max-width:1100px;margin:0 auto;padding:40px 5.5% 80px}
+/* min-width:0: the page is a flex item of .content; without it a wide table (inside its own scroll box) widens the whole page on a phone. */
+.cl-page{max-width:1100px;margin:0 auto;padding:40px 5.5% 80px;min-width:0;width:100%;box-sizing:border-box}
 .cl-title{font:500 clamp(30px,4vw,46px)/1.1 var(--serif);letter-spacing:-1px;margin:16px 0 12px}
 .cl-lede{font-size:14px;line-height:1.8;color:var(--muted);max-width:720px}
 .cl-draft{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.6;color:#6a5a1e;background:#fbf5df;border:1px solid #eadfb2;padding:10px 12px;border-radius:4px;max-width:820px}

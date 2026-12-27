@@ -24,7 +24,7 @@ export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {
   return <section className="sci-catalogue" aria-labelledby="sci-cat-h">
     <h2 id="sci-cat-h" className="cl-subhead">Science Labs catalogue and curriculum status</h2>
     <p className="tiny">Grades and topics are draft links from Learnora's content team. None has yet been verified against the official CAPS documents by a subject educator, so treat them as a guide, not a curriculum reference.</p>
-    <div className="sci-scroll"><table className="sci-table">
+    <div className="sci-scroll" tabIndex={0} role="region" aria-label="Practical skills table (scrolls sideways)"><table className="sci-table">
       <thead><tr><th>Experiment</th><th>Lab</th><th>Discipline</th><th>Draft grade</th><th>Draft topic</th><th>Curriculum link</th></tr></thead>
       <tbody>{sorted.map((r) => <tr key={r.id}><td><b>{r.id}</b> {r.title}</td><td>{r.lab}</td><td>{r.discipline}</td><td>{r.grade ?? '–'}</td><td>{r.topic ?? '–'}</td>
         <td>{r.status === 'awaiting_verification' ? 'Awaiting verification' : 'Not yet mapped'}</td></tr>)}</tbody>

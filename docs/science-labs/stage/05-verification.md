@@ -54,6 +54,7 @@ Console: no page errors in any capture; only SwiftShader "GPU stall due to ReadP
 - Slotted masses were hard to grab (the slot is empty space) → invisible larger grab areas.
 - Grabbing the car made it jump → the grab offset is kept.
 - Choosing the selected object again from the list left the list open → the list closes on any choice.
+- Found through CI (an existing bug, also present before this work): on a phone, the lab report page grew wider than the screen because the results table's scroll box did not shrink inside the page (a flex item with `min-width: auto`), so Chrome zoomed the page out and taps landed beside "Save report". Fixed with `min-width: 0` on `.cl-page`; the table boxes now scroll sideways and are keyboard-focusable labelled regions (axe `scrollable-region-focusable`). Reproduced and checked with `E2E_CPU=4` (CPU throttling, added to `tests/e2e/lib/physicslab-ui.cjs`).
 
 ## Limits (honest)
 

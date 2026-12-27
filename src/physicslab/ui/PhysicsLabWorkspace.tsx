@@ -232,7 +232,7 @@ function PNotebook({ state, onRecord }: { state: PState; onRecord: (k: string, v
   return <div className="cl-panel-body">
     <DataGraph spec={pendulumGraph(state)} />
     <p className="tiny">Bob diameter {(BOB_DIAMETER_M * 1000).toFixed(1)} mm (measure it with the calipers). Record L from the pivot to the centre of the bob. Raw readings are permanent; a correction keeps both values.</p>
-    <div className="pl-scroll"><table className="pl-table pl-entry-table"><thead><tr><th>#</th><th>L (m)<small>your reading</small></th><th>t for 10 (s)<small>your reading</small></th><th>T (s)<small>calculated</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table (scrolls sideways)"><table className="pl-table pl-entry-table"><thead><tr><th>#</th><th>L (m)<small>your reading</small></th><th>t for 10 (s)<small>your reading</small></th><th>T (s)<small>calculated</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
       <tbody>{ps.slice(0, shown).map((p) => <tr key={p.pair}><td>{p.pair}</td>{field(`L-${p.pair}`, `Length ${p.pair}`, 'm')}{field(`t-${p.pair}`, `Time ${p.pair}`, 's')}<td>{p.T !== null ? p.T.toFixed(3) : '–'}</td><td>{p.T2 !== null ? p.T2.toFixed(3) : '–'}</td></tr>)}</tbody></table></div>
     <h3 className="pl-sub">Latest instrument readings</h3>
     <ul className="pl-readings">{readings.length ? readings.map((m) => <li key={m.seq}>{describe(m)}</li>) : <li>No readings yet.</li>}</ul>

@@ -170,7 +170,7 @@ function Notebook({ exp, state, onRecord }: { exp: AnyLinearExperiment; state: a
   return <div className="cl-panel-body">
     <DataGraph spec={exp.graph(state)} />
     <p className="tiny">{exp.notebookNote}</p>
-    <div className="pl-scroll"><table className="pl-table pl-entry-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}<small>your reading</small></th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table (scrolls sideways)"><table className="pl-table pl-entry-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}<small>your reading</small></th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
       <tbody>{Array.from({ length: shown }, (_, i) => i + 1).map((row) => <tr key={row}><td>{exp.rowLabel?.(row) ?? row}</td>{exp.columns.map((c) => <Fragment key={c.key}>{field(`${c.key}-${row}`, c.fieldLabel(row), c.unit)}</Fragment>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
     <h3 className="pl-sub">Latest instrument readings</h3>
     <ul className="pl-readings">{readings.length ? readings.map((m) => <li key={`${m.seq}-${m.instrument}`}>{exp.describe(m)}</li>) : <li>No readings yet.</li>}</ul>
@@ -193,7 +193,7 @@ export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & {
     <h1 className="cl-title">Report: {exp.title}</h1>
     <DataGraph spec={exp.graph(state)} />
     <h2>Results</h2>
-    <div className="pl-scroll"><table className="pl-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}</th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table (scrolls sideways)"><table className="pl-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}</th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
       <tbody>{rows.map((row) => <tr key={row}><td>{exp.rowLabel?.(row) ?? row}</td>{exp.columns.map((c) => <td key={c.key}>{rec.get(`${c.key}-${row}`)!.value}</td>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
     <h2>Calculation</h2>
     <label className="cl-field">{exp.result.label} ({exp.result.unit})<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} disabled={submitted} /></label>
