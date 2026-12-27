@@ -94,7 +94,7 @@ async function hooke(b, phone) {
   const back = Number((await h.panel.locator('.pl-readings li').first().innerText()).match(/pointer reads ([\d.]+) m/)?.[1]);
   await h.tab(/Actions/);
   console.log(`  unloaded again: ${back} m (first zero reading ${rows[0].r} m)`);
-  expect(`${tag}: within the elastic limit the spring returns to its zero reading (±2 mm)`, Math.abs(back - rows[0].r) <= 0.002);
+  expect(`${tag}: within the elastic limit the spring returns to its zero reading (±2 mm)`, Math.round(Math.abs(back - rows[0].r) * 1000) <= 2); // compare in whole millimetres: 0.159 − 0.157 is 0.0020000000000000018 in floating point
   console.log('  rows:', rows.map((q) => `${q.g} g → ${q.r} m`).join('; '));
   const k = fit(rows.map((q) => ({ x: q.r - rows[0].r, y: (q.g / 1000) * 9.81 })));
   expect(`${tag}: k from the data is within the spring batch range 22–28 N/m (${k.toFixed(2)})`, k > 21.5 && k < 28.5);

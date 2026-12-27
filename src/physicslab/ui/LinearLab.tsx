@@ -8,6 +8,7 @@ import type { LMeasurement } from '../engine/common';
 import { latestOf } from '../engine/common';
 import { replayWith, type AnyLinearExperiment, type LAct, type PhysicsSceneLike, type QuickRecord } from '../learning/experiment';
 import { savePAttempt, type PAttempt } from '../learning/store';
+import { CHALLENGE_RULES, challengeOutcome } from '../learning/challenge';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
@@ -19,6 +20,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
   const [state, setState] = useState(() => replayWith(exp, attempt.seed, attempt.actions));
   const stateRef = useRef(state); stateRef.current = state;
   const actionsRef = useRef<unknown[]>(attempt.actions);
+  const challenge = attempt.mode === 'challenge';
   const [panel, setPanel] = useState<'actions' | 'guide' | 'notebook'>('actions');
   const [toasts, setToasts] = useState<Toast[]>([]); const toastId = useRef(0);
   const [amountFor, setAmountFor] = useState<LAct<unknown> | null>(null); const [amount, setAmount] = useState(0);
@@ -95,18 +97,22 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     <aside className="cl-panel" aria-label="Laboratory controls">
       <div className="cl-tabs" role="tablist">
         <button role="tab" aria-selected={panel === 'actions'} className={panel === 'actions' ? 'active' : ''} onClick={() => setPanel('actions')}><Hand size={14} /> Actions</button>
-        <button role="tab" aria-selected={panel === 'guide'} className={panel === 'guide' ? 'active' : ''} onClick={() => setPanel('guide')}><Lightbulb size={14} /> Guide</button>
+        <button role="tab" aria-selected={panel === 'guide'} className={panel === 'guide' ? 'active' : ''} onClick={() => setPanel('guide')}><Lightbulb size={14} /> {challenge ? 'Challenge' : 'Guide'}</button>
         <button role="tab" aria-selected={panel === 'notebook'} className={panel === 'notebook' ? 'active' : ''} onClick={() => setPanel('notebook')}><BookOpen size={14} /> Notebook</button>
       </div>
       {panel === 'actions' && <div className="cl-panel-body">
-        {quick && <div className="cl-quick" role="region" aria-label="Record this reading">
+        {quick && !challenge && <div className="cl-quick" role="region" aria-label="Record this reading">
           <p><b>{quick.summary}</b></p>
           <div className="cl-actions-row"><button className="button button-dark small" onClick={() => { dispatch(quick.records.map((r) => exp.recordAction(r.key, r.value))); toast('Recorded in your notebook.', 'ok'); }}>{quick.label}</button><button className="text-button" onClick={() => setQuick(null)}>Not now</button></div>
         </div>}
         <ol className="cl-actions">{list.map((a, i) => <li key={a.id}><button className={a.primary ? 'primary' : ''} onClick={() => choose(a)}><kbd>{i + 1}</kbd>{a.label}{a.amount ? '…' : ''}</button></li>)}</ol>
         <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button><button style={{ marginLeft: 'auto' }} className="button button-dark small" onClick={() => onReport(persist(actionsRef.current))}>Write up results</button></div>
       </div>}
-      {panel === 'guide' && <div className="cl-panel-body">
+      {panel === 'guide' && challenge && <div className="cl-panel-body">
+        <h3 className="pl-sub">Challenge rules</h3><ul className="pl-rules">{CHALLENGE_RULES.map((r) => <li key={r}>{r}</li>)}</ul>
+        <p className="tiny">Aim: {exp.aim}</p>
+      </div>}
+      {panel === 'guide' && !challenge && <div className="cl-panel-body">
         <ol className="cl-steps">{exp.steps.map((s, i) => { const lvl = hints[s.id] ?? 0; return <li key={s.id} className={stepDone[i] ? 'done' : i === current ? 'current' : ''}>
           <span className="cl-step-mark">{stepDone[i] ? <Check size={13} /> : i + 1}</span>
           <div><strong>{s.title}</strong>{i === current && <>{s.hints.slice(0, lvl).map((h, k) => <p key={k} className="cl-hint"><Lightbulb size={12} /> {h}</p>)}
@@ -176,9 +182,19 @@ export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & {
     <h2>Conclusion and sources of error</h2>
     <textarea className="cl-conclusion" value={conclusion} disabled={submitted} onChange={(e) => setConclusion(e.target.value)} aria-label="Conclusion and sources of error" />
     {saveError && <p className="cl-draft" role="alert">This device could not save your report (storage may be full). Keep this page open and try again.</p>}
+    {attempt.mode === 'challenge' && submitted && <ChallengeResult exp={exp} attempt={{ ...attempt, g: learner }} />}
     {submitted ? <p className="cl-sync verified">Saved on this device. PhysicsLab reports are practice: they are not yet sent to a teacher or verified by the server.</p>
       : <div className="cl-actions-row"><button className="button button-dark" onClick={() => void submit()}>Save report</button></div>}
     {submitted && <button className="button" onClick={onDone}>Back to PhysicsLab</button>}
   </section>;
 }
 
+
+function ChallengeResult({ exp, attempt }: { exp: AnyLinearExperiment; attempt: PAttempt<unknown> }) {
+  const o = challengeOutcome(exp, attempt);
+  return <div className={`pl-challenge ${o.met ? 'met' : ''}`} role="status">
+    <strong>{o.met ? 'Challenge met' : 'Challenge not met yet'}</strong>
+    {!o.met && <ul>{o.resultOk !== true && <li>Your result is not yet correct from your own data.</li>}{o.missing.map((m) => <li key={m}>{m}</li>)}</ul>}
+    {!o.met && <p className="tiny">Start a new challenge attempt from the experiment page to try again.</p>}
+  </div>;
+}

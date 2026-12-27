@@ -14,6 +14,7 @@ export const PL01 = {
     'For small swings, T = 2π√(L/g), so T² = (4π²/g)·L: a straight line through the origin with gradient 4π²/g.',
     'L is measured from the pivot to the centre of the bob: string length plus the bob’s radius.',
     'Timing 10 oscillations and dividing by 10 reduces the effect of your reaction time on each period.',
+    'The frequency f is the number of oscillations per second: f = 1 ÷ T, in hertz (Hz). A longer pendulum has a longer period and so a lower frequency.',
     'At large angles the period is longer than the formula predicts, so keep the swing small (under about 10°).',
     `This laboratory’s local value of g is ${G_LOCAL} m/s². Compare your result with it.`,
   ],
