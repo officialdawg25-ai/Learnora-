@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.58.0";
+import { ask, providers } from "./providers.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -52,29 +53,6 @@ const MODES: Record<string,{feature:string;activity:string;instruction:string;ma
   study_plan: {feature:"ai.study_plan.generate",activity:"learning",maxTokens:1800,
     instruction:"Create a realistic personal study plan from the learner's subjects, assessment dates, available study time and weak topics given in their message. Output: weekly goals, a day-by-day schedule in a markdown table (date or day, subject, topic, activity, minutes), spaced revision of weak topics, and practice checkpoints. Keep total daily time within what the learner says is available. If key information is missing, state your assumptions at the top."},
 };
-// A provider that hangs must not hold the request (and the learner) open indefinitely.
-const PROVIDER_TIMEOUT_MS=45000;
-async function callOpenAI(base: string, key: string, model: string, system: string, messages: Array<{role:string;content:string}>, maxTokens: number) {
-  const response = await fetch(base.replace(/\/$/,"") + "/chat/completions", {
-    method:"POST", headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
-    body:JSON.stringify({model,messages:[{role:"system",content:system},...messages],temperature:0.25,max_tokens:maxTokens}),
-    signal:AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data?.error?.message ?? "AI provider request failed");
-  return {text:data.choices?.[0]?.message?.content ?? "",input:data.usage?.prompt_tokens ?? null,output:data.usage?.completion_tokens ?? null};
-}
-async function callAnthropic(key: string, model: string, system: string, messages: Array<{role:string;content:string}>, maxTokens: number) {
-  const response=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"},body:JSON.stringify({model,system,messages:messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content})),max_tokens:maxTokens,temperature:0.25}),signal:AbortSignal.timeout(PROVIDER_TIMEOUT_MS)});
-  const data=await response.json(); if(!response.ok) throw new Error(data?.error?.message ?? "AI provider request failed");
-  return {text:(data.content??[]).filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n"),input:data.usage?.input_tokens??null,output:data.usage?.output_tokens??null};
-}
-async function callGemini(key: string, model: string, system: string, messages: Array<{role:string;content:string}>, maxTokens: number) {
-  const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal:AbortSignal.timeout(PROVIDER_TIMEOUT_MS),headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:messages.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),generationConfig:{temperature:0.25,maxOutputTokens:maxTokens}})});
-  const data=await response.json(); if(!response.ok) throw new Error(data?.error?.message ?? "AI provider request failed");
-  return {text:(data.candidates?.[0]?.content?.parts??[]).map((x:any)=>x.text??"").join("\n"),input:data.usageMetadata?.promptTokenCount??null,output:data.usageMetadata?.candidatesTokenCount??null};
-}
-
 Deno.serve(async (req: Request) => {
   if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
   if(req.method!=="POST") return json(405,{error:"Method not allowed"});
@@ -94,12 +72,9 @@ Deno.serve(async (req: Request) => {
   const style=typeof input?.style==="string"&&STYLES[input.style]?input.style:null;
   const message=typeof input?.message==="string"?input.message.trim():"";
   if(!message||message.length>6000) return json(400,{error:"Message must contain 1–6000 characters."});
-  const provider=(env("LEARNORA_AI_PROVIDER")||"workers_ai").toLowerCase();
-  const model=env("LEARNORA_AI_MODEL")||(provider==="workers_ai"?"@cf/meta/llama-3.3-70b-instruct-fp8-fast":"");
-  if(!model) return json(503,{error:"No AI model is configured. Core learning features remain available."});
-  const cfAccount=env("CLOUDFLARE_ACCOUNT_ID");
-  const key=provider==="workers_ai"?env("CLOUDFLARE_AI_API_TOKEN"):provider==="anthropic"?env("ANTHROPIC_API_KEY"):provider==="gemini"?env("GEMINI_API_KEY"):env("OPENAI_API_KEY");
-  if(!key||(provider==="workers_ai"&&!cfAccount)) return json(503,{error:"Learnora AI is not configured yet (missing provider credentials). Core learning features remain available."});
+  const choices=providers(env);
+  if(!choices.length) return json(503,{error:"Learnora AI is not configured yet (missing provider credentials). Core learning features remain available."});
+  const {provider,model}=choices[0];
   const since=new Date(Date.now()-60_000).toISOString();
   const {count}=await admin.from("ai_activity").select("id",{count:"exact",head:true}).eq("user_id",user.id).gte("created_at",since);
   if((count??0)>=20) return json(429,{error:"Learnora AI request limit reached. Try again shortly."});
@@ -120,6 +95,13 @@ Deno.serve(async (req: Request) => {
   if(capability==="teacher"){
     const {data:educator}=await userClient.from("educator_profiles").select("verification_status").eq("user_id",user.id).maybeSingle();
     if(!educator || educator.verification_status!=="verified") return json(403,{error:"Teacher Intelligence requires an adult account with verified educator status."});
+  }
+  // One daily limit for the whole platform, on top of each person's own. Off unless it is set.
+  const dailyLimit=Number(env("LEARNORA_AI_DAILY_TOKEN_LIMIT"));
+  if(dailyLimit>0){
+    const {data:used,error:totalError}=await admin.rpc("ai_tokens_today");
+    if(totalError) return json(503,{error:"Learnora AI is briefly unavailable. Try again shortly."});
+    if(Number(used)>=dailyLimit) return json(503,{error:"Learnora AI has reached its limit for today. Your allowance was not used, and your lessons, practice and assessments still work."});
   }
   // Server-side plan entitlement: atomic check-and-record. The browser cannot bypass this.
   const {data:entitlement,error:entitlementError}=await admin.rpc("consume_entitlement",{p_user_id:user.id,p_feature_code:mode.feature,p_quantity:1,p_context:{mode:modeName,style}});
@@ -155,24 +137,18 @@ Deno.serve(async (req: Request) => {
   const systemPrompt=[system,mode.instruction,style?`Explanation style requested: ${STYLES[style]}`:""].filter(Boolean).join("\n\n");
   const started=Date.now();
   try {
-    let result;
-    if(provider==="workers_ai") result=await callOpenAI(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccount)}/ai/v1`,key,model,systemPrompt,messages,mode.maxTokens);
-    else if(provider==="anthropic") result=await callAnthropic(key,model,systemPrompt,messages,mode.maxTokens);
-    else if(provider==="gemini") result=await callGemini(key,model,systemPrompt,messages,mode.maxTokens);
-    else if(provider==="openai"||provider==="openai_compatible") result=await callOpenAI(env("LEARNORA_AI_BASE_URL")||"https://api.openai.com/v1",key,model,systemPrompt,messages,mode.maxTokens);
-    else return json(503,{error:"Unsupported AI provider adapter"});
-    if(!result.text.trim()) throw new Error("AI provider returned an empty response");
+    const result=await ask(choices,env,systemPrompt,messages,mode.maxTokens);
     const references=(chunks??[]).map((chunk:any,index:number)=>{const src:any=sourceMap.get(chunk.source_id);return {marker:`S${index+1}`,source_id:chunk.source_id,title:src?.title??"Learning source",url:src?.source_url??null};});
-    const {error:saveError}=await admin.from("ai_messages").insert({conversation_id:conversationId,user_id:user.id,role:"assistant",content:result.text,source_references:references,provider,model,input_tokens:result.input,output_tokens:result.output});
+    const {error:saveError}=await admin.from("ai_messages").insert({conversation_id:conversationId,user_id:user.id,role:"assistant",content:result.text,source_references:references,provider:result.provider,model:result.model,input_tokens:result.input,output_tokens:result.output});
     if(saveError) throw new Error("Response generated but could not be saved");
-    await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,input_tokens:result.input??0,output_tokens:result.output??0,latency_ms:Date.now()-started,outcome:"success"});
-    return json(200,{conversation_id:conversationId,answer:result.text,sources:references,provider,model,mode:modeName,style,usage:{remaining:entitlement.remaining,limit:entitlement.limit,period:entitlement.period??null,plan:entitlement.plan_name,source:entitlement.source??"allowance",banked:entitlement.banked??null},disclaimer:"AI-generated educational assistance may contain errors. Verify important information with your educator and learning materials."});
+    await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider:result.provider,model:result.model,input_tokens:result.input??0,output_tokens:result.output??0,latency_ms:Date.now()-started,outcome:"success"});
+    return json(200,{conversation_id:conversationId,answer:result.text,sources:references,provider:result.provider,model:result.model,mode:modeName,style,usage:{remaining:entitlement.remaining,limit:entitlement.limit,period:entitlement.period??null,plan:entitlement.plan_name,source:entitlement.source??"allowance",banked:entitlement.banked??null},disclaimer:"AI-generated educational assistance may contain errors. Verify important information with your educator and learning materials."});
   } catch(error) {
     // A provider failure should not use up the learner's quota: release the usage row just recorded.
     // release_entitlement_usage also returns banked or community-pool credits to where they came from.
     if(entitlement?.usage_id) await admin.rpc("release_entitlement_usage",{p_usage_id:entitlement.usage_id,p_reason:"provider_error"});
     await admin.from("ai_activity").insert({user_id:user.id,capability:mode.activity,provider,model,latency_ms:Date.now()-started,outcome:"error"});
-    console.error("learnora-ai provider error", error instanceof Error ? error.message : error);
+    console.error("learnora-ai failed", error instanceof Error ? error.message : error);
     // Provider error text can describe configuration; learners get a plain message.
     const timedOut=error instanceof Error&&(error.name==="TimeoutError"||error.name==="AbortError");
     return json(timedOut?504:502,{error:timedOut?"Learnora AI took too long to answer. Your allowance was not used; please try again.":"Learnora AI is unavailable right now. Your allowance was not used; please try again shortly."});

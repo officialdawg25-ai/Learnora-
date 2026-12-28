@@ -35,7 +35,7 @@ export default function EducatorOverview({userId,academyId,onNotice}:{userId:str
     const [classResult,sessionResult,attemptResult]=await Promise.all([
       supabase.from('institution_classes').select('id,name,grade_or_level,academic_year').order('created_at',{ascending:false}).limit(50),
       supabase.from('live_class_sessions').select('id,class_id,title,scheduled_start,scheduled_end,status').eq('educator_user_id',userId).in('status',['scheduled','live']).order('scheduled_start',{ascending:true}).limit(12),
-      supabase.from('assessment_attempts').select('id',{count:'exact',head:true}).eq('status','submitted'),
+      supabase.rpc('my_marking_count'),
     ])
     setLoading(false)
     if(classResult.error)onNotice('Your classes could not be loaded: '+classResult.error.message)
@@ -55,7 +55,7 @@ export default function EducatorOverview({userId,academyId,onNotice}:{userId:str
     if(sessionResult.error)onNotice('Upcoming teaching sessions: '+sessionResult.error.message)
     else setSessions((sessionResult.data??[]) as SessionRow[])
     if(attemptResult.error)onNotice('Assessment marking queue: '+attemptResult.error.message)
-    else setPendingMarking(attemptResult.count??0)
+    else setPendingMarking((attemptResult.data as number|null)??0)
     if(academyId){
       const courseResult=await supabase.from('courses').select('id,title,publication_status').eq('academy_id',academyId).order('created_at',{ascending:false}).limit(50)
       if(courseResult.error)onNotice('Academy programmes: '+courseResult.error.message)

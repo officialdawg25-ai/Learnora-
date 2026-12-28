@@ -11,7 +11,7 @@ import ConfidencePicker from './adaptive/ConfidencePicker'
 import type { Confidence } from './adaptive/ConfidencePicker'
 import type { Question } from './adaptive/QuestionForm'
 import { t } from '../../lib/i18n'
-import { cacheForgeDue, isNetworkFailure, readForgeDue, queueEvent } from '../../lib/offline'
+import { cacheForgeDue, isNetworkFailure, readForgeDue, queueEvent, uuid } from '../../lib/offline'
 import './adaptive/adaptive.css'
 
 type Due = { competency_id: string; topic: string; due_on: string; repetitions: number; question: Question | null }
@@ -61,15 +61,16 @@ function MemoryForge({ supabase, userId, onNotice }: { supabase: SupabaseClient;
     if (!d.question) return
     setBusy(d.competency_id)
     const payload = { competency_id: d.competency_id, question_id: d.question.id, answer: value, mode: 'retrieval' }
-    if (!navigator.onLine) {
-      try { await queueEvent(userId, 'practice_answer', payload) }
-      catch (e) { setBusy(''); onNotice('Not saved: this device could not store your answer (' + (e as Error).message + '). Try again when you are connected.'); return }
-      setOutcomes(o => ({ ...o, [d.competency_id]: { queued: true } })); setBusy(''); return
+    const id = uuid()                                  // the same id either way, so an answer that did arrive is not counted twice
+    const queue = async () => {
+      try { await queueEvent(userId, 'practice_answer', payload, id); setOutcomes(o => ({ ...o, [d.competency_id]: { queued: true } })) }
+      catch (e) { onNotice('Not saved: this device could not store your answer (' + (e as Error).message + '). Try again when you are connected.') }
+      setBusy('')
     }
-    const { data, error, status } = await supabase.rpc('practice_answer', { p_competency: d.competency_id, p_question: d.question.id, p_answer: value, p_mode: 'retrieval', p_confidence: conf[d.competency_id] ?? null })
+    if (!navigator.onLine) return queue()
+    const { data, error, status } = await supabase.rpc('practice_answer', { p_competency: d.competency_id, p_question: d.question.id, p_answer: value, p_mode: 'retrieval', p_client_event_id: id, p_confidence: conf[d.competency_id] ?? null })
+    if (error && isNetworkFailure(error, status)) return queue()
     setBusy('')
-    // Not queued automatically: the server may already have recorded it, and a direct answer is not de-duplicated.
-    if (error && isNetworkFailure(error, status)) { onNotice('Your answer was not saved because the connection dropped. Please answer again.'); return }
     if (error) { onNotice(error.message); return }
     setOutcomes(o => ({ ...o, [d.competency_id]: data as Outcome }))
   }

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, CircleDashed, HelpCircle, LoaderCircle, Map as MapIcon, Printer, Sigma, Sun, XCircle } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase as client } from '../../lib/supabase'
-import { readForgeDue, cacheForgeDue, queueEvent } from '../../lib/offline'
+import { readForgeDue, cacheForgeDue, isNetworkFailure, queueEvent, uuid } from '../../lib/offline'
 import { checkSteps } from '../../lib/mathsSteps'
 import type { StepsReport } from '../../lib/mathsSteps'
 import QuestionForm from './adaptive/QuestionForm'
@@ -70,11 +70,15 @@ function Today({ supabase, userId, onNotice }: { supabase: SupabaseClient; userI
   async function answer(value: string | number) {
     if (!daily?.question) return
     setBusy(true)
-    if (!navigator.onLine) {
-      await queueEvent(userId, 'practice_answer', { competency_id: daily.competency_id, question_id: daily.question.id, answer: value, mode: 'retrieval' })
-      setOutcome({ queued: true }); setBusy(false); return
+    const id = uuid()                                  // the same id either way, so an answer that did arrive is not counted twice
+    const queue = async () => {
+      try { await queueEvent(userId, 'practice_answer', { competency_id: daily.competency_id, question_id: daily.question!.id, answer: value, mode: 'retrieval' }, id); setOutcome({ queued: true }) }
+      catch (e) { onNotice('Not saved: this device could not store your answer (' + (e as Error).message + '). Try again when you are connected.') }
+      setBusy(false)
     }
-    const { data, error } = await supabase.rpc('practice_answer', { p_competency: daily.competency_id, p_question: daily.question.id, p_answer: value, p_mode: 'retrieval', p_confidence: confidence })
+    if (!navigator.onLine) return queue()
+    const { data, error, status } = await supabase.rpc('practice_answer', { p_competency: daily.competency_id, p_question: daily.question.id, p_answer: value, p_mode: 'retrieval', p_client_event_id: id, p_confidence: confidence })
+    if (error && isNetworkFailure(error, status)) return queue()
     setBusy(false)
     if (error) { onNotice(error.message); return }
     setOutcome(data as typeof outcome)
