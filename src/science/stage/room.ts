@@ -22,6 +22,10 @@ export interface LabRoomOptions {
   bench: { x0: number; x1: number };
   /** Lines written on the whiteboard: a title, then relations (facts of the model, never results). */
   board: string[];
+  /** What the room is fitted out for. Physics (default): a socket rail, a power supply and dynamics kit,
+   *  a whiteboard and a notice board. Chemistry: gas taps on the service rail and reagent bottles on the
+   *  side bench, and the left wall kept clear for the laboratory's own storage cupboard. */
+  fit?: 'physics' | 'chemistry';
 }
 export interface LabRoom { bench: BenchBox; lights: { key: THREE.DirectionalLight } }
 
@@ -83,15 +87,15 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
 
   // Main workbench.
   const b = { x0: o.bench.x0, x1: o.bench.x1, z0: -0.78, z1: 0, y: BENCH_Y };
-  workbench(g, lib, b);
+  const chem = o.fit === 'chemistry';
+  workbench(g, lib, b, chem);
 
   if (p.props) {
-    sideBench(g, lib, -2.15, ROOM.z0, 4.6);
-    whiteboard(g, lib, o.board);
-    noticeBoard(g, lib);
+    sideBench(g, lib, -2.15, ROOM.z0, 4.6, chem);
+    if (!chem) { whiteboard(g, lib, o.board); noticeBoard(g, lib); }
     storage(g, lib);
     clock(g, lib);
-    for (const x of [-1.0, -0.35]) stool(g, lib, x, 0.32);
+    if (!chem) for (const x of [-1.0, -0.35]) stool(g, lib, x, 0.32); // chemistry practicals are done standing
   }
 
   // Light: daylight-balanced key from the ceiling panels (shadowed), soft sky fill, window rim light.
@@ -113,7 +117,7 @@ function splitBackWall(g: THREE.Group, lib: MaterialLibrary, xs: number[], w: nu
   let x = ROOM.x0; for (const c of xs) { add(x, c - w / 2, y0, y1); x = c + w / 2; } add(x, ROOM.x1, y0, y1);
 }
 
-function workbench(g: THREE.Group, lib: MaterialLibrary, b: BenchBox) {
+function workbench(g: THREE.Group, lib: MaterialLibrary, b: BenchBox, chem = false) {
   const L = b.x1 - b.x0, Dp = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, T = 0.04;
   const top = mesh(rbox(L, T, Dp, 0.008, 3), lib.get('oak'), [cx, b.y - T / 2, cz], { name: 'bench-top' });
   const om = lib.get('oak') as THREE.MeshStandardMaterial; for (const t of [om.map, om.normalMap, om.roughnessMap]) t?.repeat.set(L / 1.4, 1);
@@ -138,9 +142,16 @@ function workbench(g: THREE.Group, lib: MaterialLibrary, b: BenchBox) {
   const face = canvasTexture(256, 64, (c) => { c.fillStyle = '#e9e9e4'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#2a2d30'; for (const x of [70, 186]) { c.fillRect(x - 14, 20, 6, 16); c.fillRect(x + 8, 20, 6, 16); c.fillRect(x - 3, 40, 6, 10); } c.fillStyle = '#c0392b'; c.fillRect(124, 24, 8, 16); });
   const sock = lib.own(new THREE.MeshStandardMaterial({ map: face.tex, roughness: 0.45 }));
   for (let x = b.x0 + 0.4; x < b.x1 - 0.3; x += 0.7) g.add(mesh(new THREE.PlaneGeometry(0.16, 0.04), sock, [x, b.y + 0.03, b.z0 + 0.0705], { cast: false }));
+  // Chemistry benches also carry gas taps (for Bunsen burners) between the sockets: a brass body
+  // and a lever handle, unlit and inert (nothing in the lab connects to them).
+  if (chem) for (let x = b.x0 + 0.75; x < b.x1 - 0.3; x += 1.4) {
+    g.add(mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.05, 16), lib.get('brass'), [x, b.y + 0.085, b.z0 + 0.04]));
+    const nozzle = mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.05, 12), lib.get('brass'), [x, b.y + 0.1, b.z0 + 0.065]); nozzle.rotation.x = Math.PI / 2; g.add(nozzle);
+    g.add(mesh(rbox(0.012, 0.008, 0.05, 0.003, 1), lib.get('plasticDark'), [x, b.y + 0.118, b.z0 + 0.04]));
+  }
 }
 
-function sideBench(g: THREE.Group, lib: MaterialLibrary, x0: number, wallZ: number, len: number) {
+function sideBench(g: THREE.Group, lib: MaterialLibrary, x0: number, wallZ: number, len: number, chem = false) {
   const z = wallZ + 0.32, h = 0.9, cx = x0 + len / 2;
   g.add(mesh(rbox(len, 0.035, 0.62, 0.006, 2), lib.get('oak'), [cx, h - 0.017, z]));
   g.add(mesh(rbox(len - 0.04, h - 0.12, 0.56, 0.006, 2), lib.get('cabinet'), [cx, (h - 0.12) / 2 + 0.08, z - 0.01]));
@@ -154,6 +165,7 @@ function sideBench(g: THREE.Group, lib: MaterialLibrary, x0: number, wallZ: numb
   // Tiled splashback up to the window sills.
   const sp = mesh(new THREE.PlaneGeometry(len, 0.14), lib.get('ceramic'), [cx, h + 0.07, wallZ + 0.004], { cast: false });
   const cm = lib.get('ceramic') as THREE.MeshStandardMaterial; for (const t of [cm.map, cm.normalMap, cm.roughnessMap]) t?.repeat.set(len / 0.6, 0.14 / 0.15); g.add(sp);
+  if (chem) { reagentShelf(g, lib, z, h); return; }
   // Kit on the side bench: a power supply, apparatus trays and a crate of ticker-timer tape.
   const psu = new THREE.Group(); psu.position.set(-1.6, h, z - 0.05);
   psu.add(mesh(rbox(0.26, 0.12, 0.2, 0.012, 2), lib.get('plasticGrey'), [0, 0.06, 0]));
@@ -167,6 +179,30 @@ function sideBench(g: THREE.Group, lib: MaterialLibrary, x0: number, wallZ: numb
   }
   g.add(mesh(rbox(0.3, 0.18, 0.24, 0.01, 2), lib.get('plywood'), [1.4, h + 0.09, z - 0.05]));
   for (let i = 0; i < 4; i++) g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 20), lib.get('paper'), [1.32 + (i % 2) * 0.08, h + 0.19, z - 0.09 + Math.floor(i / 2) * 0.08]));
+}
+
+/** Chemistry side bench: stock bottles in trays (amber and clear glass, blank labels: no invented
+ *  reagent names), a wash bottle and a stack of spare beakers. Decoration only: none is pickable. */
+function reagentShelf(g: THREE.Group, lib: MaterialLibrary, z: number, h: number) {
+  const amber = lib.own(new THREE.MeshPhysicalMaterial({ color: 0x7a3b10, roughness: 0.12, transmission: 0, transparent: true, opacity: 0.82, clearcoat: 0.6 }));
+  const clear = lib.get('glassTint');
+  const cap = lib.get('plasticDark'), label = lib.get('paper');
+  for (const [tx, n] of [[-1.6, 5], [-0.55, 6], [0.6, 5]] as const) {
+    g.add(mesh(rbox(0.12 * n + 0.04, 0.03, 0.2, 0.008, 2), lib.get('plasticGrey'), [tx, h + 0.015, z - 0.06]));
+    for (let i = 0; i < n; i++) {
+      const x = tx - (0.12 * (n - 1)) / 2 + i * 0.12, glassy = (i + n) % 3 === 0;
+      const r = 0.038, bh = 0.15 + ((i * 7) % 3) * 0.02;
+      g.add(mesh(new THREE.CylinderGeometry(r, r, bh, 24), glassy ? clear : amber, [x, h + 0.03 + bh / 2, z - 0.06]));
+      g.add(mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.03, 16), cap, [x, h + 0.03 + bh + 0.015, z - 0.06]));
+      g.add(mesh(new THREE.CylinderGeometry(r + 0.0008, r + 0.0008, bh * 0.4, 24, 1, true, -0.9, 1.8), label, [x, h + 0.03 + bh * 0.5, z - 0.06], { cast: false }));
+    }
+    const s = contactShadow(0.12 * n + 0.1, 0.26, 0.45); s.position.set(tx, h + 0.001, z - 0.06); g.add(s);
+  }
+  // Wash bottle (white polythene with a bent delivery tube).
+  g.add(mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 24), lib.get('plasticWhite'), [1.45, h + 0.08, z - 0.02]));
+  const tube = mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.12, 8), lib.get('plasticWhite'), [1.47, h + 0.2, z - 0.02]); tube.rotation.z = -0.6; g.add(tube);
+  // A stack of spare beakers, upside down to drain.
+  for (let i = 0; i < 3; i++) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.09, 24, 1, true), clear, [1.8 + i * 0.1, h + 0.045, z - 0.08], { cast: false }));
 }
 
 function whiteboard(g: THREE.Group, lib: MaterialLibrary, lines: string[]) {

@@ -3,7 +3,11 @@
 // colours, volumes and displays all come from engine view functions.
 
 import * as THREE from 'three';
-import { renderSettings } from '../../science/quality';
+import { stageProfile, type StageProfile } from '../../science/quality';
+import { disposeContactShadow, disposeGeometryCache } from '../../science/stage/geometry';
+import { MaterialLibrary } from '../../science/stage/materials';
+import { buildLabRoom } from '../../science/stage/room';
+import { clearTextureCache } from '../../science/stage/textures';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Pack } from '../engine/lab';
 import { analogueValue, buretteLevel, instrumentDisplay, vesselView } from '../engine/lab';
@@ -67,14 +71,17 @@ export class LabScene {
   private dprCap: number;
   private slowFrames = 0; private frameSamples = 0;
   private contextLost = false;
+  private readonly profile: StageProfile; private readonly lib: MaterialLibrary;
 
   constructor(private host: HTMLElement, private pack: Pack, private cb: SceneCallbacks) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     // Resolution and antialiasing come from the learner's display-quality choice (Automatic: phones at
     // most 1.5× and no MSAA, 1× on low-memory devices; desktops up to 2× with antialiasing).
-    const rs = renderSettings();
-    this.dprCap = rs.dprCap;
-    this.renderer = new THREE.WebGLRenderer({ antialias: rs.antialias, powerPreference: 'default' });
+    this.profile = stageProfile();
+    this.dprCap = this.profile.dprCap;
+    this.renderer = new THREE.WebGLRenderer({ antialias: this.profile.antialias, powerPreference: 'default' });
+    if (this.profile.shadowMap) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = this.profile.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; }
+    this.lib = new MaterialLibrary(this.profile);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap));
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; this.cb.onContextLost?.(); });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.contextLost = false; this.wake(); });
@@ -86,12 +93,12 @@ export class LabScene {
     host.appendChild(this.renderer.domElement);
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.02, 40);
     this.scene.add(this.camera);
-    this.scene.background = new THREE.Color(0xdfe5ea);
+    this.scene.background = new THREE.Color(0xd9ddd6);
     // Image-based lighting from a generated room: gives glass and metal real reflections. Built once,
     // on the GPU, in a few milliseconds; no download.
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.45;
     this.buildRoom();
     this.hands = { right: buildHand(1), left: buildHand(-1) };
     this.hands.right.group.position.set(0.2, -0.24, -0.42); this.hands.right.group.rotation.set(0.15, -0.15, 0);
@@ -112,53 +119,16 @@ export class LabScene {
   // ---------------------------------------------------------------- room
   private buildRoom() {
     const s = this.scene;
-    s.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.75));
-    const sun = new THREE.DirectionalLight(0xfff8ee, 1.2); sun.position.set(1.5, 3.5, 2); s.add(sun);
-    for (const x of [-1.6, 1.6]) { const p = new THREE.PointLight(0xfff6e8, 6, 6, 2); p.position.set(x, 2.7, -0.2); s.add(p); }
     const mat = (c: number, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-    // Vinyl floor tiles (canvas texture, repeated).
-    const fc = document.createElement('canvas'); fc.width = fc.height = 128; const fg = fc.getContext('2d')!;
-    fg.fillStyle = '#a7aeb1'; fg.fillRect(0, 0, 128, 128); fg.fillStyle = '#9ca3a6'; fg.fillRect(0, 0, 64, 64); fg.fillRect(64, 64, 64, 64);
-    fg.strokeStyle = 'rgba(60,66,70,.35)'; fg.lineWidth = 2; fg.strokeRect(0, 0, 128, 128); fg.beginPath(); fg.moveTo(64, 0); fg.lineTo(64, 128); fg.moveTo(0, 64); fg.lineTo(128, 64); fg.stroke();
-    const ft = new THREE.CanvasTexture(fc); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(11, 8); ft.colorSpace = THREE.SRGBColorSpace;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.7 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.8); s.add(floor);
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), mat(0xf3f3f0)); ceiling.rotation.x = Math.PI / 2; ceiling.position.set(0, 3, 0.8); s.add(ceiling);
-    const wall = (w: number, x: number, z: number, ry: number, c = 0xe9ece6) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 3), mat(c)); m.position.set(x, 1.5, z); m.rotation.y = ry; s.add(m); };
-    wall(7, 0, -1.7, 0); wall(5, -3.3, 0.8, Math.PI / 2); wall(5, 3.3, 0.8, -Math.PI / 2); wall(7, 0, 3.3, Math.PI, 0xdfe3dc);
-    for (const x of [-1.6, 1.6]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.03, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff })); l.position.set(x, 2.98, -0.2); s.add(l); }
-    // Bench with a resin top and cupboards beneath.
-    const top = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.04, 0.85), mat(0x2d3338, 0.5)); top.position.set(0, BENCH_TOP - 0.02, BENCH_Z); s.add(top);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(5.1, BENCH_TOP - 0.04, 0.8), mat(0xc9b48e)); base.position.set(0, (BENCH_TOP - 0.04) / 2, BENCH_Z); s.add(base);
-    // Tiled splashback behind the bench.
-    const tc = document.createElement('canvas'); tc.width = 128; tc.height = 64; const tg = tc.getContext('2d')!;
-    tg.fillStyle = '#eef0ec'; tg.fillRect(0, 0, 128, 64); tg.strokeStyle = '#c9ccc5'; tg.lineWidth = 3; tg.strokeRect(0, 0, 64, 32); tg.strokeRect(64, 0, 64, 32); tg.strokeRect(32, 32, 64, 32); tg.strokeRect(-32, 32, 64, 32); tg.strokeRect(96, 32, 64, 32);
-    const tt = new THREE.CanvasTexture(tc); tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(26, 3); tt.colorSpace = THREE.SRGBColorSpace;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 0.05), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.35 })); back.position.set(0, BENCH_TOP + 0.25, -1.04); s.add(back);
-    // Bench top edge, cupboard doors and handles under the bench.
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.045, 0.02), mat(0x1f2428, 0.4)); edge.position.set(0, BENCH_TOP - 0.022, BENCH_Z + 0.43); s.add(edge);
-    const doorMat = mat(0xd3c19c, 0.6), handleMat = new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.9, roughness: 0.3 });
-    for (let i = 0; i < 8; i++) {
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, BENCH_TOP - 0.16, 0.015), doorMat); door.position.set(-2.24 + i * 0.64, (BENCH_TOP - 0.04) / 2 + 0.03, BENCH_Z + 0.405); s.add(door);
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, 0.018), handleMat); handle.position.set(-2.24 + i * 0.64, BENCH_TOP - 0.16, BENCH_Z + 0.42); s.add(handle);
-    }
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.08, 0.02), mat(0x3a3f44)); plinth.position.set(0, 0.04, BENCH_Z + 0.4); s.add(plinth);
-    // Wall cabinets with glass doors and reagent bottles behind them.
-    const cabMat = mat(0xe6e2d6, 0.6);
     const doorGlass = new THREE.MeshPhysicalMaterial({ color: 0xdfeaf0, transparent: true, opacity: 0.22, roughness: 0.05, clearcoat: 1, depthWrite: false });
-    const bottleCols = [0x6b3a1e, 0x8a5a2b, 0xdedede, 0x2f5d8a, 0x6b3a1e, 0x8a5a2b];
-    for (let c = 0; c < 4; c++) {
-      const cx = -1.95 + c * 1.3;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.62, 0.32), cabMat); box.position.set(cx, 2.05, -1.53); s.add(box);
-      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.015, 0.28), mat(0xd6d1c3)); shelf.position.set(cx, 2.05, -1.38); s.add(shelf);
-      for (let b = 0; b < 7; b++) { const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 12), new THREE.MeshStandardMaterial({ color: bottleCols[(b + c) % bottleCols.length], roughness: 0.25, transparent: true, opacity: 0.85 })); bottle.position.set(cx - 0.45 + b * 0.15, 1.85, -1.33); s.add(bottle); }
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.58), doorGlass); pane.position.set(cx, 2.05, -1.365); s.add(pane);
-      const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.02), cabMat); frameBar.position.set(cx, 2.05, -1.36); s.add(frameBar);
-    }
-    // A window on the right wall lets daylight in (an emissive pane; no extra light cost).
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshBasicMaterial({ color: 0xe9f3fb })); win.position.set(3.29, 1.85, -0.6); win.rotation.y = -Math.PI / 2; s.add(win);
-    for (const [w, h, y, z] of [[0.04, 1.06, 1.85, -1.3], [0.04, 1.06, 1.85, 0.1], [0.04, 1.06, 1.85, -0.6], [1.44, 0.04, 2.36, -0.6], [1.44, 0.04, 1.34, -0.6]] as [number, number, number, number][]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, h, w), mat(0xf4f4f1)); bar.position.set(3.28, y, z); s.add(bar);
-    }
+    // The shared Science Labs room (src/science/stage/room.ts), fitted out for chemistry: walls, windows
+    // and daylight, the oak bench with gas taps and sockets, reagent side bench, furniture, shadows. Its
+    // bench front edge is at z = 0, so it is moved back to line up with this lab's bench (front edge at
+    // BENCH_Z + 0.425), keeping every slot, item position and pick zone where it was.
+    const before = new Set(s.children);
+    buildLabRoom(s, this.lib, this.profile, { bench: { x0: -2.6, x1: 2.6 }, board: [], fit: 'chemistry' });
+    const dz = BENCH_Z + 0.425;
+    for (const o of s.children) if (!before.has(o)) o.position.z += dz;
     // Fume cupboard beyond the sink.
     const hood = new THREE.Group();
     const hoodMat = mat(0xeceae4, 0.5);
@@ -166,23 +136,24 @@ export class LabScene {
     const sash = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), doorGlass); sash.position.set(0, 0.62, 0.405); hood.add(sash);
     const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.62), mat(0x3b4045)); inner.position.set(0, 0.62, 0.401); hood.add(inner);
     const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.5, 16), mat(0xb9bdbf, 0.4)); fan.position.set(0, 1.62, 0); hood.add(fan);
-    hood.position.set(-2.95 + 6.0, BENCH_TOP, -1.25); hood.scale.set(0.7, 0.7, 0.55); s.add(hood);
+    const hoodBase = new THREE.Mesh(new THREE.BoxGeometry(0.63, BENCH_TOP, 0.44), this.lib.get('cabinet')); hoodBase.position.set(2.78, BENCH_TOP / 2, -2.15); s.add(hoodBase);
+    hood.position.set(2.78, BENCH_TOP, -2.15); hood.scale.set(0.7, 0.7, 0.55); s.add(hood);
     // Sink and labelled waste at the right-hand end.
     const sink = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.35), mat(0x9aa0a6, 0.3)); sink.position.set(2.45, BENCH_TOP + 0.002, BENCH_Z); s.add(sink);
     const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xb0b6bc, metalness: 0.8, roughness: 0.3 })); tap.position.set(2.45, BENCH_TOP + 0.15, BENCH_Z - 0.2); s.add(tap);
     const waste = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.22, 16), mat(0xe8a33d)); waste.position.set(-2.5, BENCH_TOP + 0.11, BENCH_Z - 0.2); s.add(waste);
     s.add(this.sign('LABELLED WASTE', -2.5, BENCH_TOP + 0.3, BENCH_Z - 0.12, 0.22, 0.06, '#e8a33d'));
-    s.add(this.sign('Eyewash station', 3.28, 1.7, 1.9, 0.4, 0.12, '#1b8a4a', -Math.PI / 2));
-    s.add(this.sign('Safety equipment', 3.28, 1.7, 0.6, 0.45, 0.1, '#1b8a4a', -Math.PI / 2));
-    s.add(this.sign('Reagents and apparatus', -3.28, 2.25, 0.2, 0.6, 0.1, '#2d4a7a', Math.PI / 2));
+    s.add(this.sign('Eyewash station', 3.588, 1.7, 2.3, 0.4, 0.12, '#1b8a4a', -Math.PI / 2));
+    s.add(this.sign('Safety equipment', 3.588, 1.7, 0.75, 0.45, 0.1, '#1b8a4a', -Math.PI / 2));
+    s.add(this.sign('Reagents and apparatus', -3.588, 2.25, 0.2, 0.6, 0.1, '#2d4a7a', Math.PI / 2));
     // Storage cupboard on the left wall.
     const cup = new THREE.Group();
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.1, 2.8), mat(0xb59a6e)); frame.position.set(-3.1, 1.05, 0.2); cup.add(frame);
-    for (const y of [0.4, 0.85, 1.3, 1.75]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 2.75), mat(0xd8c7a3)); sh.position.set(-2.88, y, 0.2); cup.add(sh); }
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.1, 2.8), this.lib.get('cabinet')); frame.position.set(-3.39, 1.05, 0.2); cup.add(frame);
+    for (const y of [0.4, 0.85, 1.3, 1.75]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 2.75), this.lib.get('oak')); sh.position.set(-3.17, y, 0.2); cup.add(sh); }
     s.add(cup);
-    const cupProxy = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.0, 2.8), new THREE.MeshBasicMaterial()); cupProxy.position.set(-3.0, 1.05, 0.2); cupProxy.visible = false; cupProxy.userData.pick = { kind: 'storage' }; s.add(cupProxy); this.pickables.push(cupProxy);
+    const cupProxy = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.0, 2.8), new THREE.MeshBasicMaterial()); cupProxy.position.set(-3.29, 1.05, 0.2); cupProxy.visible = false; cupProxy.userData.pick = { kind: 'storage' }; s.add(cupProxy); this.pickables.push(cupProxy);
     // PPE rack on the right wall.
-    const rack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.0), mat(0x7a7f86)); rack.position.set(3.25, 1.35, 0.6); s.add(rack);
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.2), this.lib.get('aluminium')); rack.position.set(3.55, 1.35, 0.75); s.add(rack);
     // Bench slots (invisible pick zones for putting things down).
     for (let i = 0; i < 8; i++) {
       const zone = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.01, 0.7), new THREE.MeshBasicMaterial()); zone.position.set(SLOT_X(i), BENCH_TOP + 0.005, BENCH_Z + 0.02); zone.visible = false;
@@ -227,6 +198,9 @@ export class LabScene {
     const def = this.pack.equipment[inst.equipment];
     const shadow = def?.freeStanding && size.y > 0.005 ? contactShadow(Math.max(size.x, 0.04) * 1.5, Math.max(size.z, 0.04) * 1.5) : null;
     if (shadow) root.add(shadow);
+    // Opaque parts cast real shadows when the quality profile has them; glass and liquids do not (a
+    // transparent surface would cast a solid shadow), they keep the soft contact shadow.
+    if (this.profile.shadowMap) root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; const mt = m.material as THREE.Material; m.castShadow = !mt.transparent; m.receiveShadow = true; });
     this.scene.add(root);
     const node: ItemNode = { inst, info, root, proxy, shadow, liquid: null, solid: null, liquidKey: '', ice: null, bubbles: null, liquidH: 0 };
     this.items.set(inst.id, node);
@@ -246,8 +220,8 @@ export class LabScene {
       if (depth > 6) return p;
       switch (L.kind) {
         case 'storage': {
-          if (this.pack.equipment[inst.equipment].category === 'safety') { const k = ppeIdx.n++; p.set(3.18, 1.1, 0.25 + k * 0.32); }
-          else { const k = storageIdx.n++; const shelf = Math.floor(k / 12); const col = k % 12; p.set(-2.82, [0.415, 0.865, 1.315, 1.765][Math.min(shelf, 3)], -1.0 + col * 0.215); }
+          if (this.pack.equipment[inst.equipment].category === 'safety') { const k = ppeIdx.n++; p.set(3.48, 1.1, 0.3 + k * 0.32); }
+          else { const k = storageIdx.n++; const shelf = Math.floor(k / 12); const col = k % 12; p.set(-3.11, [0.415, 0.865, 1.315, 1.765][Math.min(shelf, 3)], -1.0 + col * 0.215); }
           break;
         }
         case 'bench': {
@@ -656,6 +630,7 @@ export class LabScene {
     this.disposed = true; cancelAnimationFrame(this.raf); this.unbind();
     if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose(); });
+    disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache();
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }

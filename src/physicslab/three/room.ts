@@ -1,6 +1,6 @@
-// The shared PhysicsLab room: a physics teaching laboratory with its own look (sage walls, timber floor
-// and bench, chalkboard, physics kit on a shelf), the renderer set-up, look-around input and the
-// on-demand render loop. Each experiment's scene extends it with its apparatus. A scene only draws what
+// The shared PhysicsLab room for the practicals not yet rebuilt as interactive stages: the Science Labs
+// stage's laboratory (src/science/stage/room.ts: oak bench, windows, furniture, daylight with shadows,
+// physically based materials), plus look-around input and the on-demand render loop. Each experiment's scene extends it with its apparatus. A scene only draws what
 // its engine's state says; readings shown in the panel always come from the engine.
 //
 // Phone care, as in ChemLab: the view draws only while something moves (a swing, a bounce, a
@@ -9,7 +9,11 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { renderSettings } from '../../science/quality';
+import { stageProfile, type StageProfile } from '../../science/quality';
+import { contactShadow, disposeContactShadow, disposeGeometryCache } from '../../science/stage/geometry';
+import { MaterialLibrary } from '../../science/stage/materials';
+import { buildLabRoom } from '../../science/stage/room';
+import { clearTextureCache } from '../../science/stage/textures';
 
 export const BENCH = 0.9;
 
@@ -21,28 +25,39 @@ export abstract class PhysicsRoomScene {
   private raf = 0; private activeUntil = 0; private disposed = false;
   private yaw = 0; private pitch = -0.12; private look = { id: -1, x: 0, y: 0 };
   private frames = 0; private slow = 0; private ro: ResizeObserver | null = null;
+  protected readonly profile: StageProfile; protected readonly lib: MaterialLibrary; private roomGroup: THREE.Object3D;
   private onUp = () => { this.down = false; }; private down = false;
 
   constructor(protected host: HTMLElement, private onContextLost: () => void, chalk: [string, ...string[]]) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const rs = renderSettings(); // the learner's display-quality choice on this device
-    this.renderer = new THREE.WebGLRenderer({ antialias: rs.antialias, powerPreference: 'low-power' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, rs.dprCap));
+    this.profile = stageProfile(); // the learner's display-quality choice on this device
+    this.renderer = new THREE.WebGLRenderer({ antialias: this.profile.antialias, powerPreference: 'low-power' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.profile.dprCap));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    if (this.profile.shadowMap) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = this.profile.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; }
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onContextLost(); });
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 30);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
-    this.scene.environmentIntensity = 0.5;
-    this.scene.background = new THREE.Color(0xdfe6da);
-    this.buildRoom(chalk);
+    this.scene.environmentIntensity = 0.42;
+    this.scene.background = new THREE.Color(0xd9ddd6);
+    this.lib = new MaterialLibrary(this.profile);
+    buildLabRoom(this.scene, this.lib, this.profile, { bench: { x0: -1.9, x1: 1.9 }, board: chalk });
+    this.roomGroup = this.scene.getObjectByName('lab-room')!;
   }
 
   /** Call at the end of the subclass constructor, once its apparatus exists. */
   protected start() {
+    // Apparatus cast and receive shadows (when the quality profile has them) and sits on a soft
+    // contact shadow, so nothing appears to float.
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh || this.isRoom(m)) return;
+      m.castShadow = !!this.profile.shadowMap; m.receiveShadow = !!this.profile.shadowMap;
+    });
+    for (const [x, z, w, d] of this.footprints()) { const c = contactShadow(w, d, this.profile.shadowMap ? 0.35 : 0.5); c.position.set(x, BENCH + 0.0008, z); this.scene.add(c); }
     this.bindInput(); this.resize();
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(this.host);
     this.wake(); this.raf = requestAnimationFrame(this.loop);
@@ -53,8 +68,12 @@ export abstract class PhysicsRoomScene {
   /** Per-frame animation; return true while something is moving (keeps the loop drawing). */
   protected animate(_now: number): boolean { return false; }
 
+  /** Where apparatus stands on the bench ([x, z, width, depth] in metres), for contact shadows. */
+  protected footprints(): [number, number, number, number][] { return []; }
+  private isRoom(o: THREE.Object3D) { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === this.roomGroup) return true; return false; }
+
   protected mat(color: number, roughness = 0.8, metalness = 0) { return new THREE.MeshStandardMaterial({ color, roughness, metalness }); }
-  protected steel() { return new THREE.MeshStandardMaterial({ color: 0xb4bac0, metalness: 0.9, roughness: 0.3 }); }
+  protected steel() { return this.lib.get('stainless'); }
   protected canvas(w: number, h: number): { tex: THREE.CanvasTexture; g: CanvasRenderingContext2D } {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     return { tex, g: c.getContext('2d')! };
@@ -79,37 +98,6 @@ export abstract class PhysicsRoomScene {
     const face = this.mat(0xe4d3a2);
     const rule = new THREE.Mesh(new THREE.BoxGeometry(0.028, length, 0.004), [face, face, face, face, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), face]);
     rule.position.set(x, yTop - length / 2, z); this.scene.add(rule); return rule;
-  }
-
-  private buildRoom(chalk: string[]) {
-    const s = this.scene;
-    s.add(new THREE.HemisphereLight(0xffffff, 0x7d725f, 0.8));
-    const sun = new THREE.DirectionalLight(0xfff4e0, 1.1); sun.position.set(-2, 4, 3); s.add(sun);
-    const wall = this.mat(0xc9d5c1, 0.95);
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.6), wall); back.position.set(0, 1.8, -1.4); s.add(back);
-    const left = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.6), wall); left.position.set(-3.2, 1.8, 1); left.rotation.y = Math.PI / 2; s.add(left);
-    const right = left.clone(); right.position.x = 3.2; right.rotation.y = -Math.PI / 2; s.add(right);
-    // Timber strip floor.
-    const f = this.canvas(256, 256);
-    for (let i = 0; i < 8; i++) { f.g.fillStyle = i % 2 ? '#8a6a4a' : '#94744f'; f.g.fillRect(0, i * 32, 256, 32); f.g.fillStyle = 'rgba(40,25,10,.25)'; f.g.fillRect(0, i * 32, 256, 2); f.g.fillRect((i * 97) % 256, i * 32, 2, 32); }
-    f.tex.wrapS = f.tex.wrapT = THREE.RepeatWrapping; f.tex.repeat.set(5, 4);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshStandardMaterial({ map: f.tex, roughness: 0.75 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 0.8; s.add(floor);
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), this.mat(0xf2f2ee)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 3.4, 0.8); s.add(ceil);
-    // Bench: timber top on a dark frame.
-    const top = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 1.0), this.mat(0x7a5232, 0.55)); top.position.set(0, BENCH - 0.025, -0.4); s.add(top);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.5, BENCH - 0.05, 0.9), this.mat(0x34393d, 0.7)); frame.position.set(0, (BENCH - 0.05) / 2, -0.4); s.add(frame);
-    // Chalkboard with the relation being tested (a fact of the model, not a result).
-    const c = this.canvas(1024, 400);
-    c.g.fillStyle = '#23352b'; c.g.fillRect(0, 0, 1024, 400); c.g.strokeStyle = '#8c6b45'; c.g.lineWidth = 18; c.g.strokeRect(0, 0, 1024, 400);
-    c.g.fillStyle = 'rgba(240,240,230,.92)'; c.g.font = '64px Georgia, serif'; c.g.fillText(chalk[0], 70, 150);
-    c.g.font = '44px Georgia, serif'; chalk.slice(1).forEach((line, i) => c.g.fillText(line, 70, 250 + i * 80));
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.86), new THREE.MeshStandardMaterial({ map: c.tex, roughness: 0.9 })); board.position.set(-1.35, 2.05, -1.39); s.add(board);
-    // Window on the right wall.
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshBasicMaterial({ color: 0xeef5fb })); win.position.set(3.19, 1.9, -0.2); win.rotation.y = -Math.PI / 2; s.add(win);
-    // Shelf of physics kit on the back wall: simple, label-free shapes.
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.03, 0.3), this.mat(0x7a5232, 0.6)); shelf.position.set(1.5, 1.75, -1.25); s.add(shelf);
-    const kit = [[0x2f5d8a, 0.3, 0.12, 0.18], [0x9a3b2e, 0.18, 0.16, 0.16], [0x4a4f55, 0.4, 0.1, 0.2], [0xc8a23c, 0.12, 0.14, 0.12]];
-    let x = 0.85; for (const [col, w, h, d] of kit) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.mat(col, 0.5)); b.position.set(x + w / 2, 1.765 + h / 2, -1.25); s.add(b); x += w + 0.08; }
   }
 
   private bindInput() {
@@ -148,6 +136,7 @@ export abstract class PhysicsRoomScene {
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro?.disconnect(); window.removeEventListener('mouseup', this.onUp);
     this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); }); else { (mat as THREE.MeshStandardMaterial | undefined)?.map?.dispose(); mat?.dispose(); } });
+    disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache();
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }

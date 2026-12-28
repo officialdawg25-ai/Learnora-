@@ -56,9 +56,14 @@ Console: no page errors in any capture; only SwiftShader "GPU stall due to ReadP
 - Choosing the selected object again from the list left the list open → the list closes on any choice.
 - Found through CI (an existing bug, also present before this work): on a phone, the lab report page grew wider than the screen because the results table's scroll box did not shrink inside the page (a flex item with `min-width: auto`), so Chrome zoomed the page out and taps landed beside "Save report". Fixed with `min-width: 0` on `.cl-page`; the table boxes now scroll sideways and are keyboard-focusable labelled regions (axe `scrollable-region-focusable`). Reproduced and checked with `E2E_CPU=4` (CPU throttling) and `E2E_SLOW_FRAMES=800` (slow animation frames), both test-only options in `tests/e2e/lib/physicslab-ui.cjs`.
 
+## Moving the other labs onto the stage (28 December 2026)
+
+Rendered and inspected at desktop size: PL-01 to PL-04, PL-06 to PL-11 (opening view each) and ChemLab's heating curve of water (opening view, looking left at the storage cupboard and right). No page errors in any of them. Found by looking and fixed: in ChemLab the learner started above a stool, which filled the view when looking down (the chemistry fit-out has no stools).
+
 ## Limits (honest)
 
 - Software renders only; no measurement on a real low-end Android phone. The low profile was rendered at phone size and objects are recognisable, but its speed on hardware is unknown.
 - Textures are procedural, not photographic; one GLB asset (the car); no screen-space ambient occlusion or reflections, only shadow maps and contact-shadow decals.
-- PL-06 to PL-11 still use the older room; ChemLab is unchanged. The stage is ready for them (03-architecture) but they have not been moved.
+- PL-01 to PL-04 and PL-06 to PL-11 now stand in the stage room (28 December 2026): `PhysicsRoomScene` builds `buildLabRoom` with the stage materials, lighting, shadow maps and contact shadows. Their apparatus is still the older, simpler models and the old look-around camera; only PL-05 has the full stage interaction (pick, drag, object cards).
+- ChemLab stands in the same room, fitted out for chemistry (`fit: 'chemistry'`: gas taps on the service rail, stock bottles with blank labels on the side bench, no stools, no whiteboard). Its bench layout, slots, storage cupboard, PPE rack, first-person camera, picking and engine are unchanged. Its glassware and hands are still the older models.
 - The skills, plugins and Playwright MCP were verified in this container; a new session needs network access to GitHub to fetch the project plugins.
