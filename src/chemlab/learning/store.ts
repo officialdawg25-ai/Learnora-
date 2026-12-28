@@ -44,6 +44,11 @@ export async function loadAttempt(userId: string, experimentId: string): Promise
   try { return (await tx<SavedAttempt | undefined>('readonly', (s) => s.get(key(userId, experimentId)) as IDBRequest<SavedAttempt | undefined>)) ?? null; } catch { return null; }
 }
 
+/** Every attempt this user has saved on this device (read only), for the Science Labs home. */
+export async function listAttempts(userId: string): Promise<SavedAttempt[]> {
+  try { return await tx<SavedAttempt[]>('readonly', (s) => s.getAll(IDBKeyRange.bound(`${userId}:`, `${userId}:\uffff`)) as IDBRequest<SavedAttempt[]>); } catch { return []; }
+}
+
 export async function saveAttempt(userId: string, a: SavedAttempt): Promise<boolean> {
   try { await tx('readwrite', (s) => s.put(a, key(userId, a.storageKey ?? a.experimentId))); return true; } catch { return false; }
 }

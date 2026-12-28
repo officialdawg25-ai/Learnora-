@@ -28,3 +28,14 @@ describe('Practical skills summary', () => {
     for (const t of Object.values(STATUS_TEXT)) expect(t).not.toMatch(/poor|weak|fail|bad|low/i);
   });
 });
+
+describe('ChemLab criteria', () => {
+  it('counts automatically checked criteria and ignores those marked by an educator', () => {
+    const r = skillsFrom([{ experimentId: 'CL-04', title: 'Heating curve of water', hintsUsed: 0, rubric: [
+      { id: 'R1', description: 'Set up safely', marks: 3, awarded: 3 }, { id: 'R2', description: 'Regular readings', marks: 3, awarded: 1 },
+      { id: 'R3', description: 'Plateaus', marks: 4, awarded: 4 }, { id: 'R5', description: 'Explanation', marks: 4, awarded: null }] }]);
+    const by = Object.fromEntries(r.areas.map((a) => [a.area, a]));
+    expect(by.care.status).toBe('shown'); expect(by.measurement.status).toBe('practise'); expect(by.analysis.met).toBe(1);
+    expect(r.areas.reduce((n, a) => n + a.checked, 0)).toBe(3);
+  });
+});

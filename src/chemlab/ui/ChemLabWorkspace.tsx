@@ -11,11 +11,14 @@ import { startRemote, submitForVerification } from '../learning/sync';
 import { supabase } from '../../lib/supabase';
 import { affordances, displayName, globalAffordances, type Affordance, type Target } from './affordances';
 import { MeniscusCloseUp } from './MeniscusCloseUp';
+import { InspectDialog } from './InspectDialog';
 import { DataGraph } from './DataGraph';
 import { graphFor, suggestRecord, type RecordSuggestion } from '../learning/graphs';
 import type { LabScene } from '../three/LabScene';
 import { PHYSICS_ROWS, ScienceCatalogue, type CatalogueRow } from '../../science/ScienceCatalogue';
 import { QualityPicker } from '../../science/QualityPicker';
+import { SkillsPanel } from '../../science/SkillsPanel';
+import { chemReport } from '../../science/chemReports';
 import { RealWorldNotice, SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
 import './chemlab.css';
@@ -27,9 +30,11 @@ interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'o
 const TITRATION_IDS = new Set(['CL-01', 'CL-02', 'EXPLORE']);
 const GUIDED = ['CL-04', 'CL-05', 'CL-06', 'CL-07', 'CL-01', 'CL-02', 'CL-03', 'CL-08', 'EXPLORE'];
 
-export default function ChemLabWorkspace({ userId }: { userId: string }) {
-  const [phase, setPhase] = useState<Phase>('choose');
-  const [expId, setExpId] = useState('CL-01');
+export default function ChemLabWorkspace({ userId, openId }: { userId: string; openId?: string }) {
+  // Opened from the Science Labs home at a particular practical: start on its brief.
+  const opening = openId && GUIDED.includes(openId) ? openId : null;
+  const [phase, setPhase] = useState<Phase>(opening ? 'brief' : 'choose');
+  const [expId, setExpId] = useState(opening ?? 'CL-01');
   const [attempt, setAttempt] = useState<SavedAttempt | null>(null);
   const [saved, setSaved] = useState<Record<string, SavedAttempt | null>>({});
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -72,6 +77,8 @@ function DraftNotice() {
 interface Assignment { id: string; class_name: string; experiment_id: string; opens_at: string; closes_at: string; hint_policy: string; assessed: boolean; instructions: string; attempt_status: string | null }
 
 function Chooser({ saved, assignments, onPick, onAssignment }: { saved: Record<string, SavedAttempt | null>; assignments: Assignment[]; onPick: (id: string) => void; onAssignment: (a: Assignment) => void }) {
+  // Practical skills from this device's written ChemLab reports, replayed (never stored).
+  const reports = useMemo(() => Object.values(saved).flatMap((a) => { const r = a ? chemReport(a) : null; return r ? [r] : []; }), [saved]);
   return <section className="cl-page">
     <p className="eyebrow"><span className="eyebrow-line" />LEARNORA CHEMLAB</p>
     <h1 className="cl-title">Virtual chemistry laboratory</h1>
@@ -92,6 +99,7 @@ function Chooser({ saved, assignments, onPick, onAssignment }: { saved: Record<s
         <span className="cl-card-foot">{s ? (s.submittedAt ? 'Submitted' : `In progress · ${s.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
       </button>; })}
     </div>
+    <SkillsPanel reports={reports} />
     <QualityPicker />
     <ScienceCatalogue rows={[...GUIDED.map((id): CatalogueRow => { const e = EXPERIMENTS[id]; return { id, lab: 'ChemLab', discipline: 'Chemistry', title: e.title, grade: e.curriculum.grade, topic: e.curriculum.topic, status: 'awaiting_verification' }; }), ...PHYSICS_ROWS]} />
   </section>;
@@ -144,6 +152,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const [amountFor, setAmountFor] = useState<Affordance | null>(null);
   const [amount, setAmount] = useState(0);
   const [closeUp, setCloseUp] = useState<string | null>(null);
+  const [inspecting, setInspecting] = useState<string | null>(null);
   const [panel, setPanel] = useState<'actions' | 'notebook' | 'guide'>('actions');
   const [hintLevel, setHintLevelState] = useState<Record<string, number>>(() => attempt.hints ?? {});
   const hintsRef = useRef(hintLevel);
@@ -246,7 +255,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   // Keyboard shortcuts: 1–9 choose an action, N notebook, G guide.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.('input, textarea, select') || amountFor || closeUp || hazard) return;
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select') || amountFor || closeUp || hazard || inspecting) return;
       const n = Number(e.key);
       if (n >= 1 && n <= 9 && list[n - 1]) { e.preventDefault(); choose(list[n - 1]); }
       else if (e.key === 'n' || e.key === 'N') setPanel((p) => (p === 'notebook' ? 'actions' : 'notebook'));
@@ -254,7 +263,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
       else if (e.key === 'f' || e.key === 'F' || e.key === 'Enter') { const p = list.find((x) => x.kind === 'primary') ?? list[0]; if (p && e.key !== 'Enter') choose(p); }
     };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
-  }, [list, choose, amountFor, closeUp, hazard]);
+  }, [list, choose, amountFor, closeUp, hazard, inspecting]);
 
   const held = state.held ? state.instances[state.held] : null;
   const tInst = target?.kind === 'instance' ? state.instances[target.id] : null;
@@ -299,6 +308,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
             {reachable.map((i) => <option key={i.id} value={i.id}>{displayName(PACK, i)}{i.location.kind === 'storage' ? ' (cupboard)' : ''}</option>)}
           </select>
         </label>
+        {tInst && <button className="text-button cl-inspect-open" onClick={() => setInspecting(tInst.id)}>Inspect {displayName(PACK, tInst)}: turn it to look closely</button>}
         {held && <label className="cl-field">Put down at
           <select value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (v === 'storage') dispatch({ type: 'return' }); else dispatch({ type: 'put', slot: v }); }}>
             <option value="">Choose a place…</option>{['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8'].map((s) => <option key={s} value={s}>Bench {s}</option>)}<option value="storage">Back in the cupboard</option>
@@ -336,6 +346,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
         <div className="cl-actions-row"><button type="button" className="button" onClick={() => setAmountFor(null)}>Cancel</button><button className="button button-dark">Do it</button></div>
       </form></div>}
 
+    {inspecting && state.instances[inspecting] && <InspectDialog pack={PACK} inst={state.instances[inspecting]} observation={vesselView(PACK, state, inspecting)?.notModelled ?? vesselView(PACK, state, inspecting)?.observation} simple={simple} onClose={() => setInspecting(null)} />}
     {closeUp && <MeniscusCloseUp level={buretteLevel(PACK, state, closeUp) ?? 50} colour={vesselView(PACK, state, closeUp)?.colour} onCancel={() => setCloseUp(null)} onRead={(eyeOffset) => { const id = closeUp; dispatch({ type: 'read', instrument: id, eyeOffset }); setCloseUp(null); }} />}
 
     {hazard && <div className="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="cl-hz-title">

@@ -9,7 +9,7 @@ const UID = '11111111-1111-4111-8111-111111111111';
 const session = { access_token: 'x.' + Buffer.from(JSON.stringify({ sub: UID, exp: 4102444800, role: 'authenticated' })).toString('base64url') + '.y', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'r', user: { id: UID, email: 'learner@test.invalid', user_metadata: { display_name: 'Test Learner', onboarding: { version: 1, completed_at: '2026-01-01T00:00:00Z' } }, app_metadata: {}, aud: 'authenticated', created_at: '2026-01-01T00:00:00Z' } };
 const fit = (pts) => pts.reduce((a, p) => a + p.x * p.y, 0) / pts.reduce((a, p) => a + p.x * p.x, 0);
 
-async function open(b, phone, extra = {}) {
+async function open(b, phone, nav = 'PhysicsLab', extra = {}) {
   const ctx = await b.newContext({ ...(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } }), ...extra });
   const p = await ctx.newPage(); const errors = [];
   // E2E_SLOW_FRAMES=800 makes every animation frame take about that many milliseconds, to reproduce
@@ -28,7 +28,7 @@ async function open(b, phone, extra = {}) {
   });
   await p.goto(BASE, { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
   if (phone) { await p.getByRole('button', { name: 'Open menu' }).click(); await p.waitForTimeout(400); }
-  await p.getByRole('button', { name: 'PhysicsLab', exact: true }).first().click(); await p.waitForTimeout(1000);
+  await p.getByRole('button', { name: nav, exact: true }).first().click(); await p.waitForTimeout(1000);
   const panel = p.locator('.cl-panel');
   const h = {
     p, ctx, errors, panel,

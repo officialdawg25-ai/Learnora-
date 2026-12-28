@@ -6,6 +6,7 @@ import { loadPAttempt, newPSeed, savePAttempt, type PAttempt } from '../learning
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { PHYSICS_ROWS, ScienceCatalogue } from '../../science/ScienceCatalogue';
 import { LINEAR, LINEAR_LIST } from '../learning/registry';
+import { CHALLENGE_RULES, challengeOutcome, challengeSlot } from '../learning/challenge';
 import { LinearLab, LinearReport } from './LinearLab';
 import { QualityPicker } from '../../science/QualityPicker';
 import { SkillsSummary } from './SkillsSummary';
@@ -28,17 +29,23 @@ const META: Record<ExpId, Meta> = {
 };
 const IDS: ExpId[] = ['PL-01', ...LINEAR_LIST.map((e) => e.id)];
 
-export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
-  const [phase, setPhase] = useState<Phase>('home');
-  const [active, setActive] = useState<ExpId>('PL-01');
+export default function PhysicsLabWorkspace({ userId, openId }: { userId: string; openId?: string }) {
+  const opening = openId && (IDS as string[]).includes(openId) ? (openId as ExpId) : null;
+  const [phase, setPhase] = useState<Phase>(opening ? 'brief' : 'home');
+  const [active, setActive] = useState<ExpId>(opening ?? 'PL-01');
+  const [challenges, setChallenges] = useState<Partial<Record<ExpId, PAttempt<unknown> | null>>>({});
   const [saved, setSaved] = useState<Partial<Record<ExpId, PAttempt<unknown> | null>>>({});
   const [attempt, setAttempt] = useState<PAttempt<unknown> | null>(null);
   const [ack, setAck] = useState(false);
   useEffect(() => { void Promise.all(IDS.map((id) => loadPAttempt<unknown>(userId, id))).then((all) => setSaved(Object.fromEntries(IDS.map((id, i) => [id, all[i]])))); }, [userId, phase]);
+  useEffect(() => { const ids = IDS.filter((id) => LINEAR[id]); void Promise.all(ids.map((id) => loadPAttempt<unknown>(userId, challengeSlot(id)))).then((all) => setChallenges(Object.fromEntries(ids.map((id, i) => [id, all[i]])))); }, [userId, phase]);
   const meta = META[active]; const mine = saved[active] ?? null;
-  const start = async (resume: boolean) => {
+  const myChallenge = challenges[active] ?? null;
+  const start = async (resume: boolean, challenge = false) => {
     const now = new Date().toISOString();
-    const a: PAttempt<unknown> = resume && mine && !mine.submittedAt ? mine : { experimentId: active, seed: newPSeed(), actions: [], engineVersion: meta.engineVersion, g: null, conclusion: '', hints: {}, startedAt: now, savedAt: now };
+    const fresh: PAttempt<unknown> = { experimentId: active, seed: newPSeed(), actions: [], engineVersion: meta.engineVersion, g: null, conclusion: '', hints: {}, startedAt: now, savedAt: now, ...(challenge ? { mode: 'challenge' as const, slot: challengeSlot(active) } : {}) };
+    const prev = challenge ? myChallenge : mine;
+    const a: PAttempt<unknown> = resume && prev && !prev.submittedAt ? prev : fresh;
     await savePAttempt(userId, a); setAttempt(a); setPhase('lab');
   };
   if (phase === 'home') return <section className="cl-page pl-page">
@@ -50,6 +57,7 @@ export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
       <span className="cl-card-tag">{m.tag} · Practice</span>
       <strong>{m.title}</strong><span className="cl-card-aim">{m.aim}</span>
       <span className="cl-card-foot">{sv ? (sv.submittedAt ? 'Report written' : `In progress · ${sv.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
+      {LINEAR[id] && challenges[id] && <span className="pl-card-challenge">Challenge: {challenges[id]!.submittedAt ? (challengeOutcome(LINEAR[id], challenges[id]!).met ? 'met' : 'not met yet') : 'in progress'}</span>}
     </button>; })}</div>
     <SkillsSummary saved={saved} linear={LINEAR} />
     <QualityPicker />
@@ -72,6 +80,15 @@ export default function PhysicsLabWorkspace({ userId }: { userId: string }) {
       {mine && !mine.submittedAt && <button className="button button-dark" disabled={!ack} onClick={() => void start(true)}>Resume attempt</button>}
       <button disabled={!ack} className={`button ${mine && !mine.submittedAt ? '' : 'button-dark'}`} onClick={() => void start(false)}>{mine ? 'Start a new attempt' : 'Enter the laboratory'}</button>
     </div>
+    {LINEAR[active] && <div className="pl-challenge">
+      <strong>Challenge</strong>
+      <ul>{CHALLENGE_RULES.map((r) => <li key={r}>{r}</li>)}</ul>
+      {myChallenge?.submittedAt && <p className="tiny">Your last challenge: {challengeOutcome(LINEAR[active], myChallenge).met ? 'met' : 'not met yet'}.</p>}
+      <div className="cl-actions-row">
+        {myChallenge && !myChallenge.submittedAt && <button className="button" disabled={!ack} onClick={() => void start(true, true)}>Resume the challenge</button>}
+        <button className="button" disabled={!ack} onClick={() => void start(false, true)}>{myChallenge ? 'Start a new challenge' : 'Take the challenge'}</button>
+      </div>
+    </div>}
   </section>;
   if (phase === 'lab' && attempt && active !== 'PL-01') return <LinearLab exp={LINEAR[active]} userId={userId} attempt={attempt} onExit={() => setPhase('home')} onReport={(a) => { setAttempt(a); setPhase('report'); }} />;
   if (phase === 'report' && attempt && active !== 'PL-01') return <LinearReport exp={LINEAR[active]} userId={userId} attempt={attempt} onBack={() => setPhase('lab')} onDone={() => setPhase('home')} />;
@@ -232,8 +249,8 @@ function PNotebook({ state, onRecord }: { state: PState; onRecord: (k: string, v
   return <div className="cl-panel-body">
     <DataGraph spec={pendulumGraph(state)} />
     <p className="tiny">Bob diameter {(BOB_DIAMETER_M * 1000).toFixed(1)} mm (measure it with the calipers). Record L from the pivot to the centre of the bob. Raw readings are permanent; a correction keeps both values.</p>
-    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table (scrolls sideways)"><table className="pl-table pl-entry-table"><thead><tr><th>#</th><th>L (m)<small>your reading</small></th><th>t for 10 (s)<small>your reading</small></th><th>T (s)<small>calculated</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
-      <tbody>{ps.slice(0, shown).map((p) => <tr key={p.pair}><td>{p.pair}</td>{field(`L-${p.pair}`, `Length ${p.pair}`, 'm')}{field(`t-${p.pair}`, `Time ${p.pair}`, 's')}<td>{p.T !== null ? p.T.toFixed(3) : '–'}</td><td>{p.T2 !== null ? p.T2.toFixed(3) : '–'}</td></tr>)}</tbody></table></div>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Notebook table"><table className="pl-table pl-entry-table"><thead><tr><th>#</th><th>L (m)<small>your reading</small></th><th>t for 10 (s)<small>your reading</small></th><th>T (s)<small>calculated</small></th><th>f (Hz)<small>calculated, 1 ÷ T</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
+      <tbody>{ps.slice(0, shown).map((p) => <tr key={p.pair}><td>{p.pair}</td>{field(`L-${p.pair}`, `Length ${p.pair}`, 'm')}{field(`t-${p.pair}`, `Time ${p.pair}`, 's')}<td>{p.T !== null ? p.T.toFixed(3) : '–'}</td><td>{p.T ? (1 / p.T).toFixed(3) : '–'}</td><td>{p.T2 !== null ? p.T2.toFixed(3) : '–'}</td></tr>)}</tbody></table></div>
     <h3 className="pl-sub">Latest instrument readings</h3>
     <ul className="pl-readings">{readings.length ? readings.map((m) => <li key={m.seq}>{describe(m)}</li>) : <li>No readings yet.</li>}</ul>
   </div>;
@@ -253,8 +270,8 @@ function PendulumReport({ userId, attempt, onBack, onDone }: { userId: string; a
     <h1 className="cl-title">Report: {PL01.title}</h1>
     <DataGraph spec={pendulumGraph(state)} />
     <h2>Results</h2>
-    <table className="pl-table"><thead><tr><th>#</th><th>L (m)</th><th>t for 10 (s)</th><th>T (s)<small>calculated</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
-      <tbody>{completePairs(state).map((p) => <tr key={p.pair}><td>{p.pair}</td><td>{p.L}</td><td>{p.t}</td><td>{p.T!.toFixed(3)}</td><td>{p.T2!.toFixed(3)}</td></tr>)}</tbody></table>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table"><table className="pl-table"><thead><tr><th>#</th><th>L (m)</th><th>t for 10 (s)</th><th>T (s)<small>calculated</small></th><th>f (Hz)<small>calculated, 1 ÷ T</small></th><th>T² (s²)<small>calculated</small></th></tr></thead>
+      <tbody>{completePairs(state).map((p) => <tr key={p.pair}><td>{p.pair}</td><td>{p.L}</td><td>{p.t}</td><td>{p.T!.toFixed(3)}</td><td>{(1 / p.T!).toFixed(3)}</td><td>{p.T2!.toFixed(3)}</td></tr>)}</tbody></table></div>
     <h2>Calculation</h2>
     <label className="cl-field">g from your graph (m/s²)<input inputMode="decimal" value={g} onChange={(e) => setG(e.target.value)} disabled={submitted} /></label>
     {check.ok === true && <p className="ok">Correct from your data.</p>}{check.ok === false && <p className="warn">Not what your data gives. Check the gradient of T² against L, then g = 4π² ÷ gradient.</p>}

@@ -131,3 +131,21 @@ describe('PL-11 resistor networks', () => {
     expect(run()).toBe(run());
   });
 });
+
+describe('challenge outcome', () => {
+  it('is met only with a correct result and every technique check', async () => {
+    const { challengeOutcome } = await import('../learning/challenge');
+    // A careful learner's action list, recorded as it is dispatched (the attempt is seed + actions).
+    const actions: unknown[] = []; let s = REFRACTION.create(11);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const act = (x: any) => { actions.push(x); s = REFRACTION.step(s, x).state; };
+    for (const i of [10, 20, 30, 40, 50, 60]) { act({ type: 'set-angle', deg: i }); const before = s.measurements.length; act({ type: 'read' }); const q = REFRACTION.quick(s, s.measurements.slice(before))!; for (const r of q.records) act(REFRACTION.recordAction(r.key, r.value)); }
+    const n = Number(nFromData(s)!.toFixed(3));
+    const a = { experimentId: 'PL-10' as const, seed: 11, actions, engineVersion: REFRACTION.engineVersion, g: n, conclusion: '', hints: {}, startedAt: '', savedAt: '', mode: 'challenge' as const };
+    expect(challengeOutcome(REFRACTION, { ...a, actions }).met).toBe(true);
+    expect(challengeOutcome(REFRACTION, { ...a, actions, g: n * 1.2 }).met).toBe(false);
+    const offCentre = [{ type: 'aim', centred: false }, ...actions];
+    const o = challengeOutcome(REFRACTION, { ...a, actions: offCentre });
+    expect(o.met).toBe(false); expect(o.missing.length).toBeGreaterThan(0);
+  });
+});
