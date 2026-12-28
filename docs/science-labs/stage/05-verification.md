@@ -58,7 +58,7 @@ Console: no page errors in any capture; only SwiftShader "GPU stall due to ReadP
 
 ## Moving the other labs onto the stage (28 December 2026)
 
-Rendered and inspected at desktop size: PL-01 to PL-04, PL-06 to PL-11 (opening view each) and ChemLab's heating curve of water (opening view, looking left at the storage cupboard and right). No page errors in any of them. Found by looking and fixed: in ChemLab the learner started above a stool, which filled the view when looking down (the chemistry fit-out has no stools).
+Screenshots: `shots/chemlab-room-desktop.jpg`, `shots/chemlab-room-phone.jpg`, `shots/physicslab-PL-01-room.jpg`, `shots/physicslab-PL-07-room.jpg`. Rendered and inspected at desktop size: PL-01 to PL-04, PL-06 to PL-11 (opening view each) and ChemLab’s heating curve of water (opening view, looking left at the storage cupboard and right; also at phone size). No page errors in any of them. After the move the whole `npm run test:e2e` chain passed locally (942 checks), then the ChemLab and Science Labs suites again on the build with the ChemLab change (75 + 331 checks), and `npm test` (195 unit tests). Found by looking and fixed: in ChemLab the learner started above a stool, which filled the view when looking down (the chemistry fit-out has no stools).
 
 ## Limits (honest)
 
