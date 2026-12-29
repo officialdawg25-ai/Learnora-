@@ -64,6 +64,19 @@ Screenshots: `shots/chemlab-room-desktop.jpg`, `shots/chemlab-room-phone.jpg`, `
 
 - Software renders only; no measurement on a real low-end Android phone. The low profile was rendered at phone size and objects are recognisable, but its speed on hardware is unknown.
 - Textures are procedural, not photographic; one GLB asset (the car); no screen-space ambient occlusion or reflections, only shadow maps and contact-shadow decals.
-- PL-01 to PL-04 and PL-06 to PL-11 now stand in the stage room (28 December 2026): `PhysicsRoomScene` builds `buildLabRoom` with the stage materials, lighting, shadow maps and contact shadows. Their apparatus is still the older, simpler models and the old look-around camera; only PL-05 has the full stage interaction (pick, drag, object cards).
-- ChemLab stands in the same room, fitted out for chemistry (`fit: 'chemistry'`: gas taps on the service rail, stock bottles with blank labels on the side bench, no stools, no whiteboard). Its bench layout, slots, storage cupboard, PPE rack, first-person camera, picking and engine are unchanged. Its glassware and hands are still the older models.
+- PL-01 to PL-04 and PL-06 to PL-11 now stand in the stage room (28 December 2026): `PhysicsRoomScene` builds `buildLabRoom` with the stage materials, lighting, shadow maps and contact shadows. Their apparatus is still the older, simpler models. Selection and object cards were added on 29 December (below); only PL-05 has drag and on-object actions.
+- ChemLab stands in the same room, fitted out for chemistry (`fit: 'chemistry'`: gas taps on the service rail, stock bottles with blank labels on the side bench, no stools, no whiteboard). Its bench layout, slots, storage cupboard, PPE rack, first-person camera, picking and engine are unchanged. Its glassware and bench apparatus were rebuilt on 29 December (04-object-library.md); the hands are unchanged.
 - The skills, plugins and Playwright MCP were verified in this container; a new session needs network access to GitHub to fetch the project plugins.
+
+## Selecting apparatus in the other ten practicals (29 December 2026)
+
+The shared PhysicsLab room (`src/physicslab/three/room.ts`) now offers what the Newton bench does for selection:
+an apparatus list, hover labels, click or tap to select, a card saying what each piece is, "look closely", zoom,
+keyboard control (arrows, plus and minus, 0, square brackets, Escape). PL-01's screen is wired to it too. Cards
+describe apparatus and counts the learner set; they never state a reading the learner is meant to take. There is
+no dragging and no action on a card in these ten scenes: actions stay in the panel. The unused `NewtonScene` was
+removed (PL-05 uses `NewtonStage`).
+
+`tests/e2e/physicslab-interaction.cjs` covers all ten scenes on desktop and two on a phone viewport (software
+WebGL): list, card, look closely on every piece, keyboard, a real click or tap on a piece, axe, no page errors.
+Not checked on a physical phone.

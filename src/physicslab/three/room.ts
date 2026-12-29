@@ -14,10 +14,14 @@ import { contactShadow, disposeContactShadow, disposeGeometryCache } from '../..
 import { MaterialLibrary } from '../../science/stage/materials';
 import { buildLabRoom } from '../../science/stage/room';
 import { clearTextureCache } from '../../science/stage/textures';
+import type { InteractiveStage, StageObjectInfo, StageUi } from '../../science/stage/Stage';
 
 export const BENCH = 0.9;
 
-export abstract class PhysicsRoomScene {
+/** A piece of apparatus the learner can select: the objects that make it up and what its card says. */
+export interface Apparatus3d { id: string; name: string; category: string; purpose: string; summary: () => string; parts: THREE.Object3D[] }
+
+export abstract class PhysicsRoomScene implements InteractiveStage {
   protected renderer: THREE.WebGLRenderer;
   protected scene = new THREE.Scene();
   protected camera: THREE.PerspectiveCamera;
@@ -26,7 +30,11 @@ export abstract class PhysicsRoomScene {
   private yaw = 0; private pitch = -0.12; private look = { id: -1, x: 0, y: 0 };
   private frames = 0; private slow = 0; private ro: ResizeObserver | null = null;
   protected readonly profile: StageProfile; protected readonly lib: MaterialLibrary; private roomGroup: THREE.Object3D;
-  private onUp = () => { this.down = false; }; private down = false;
+  private down = false; private press: { x: number; y: number; moved: boolean } | null = null;
+  private onUp = (e?: MouseEvent) => { this.down = false; const p = this.press; this.press = null; if (p && e && !p.moved && e.target === this.renderer.domElement) this.tap(e.clientX, e.clientY); };
+  private parts: Apparatus3d[] = []; private ui: StageUi | null = null; private selected: Apparatus3d | null = null; private hovered: Apparatus3d | null = null;
+  private zoomK = 1; private focusOn: { target: THREE.Vector3; dist: number } | null = null; private cam: { target: THREE.Vector3; dist: number; lift: number } | null = null;
+  private tinted = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; intensity: number }>(); private raycaster = new THREE.Raycaster();
 
   constructor(protected host: HTMLElement, private onContextLost: () => void, chalk: [string, ...string[]]) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -58,9 +66,78 @@ export abstract class PhysicsRoomScene {
       m.castShadow = !!this.profile.shadowMap; m.receiveShadow = !!this.profile.shadowMap;
     });
     for (const [x, z, w, d] of this.footprints()) { const c = contactShadow(w, d, this.profile.shadowMap ? 0.35 : 0.5); c.position.set(x, BENCH + 0.0008, z); this.scene.add(c); }
+    // Each selectable piece gets its own material copies, so highlighting one never lights another.
+    for (const a of this.parts) for (const root of a.parts) root.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      m.material = Array.isArray(m.material) ? m.material.map((x) => this.lib.own(x.clone())) : this.lib.own(m.material.clone());
+    });
     this.bindInput(); this.resize();
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(this.host);
     this.wake(); this.raf = requestAnimationFrame(this.loop);
+    if ((window as unknown as { __LEARNORA_E2E__?: boolean }).__LEARNORA_E2E__) (this.host as unknown as { stage?: unknown }).stage = this;
+  }
+
+  /** Makes objects already added to the scene selectable as one piece of apparatus. Call before start(). */
+  protected apparatus(a: Apparatus3d) { this.parts.push(a); }
+  /** The scene's objects added since `from` (a children count taken before building a piece). */
+  protected since(from: number) { return this.scene.children.slice(from); }
+  protected get count() { return this.scene.children.length; }
+
+  // --- Interactive stage: the same controls as the Newton bench, for selection and looking closely ---
+  bindUi(ui: StageUi) { this.ui = ui; }
+  objectList() { return this.parts.map((a) => ({ id: a.id, name: a.name })); }
+  select(id: string | null) {
+    const a = id ? this.parts.find((x) => x.id === id) ?? null : null;
+    if (this.selected && this.selected !== a) this.tint(this.selected, null);
+    this.selected = a; if (a) this.tint(a, 'selected'); this.ui?.select(a ? this.info(a) : null); this.wake();
+  }
+  /** Refreshes the selected object's card after the engine state changes. */
+  protected refreshSelection() { if (this.selected) this.ui?.select(this.info(this.selected)); }
+  inspect(id: string) {
+    const a = this.parts.find((x) => x.id === id); if (!a) return; this.select(id);
+    const box = new THREE.Box3(); for (const o of a.parts) if (o.visible) box.expandByObject(o);
+    if (box.isEmpty()) return;
+    const size = box.getSize(new THREE.Vector3()); const home = this.view(this.camera.aspect < 0.8);
+    this.focusOn = { target: box.getCenter(new THREE.Vector3()), dist: THREE.MathUtils.clamp(Math.max(size.x, size.y, size.z) * 1.9, 0.28, home.dist) };
+    this.zoomK = 1; this.wake(900);
+  }
+  resetView() { this.yaw = 0; this.pitch = -0.12; this.zoomK = 1; this.focusOn = null; this.wake(900); }
+  zoom(f: number) { this.zoomK = THREE.MathUtils.clamp(this.zoomK * f, 0.45, 1.6); this.wake(900); }
+  orbit(dAz: number, dEl: number) { this.yaw = THREE.MathUtils.clamp(this.yaw + dAz, -0.7, 0.7); this.pitch = THREE.MathUtils.clamp(this.pitch - dEl, -0.6, 0.3); this.wake(); }
+  pause() { /* these scenes have no timed runs */ }
+  resume() { /* these scenes have no timed runs */ }
+  resetRun() { /* these scenes have no timed runs */ }
+
+  private info(a: Apparatus3d): StageObjectInfo { return { id: a.id, name: a.name, category: a.category, purpose: a.purpose, summary: a.summary(), actions: [] }; }
+  private tint(a: Apparatus3d, mode: 'hover' | 'selected' | null) {
+    for (const root of a.parts) root.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
+        if (!mat.emissive) continue;
+        if (!this.tinted.has(mat)) this.tinted.set(mat, { color: mat.emissive.clone(), intensity: mat.emissiveIntensity });
+        const base = this.tinted.get(mat)!;
+        if (mode === null) { mat.emissive.copy(base.color); mat.emissiveIntensity = base.intensity; } else { mat.emissive.set(0x3d8bfd); mat.emissiveIntensity = mode === 'hover' ? 0.16 : 0.07; }
+      }
+    });
+  }
+  private pick(x: number, y: number): Apparatus3d | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
+    const roots = this.parts.flatMap((a) => a.parts.filter((o) => o.visible));
+    for (const hit of this.raycaster.intersectObjects(roots, true)) {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) { const a = this.parts.find((q) => q.parts.includes(o as THREE.Object3D)); if (a) return a; }
+    }
+    return null;
+  }
+  private tap(x: number, y: number) { this.select(this.pick(x, y)?.id ?? null); }
+  private hoverAt(x: number, y: number) {
+    const a = this.pick(x, y);
+    if (a !== this.hovered) {
+      if (this.hovered && this.hovered !== this.selected) this.tint(this.hovered, null);
+      this.hovered = a; if (a && a !== this.selected) this.tint(a, 'hover'); this.renderer.domElement.style.cursor = a ? 'pointer' : 'default'; this.wake();
+    }
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.ui?.hover(a ? { name: a.name, hint: 'Click to select · double-click to look closely', x: x - r.left, y: y - r.top } : null);
   }
 
   /** Where the camera looks and how far back it stands (a portrait phone stands further back). */
@@ -102,12 +179,20 @@ export abstract class PhysicsRoomScene {
 
   private bindInput() {
     const el = this.renderer.domElement;
-    el.addEventListener('mousedown', () => { this.down = true; });
+    el.addEventListener('mousedown', (e) => { this.down = true; this.press = { x: e.clientX, y: e.clientY, moved: false }; });
     window.addEventListener('mouseup', this.onUp);
-    el.addEventListener('mousemove', (e) => { if (this.down) this.turn(e.movementX, e.movementY); });
-    el.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; this.look = { id: t.identifier, x: t.clientX, y: t.clientY }; e.preventDefault(); }, { passive: false });
-    el.addEventListener('touchmove', (e) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === this.look.id) { this.turn((t.clientX - this.look.x) * 1.5, (t.clientY - this.look.y) * 1.5); this.look.x = t.clientX; this.look.y = t.clientY; } e.preventDefault(); }, { passive: false });
-    el.addEventListener('touchend', () => { this.look.id = -1; });
+    el.addEventListener('mousemove', (e) => {
+      if (!this.down) { this.hoverAt(e.clientX, e.clientY); return; }
+      if (this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > 6) this.press.moved = true;
+      this.turn(e.movementX, e.movementY);
+    });
+    el.addEventListener('mouseleave', () => { if (this.hovered && this.hovered !== this.selected) this.tint(this.hovered, null); this.hovered = null; this.ui?.hover(null); this.wake(); });
+    el.addEventListener('dblclick', (e) => { const a = this.pick(e.clientX, e.clientY); if (a) this.inspect(a.id); });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    let tapAt: { x: number; y: number; moved: boolean } | null = null;
+    el.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; this.look = { id: t.identifier, x: t.clientX, y: t.clientY }; tapAt = { x: t.clientX, y: t.clientY, moved: false }; e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchmove', (e) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === this.look.id) { if (tapAt && Math.hypot(t.clientX - tapAt.x, t.clientY - tapAt.y) > 10) tapAt.moved = true; this.turn((t.clientX - this.look.x) * 1.5, (t.clientY - this.look.y) * 1.5); this.look.x = t.clientX; this.look.y = t.clientY; } e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchend', (e) => { this.look.id = -1; if (tapAt && !tapAt.moved) this.tap(tapAt.x, tapAt.y); tapAt = null; e.preventDefault(); }, { passive: false });
   }
   private turn(dx: number, dy: number) { this.yaw = Math.max(-0.7, Math.min(0.7, this.yaw - dx * 0.003)); this.pitch = Math.max(-0.6, Math.min(0.3, this.pitch - dy * 0.003)); this.wake(); }
 
@@ -118,12 +203,26 @@ export abstract class PhysicsRoomScene {
   }
   protected wake(ms = 400) { this.activeUntil = Math.max(this.activeUntil, performance.now() + ms); }
 
+  private cameraAtRest() {
+    if (!this.cam) return true;
+    const home = this.view(this.camera.aspect < 0.8);
+    const target = this.focusOn?.target ?? home.target; const dist = (this.focusOn?.dist ?? home.dist) * this.zoomK;
+    return this.cam.target.distanceTo(target) < 1e-4 && Math.abs(this.cam.dist - dist) < 1e-4;
+  }
+
   private loop = (now: number) => {
     if (this.disposed) return;
     const moving = this.animate(now);
-    if (moving || now < this.activeUntil) {
+    // Keep drawing until the camera has arrived: on a slow device a timer alone could stop it part-way.
+    if (moving || now < this.activeUntil || !this.cameraAtRest()) {
       const t0 = performance.now();
-      const { target, dist, lift = 0 } = this.view(this.camera.aspect < 0.8);
+      // The camera eases towards the home view, or towards the piece being looked at closely.
+      const home = this.view(this.camera.aspect < 0.8);
+      const want = { target: this.focusOn?.target ?? home.target, dist: (this.focusOn?.dist ?? home.dist) * this.zoomK, lift: this.focusOn ? this.focusOn.dist * 0.28 : home.lift ?? 0 }; // look down a little at bench items
+      const k = this.reducedMotion || !this.cam ? 1 : 0.22;
+      this.cam ??= { target: want.target.clone(), dist: want.dist, lift: want.lift };
+      this.cam.target.lerp(want.target, k); this.cam.dist += (want.dist - this.cam.dist) * k; this.cam.lift += (want.lift - this.cam.lift) * k;
+      const { target, dist, lift } = this.cam;
       this.camera.position.set(target.x + Math.sin(this.yaw) * dist, target.y + 0.05 + lift - Math.sin(this.pitch) * dist * 0.6, target.z + Math.cos(this.yaw) * dist);
       this.camera.lookAt(target);
       this.renderer.render(this.scene, this.camera);

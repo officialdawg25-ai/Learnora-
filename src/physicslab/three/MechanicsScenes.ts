@@ -1,10 +1,9 @@
-// Mechanics apparatus in the shared PhysicsLab room (PL-05 to PL-09). Every scene shows only what its
+// Mechanics apparatus in the shared PhysicsLab room (PL-06 to PL-09; PL-05 is the NewtonStage bench). Every scene shows only what its
 // engine's state says: masses where the engine has them, displays showing the engine's last reading,
 // and a short run animation after each measured run (skipped when reduced motion is requested).
 
 import * as THREE from 'three';
 import type { LBase, LMeasurement } from '../engine/common';
-import { hangerLabelG, type NState } from '../engine/newton';
 import type { FState } from '../engine/friction';
 import type { MState } from '../engine/momentum';
 import { heightM, type EState } from '../engine/energy';
@@ -37,67 +36,9 @@ abstract class Apparatus<S extends LBase<unknown>> extends PhysicsRoomScene {
   setState(s: S) {
     const first = this.state === null; this.state = s;
     if (!first && s.measurements.length > this.seen && !this.reducedMotion) this.runStart = performance.now();
-    this.seen = s.measurements.length; this.update(s); this.wake();
+    this.seen = s.measurements.length; this.update(s); this.refreshSelection(); this.wake();
   }
   protected abstract update(s: S): void;
-}
-
-// PL-05: runway, trolley, pulley, hanger, two light gates and a data logger.
-export class NewtonScene extends Apparatus<NState> {
-  private runway = new THREE.Group(); private trolley = new THREE.Group(); private hanger = new THREE.Group(); private string: THREE.Line;
-  private onTrolley: THREE.Mesh[] = []; private spares: THREE.Mesh[] = []; private lcd: Lcd; private pack: THREE.Mesh;
-  // The runway ends at the right-hand end of the bench (x = 1.8), where the pulley is clamped, so the
-  // hanger hangs beside the bench.
-  private X0 = 0.57; private L = 1.2; private Z = -0.3; private pulleyX = 1.2;
-  constructor(host: HTMLElement, lost: () => void) {
-    super(host, lost, ['F = m a', 'a = F / M', 'M = 1 / gradient']);
-    const s = this.scene;
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(this.L, 0.015, 0.11), this.mat(0x9aa3ab, 0.4, 0.6)); rail.position.set(this.L / 2, 0, 0); this.runway.add(rail);
-    for (const x of [0.35, 0.85]) { const gate = new THREE.Group(); for (const zz of [-0.07, 0.07]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.12, 0.015), this.mat(0x1d4f91, 0.5)); p.position.set(0, 0.06, zz); gate.add(p); }
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.015, 0.155), this.mat(0x1d4f91, 0.5)); top.position.y = 0.12; gate.add(top); gate.position.set(x, 0, 0); this.runway.add(gate); }
-    this.runway.position.set(this.X0, BENCH + 0.02, this.Z); s.add(this.runway);
-    this.pack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.001, 0.12), this.mat(0x8a6a44, 0.8)); this.pack.position.set(this.X0 + 0.03, BENCH + 0.0125, this.Z); s.add(this.pack);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.08), this.mat(0xc23a2b, 0.5)); body.position.y = 0.035; this.trolley.add(body);
-    for (const [x, z] of [[-0.055, -0.045], [0.055, -0.045], [-0.055, 0.045], [0.055, 0.045]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.008, 16), this.mat(0x1b1b1b, 0.6)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.016, z); this.trolley.add(w); }
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.002), this.mat(0x1b1b1b, 0.7)); card.position.set(0, 0.08, 0); this.trolley.add(card);
-    this.runway.add(this.trolley);
-    const pulley = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 24), this.mat(0x30343a, 0.4, 0.6)); pulley.rotation.x = Math.PI / 2; pulley.position.set(this.X0 + this.pulleyX + 0.03, BENCH + 0.07, this.Z); s.add(pulley);
-    const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.06, 6), this.steel()); hook.position.y = 0.03; this.hanger.add(hook);
-    const base = this.disc(0.02, 0.006, 0x6f7479); this.hanger.add(base); s.add(this.hanger);
-    this.string = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2efe6 })); s.add(this.string);
-    for (let i = 0; i < 15; i++) { const d = this.disc(0.018, 0.007); s.add(d); (i < 10 ? this.onTrolley : this.spares).push(d); }
-    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), this.mat(0x30343a, 0.4, 0.6)); clamp.position.set(1.79, BENCH + 0.0, this.Z); s.add(clamp);
-    this.lcd = this.display(1.05, -0.04, 'DATA LOGGER  a (m/s²)');
-    this.start();
-  }
-  protected view(portrait: boolean) { return { target: new THREE.Vector3(1.2, BENCH - 0.05, this.Z), dist: portrait ? 1.75 : 1.5, fov: portrait ? 62 : 46, lift: portrait ? 0.4 : 0.3 }; }
-  private trolleyX(now: number) {
-    const s = this.state!; const start = 0.15; const t = this.runT(now, 1.6); const m = this.last(() => true);
-    if (t === null || !m) return start;
-    const a = Math.max(0.05, Math.abs(m.trueValue)); const d = m.quantity.includes('pushed') ? start + Math.min(0.85, 0.5 * t) : start + Math.min(0.85, 0.5 * a * t * t);
-    return s.hooked || m.quantity.includes('pushed') ? d : start;
-  }
-  protected update(s: NState) {
-    const th = Math.asin(s.raiseMm / 1000 / this.L); this.runway.rotation.z = -th; this.runway.position.y = BENCH + 0.02 + s.raiseMm / 1000;
-    this.pack.scale.y = Math.max(1, s.raiseMm); this.pack.position.y = BENCH + s.raiseMm / 2000;
-    const a = this.last((m) => m.instrument === 'data logger'); this.writeLcd(this.lcd, a ? a.displayedValue.toFixed(3) : '- - -', a?.quantity.includes('pushed') ? 'pushed, no string' : `hanger ${hangerLabelG(s)} g`);
-    this.place(performance.now());
-  }
-  private place(now: number) {
-    const s = this.state!; const x = this.trolleyX(now); this.trolley.position.set(x, 0, 0); this.trolley.updateMatrixWorld(true);
-    const world = new THREE.Vector3(); this.trolley.getWorldPosition(world);
-    let k = 0;
-    const all = [...this.onTrolley, ...this.spares]; const trolleyDiscs: THREE.Mesh[] = [], hangerDiscs: THREE.Mesh[] = [], benchDiscs: THREE.Mesh[] = [];
-    s.where.forEach((w, i) => (w === 'trolley' ? trolleyDiscs : w === 'hanger' ? hangerDiscs : benchDiscs).push(all[i]));
-    trolleyDiscs.forEach((d, i) => d.position.set(world.x - 0.04 + (i % 2) * 0.08, world.y + 0.06 + Math.floor(i / 2) * 0.0075, this.Z - 0.0));
-    const drop = Math.max(0, x - 0.15); const hx = this.X0 + this.pulleyX + 0.052; this.hanger.position.set(hx, BENCH - 0.12 - (s.hooked ? drop : 0), this.Z);
-    hangerDiscs.forEach((d) => { d.position.set(hx, this.hanger.position.y + 0.008 + k * 0.0075, this.Z); k++; });
-    benchDiscs.forEach((d, i) => d.position.set(0.7 + (i % 3) * 0.05, BENCH + 0.004 + Math.floor(i / 3) * 0.0075, -0.1));
-    const top = new THREE.Vector3(this.X0 + this.pulleyX + 0.03, BENCH + 0.092, this.Z);
-    const pts = s.hooked ? [new THREE.Vector3(world.x + 0.08, world.y + 0.05, this.Z), top, new THREE.Vector3(hx, BENCH + 0.07, this.Z), new THREE.Vector3(hx, this.hanger.position.y + 0.06, this.Z)] : [new THREE.Vector3(hx, BENCH + 0.07, this.Z), new THREE.Vector3(hx, this.hanger.position.y + 0.06, this.Z)];
-    this.string.geometry.dispose(); this.string.geometry = new THREE.BufferGeometry().setFromPoints(pts);
-  }
-  protected animate(now: number) { if (!this.state) return false; this.place(now); return this.runT(now, 1.6) !== null; }
 }
 
 // PL-06: board, block with masses, newton meter on a string, electronic balance.
@@ -106,17 +47,27 @@ export class FrictionScene extends Apparatus<FState> {
   constructor(host: HTMLElement, lost: () => void) {
     super(host, lost, ['F = μk N', 'N = m g', 'μk = gradient']);
     const s = this.scene;
+    const a1 = this.count;
     const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.018, 0.16), this.mat(0xc9a777, 0.75)); board.position.set(-0.1, BENCH + 0.009, this.Z); s.add(board);
+    this.apparatus({ id: 'board', name: 'Wooden board', category: 'Surface', purpose: 'The surface the block slides on.', summary: () => 'Level on the bench.', parts: this.since(a1) });
+    const a2 = this.count;
     const wood = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.07), this.mat(0x8f6235, 0.8)); wood.position.y = 0.02; this.block.add(wood);
     const eye = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0015, 6, 12), this.steel()); eye.position.set(0.052, 0.02, 0); eye.rotation.y = Math.PI / 2; this.block.add(eye);
     s.add(this.block);
+    this.apparatus({ id: 'block', name: 'Wooden block', category: 'Apparatus', purpose: 'The block whose friction you measure.', summary: () => 'Pulled by the newton meter along the board.', parts: this.since(a2) });
+    const a3 = this.count;
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 16), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.7, roughness: 0.2, transparent: true, opacity: 0.6 })); tube.rotation.z = Math.PI / 2; this.meter.add(tube);
     const scale = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.003, 0.016), this.mat(0xf3f0e4, 0.6)); scale.position.y = 0.013; this.meter.add(scale);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0025, 8, 16), this.steel()); ring.position.x = 0.1; ring.rotation.y = Math.PI / 2; this.meter.add(ring); s.add(this.meter);
+    this.apparatus({ id: 'meter', name: 'Newton meter', category: 'Measuring', purpose: 'Shows the pulling force.', summary: () => 'Hooked to the block by a string.', parts: this.since(a3) });
     this.string = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2efe6 })); s.add(this.string);
+    const a4 = this.count;
     for (let i = 0; i < 7; i++) { const d = this.disc(0.02, 0.011); s.add(d); this.masses.push(d); }
+    this.apparatus({ id: 'masses', name: '100 g masses', category: 'Load', purpose: 'Adds to the weight pressing the block down.', summary: () => `${this.state?.onTop ?? 0} on the block.`, parts: this.since(a4) });
+    const a5 = this.count;
     const balance = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.16), this.mat(0xe7e9ea, 0.5)); balance.position.set(-0.48, BENCH + 0.0175, -0.06); s.add(balance);
     const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.004, 24), this.steel()); pan.position.set(-0.48, BENCH + 0.037, -0.07); s.add(pan);
+    this.apparatus({ id: 'balance', name: 'Electronic balance', category: 'Measuring', purpose: 'Weighs the block and masses.', summary: () => 'Its reading appears on the display behind it.', parts: this.since(a5) });
     this.bal = this.display(-0.25, -0.05, 'BALANCE  g'); this.meterLcd = this.display(0.12, -0.05, 'NEWTON METER  N');
     this.start();
   }
@@ -142,16 +93,24 @@ export class MomentumScene extends Apparatus<MState> {
   constructor(host: HTMLElement, lost: () => void) {
     super(host, lost, ['p = m v', 'mA u = (mA + mB) v', 'Ek = ½ m v²']);
     const s = this.scene;
+    const a1 = this.count;
     const track = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.06), this.mat(0xb7bec5, 0.3, 0.8)); track.position.set(-0.05, BENCH + 0.06, this.Z); s.add(track);
     for (const x of [-0.6, 0.5]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.1), this.mat(0x30343a, 0.5)); leg.position.set(x, BENCH + 0.02, this.Z); s.add(leg); }
+    this.apparatus({ id: 'track', name: 'Air track', category: 'Apparatus', purpose: 'A cushion of air lets the gliders move with very little friction.', summary: () => this.state?.air ? 'Air supply on.' : 'Air supply off.', parts: this.since(a1) });
+    const a2 = this.count;
     for (const x of [-0.18, 0.18]) { const gate = new THREE.Group(); for (const zz of [-0.05, 0.05]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.16, 0.015), this.mat(0x1d4f91, 0.5)); p.position.set(0, 0.08, zz); gate.add(p); }
       const top = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.015, 0.115), this.mat(0x1d4f91, 0.5)); top.position.y = 0.16; gate.add(top); gate.position.set(x, BENCH + 0.08, this.Z); s.add(gate); }
+    this.apparatus({ id: 'gates', name: 'Light gates', category: 'Timing', purpose: 'Time each glider card as it passes.', summary: () => 'Two gates above the track.', parts: this.since(a2) });
     const glider = (g: THREE.Group, color: number, card: boolean) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.075), this.mat(color, 0.4, 0.4)); g.add(b);
       const pad = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.025, 0.04), this.mat(0x2b2f33, 0.9)); pad.position.x = card ? 0.073 : -0.073; g.add(pad);
       if (card) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.002), this.mat(0x1b1b1b, 0.7)); c.position.y = 0.043; g.add(c); } s.add(g); };
+    const a3 = this.count;
     glider(this.A, 0x3b6fb6, true); glider(this.B, 0xd08a2a, false);
+    this.apparatus({ id: 'gliders', name: 'Gliders A and B', category: 'Apparatus', purpose: 'Glider A strikes glider B and they move off together.', summary: () => `Added masses: ${this.state?.addons.A ?? 0} on A, ${this.state?.addons.B ?? 0} on B.`, parts: this.since(a3) });
     for (let i = 0; i < 4; i++) { const a = this.disc(0.016, 0.009); a.rotation.x = Math.PI / 2; s.add(a); this.addA.push(a); const b = this.disc(0.016, 0.009); b.rotation.x = Math.PI / 2; s.add(b); this.addB.push(b); }
+    const a4 = this.count;
     this.blower = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.14), this.mat(0x55606a, 0.6)); this.blower.position.set(-0.75, BENCH + 0.06, -0.62); s.add(this.blower);
+    this.apparatus({ id: 'blower', name: 'Air supply', category: 'Apparatus', purpose: 'Feeds air to the track.', summary: () => this.state?.air ? 'Running.' : 'Off.', parts: this.since(a4) });
     this.lcd = this.display(0.25, -0.05, 'TIMER  ms', 0.22);
     this.start();
   }
@@ -181,16 +140,22 @@ export class EnergyScene extends Apparatus<EState> {
   constructor(host: HTMLElement, lost: () => void) {
     super(host, lost, ['Ep = m g h', 'Ek = ½ m v²', 'v = card length ÷ time']);
     const s = this.scene;
+    const a1 = this.count;
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.015, 0.12), this.mat(0xc9a777, 0.75)); board.position.set(-0.55, 0, 0); this.ramp.add(board);
     const line = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.0162, 0.12), this.mat(0xb3261e, 0.6)); line.position.set(-1.0, 0, 0); this.ramp.add(line);
     this.ramp.position.set(this.foot, BENCH + 0.0075, this.Z); s.add(this.ramp);
+    this.apparatus({ id: 'ramp', name: 'Ramp and trolley', category: 'Apparatus', purpose: 'The trolley rolls from the release line down to the gate.', summary: () => 'The red line marks where the trolley is released.', parts: this.since(a1) });
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.075), this.mat(0xc23a2b, 0.5)); body.position.y = 0.03; this.trolley.add(body);
     const card = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.002), this.mat(0x1b1b1b, 0.7)); card.position.y = 0.065; this.trolley.add(card);
     for (const [x, z] of [[-0.05, -0.04], [0.05, -0.04], [-0.05, 0.04], [0.05, 0.04]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.008, 16), this.mat(0x1b1b1b, 0.6)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.014, z); this.trolley.add(w); }
     this.ramp.add(this.trolley);
+    const a2 = this.count;
     const gate = new THREE.Group(); for (const zz of [-0.07, 0.07]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.12, 0.015), this.mat(0x1d4f91, 0.5)); p.position.set(0, 0.06, zz); gate.add(p); }
     const top = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.015, 0.155), this.mat(0x1d4f91, 0.5)); top.position.y = 0.12; gate.add(top); gate.position.set(this.foot - 0.05, BENCH, this.Z); s.add(gate);
+    this.apparatus({ id: 'gate', name: 'Light gate', category: 'Timing', purpose: 'Times the card on the trolley at the foot of the ramp.', summary: () => 'At the bottom of the ramp.', parts: this.since(a2) });
+    const a3 = this.count;
     for (let i = 0; i < 8; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.14), this.mat(i % 2 ? 0x7a5a3a : 0x8a6a44, 0.85)); s.add(b); this.blocks.push(b); }
+    this.apparatus({ id: 'blocks', name: 'Blocks', category: 'Support', purpose: 'Raise the top of the ramp to set the height.', summary: () => `${this.state?.blocks ?? 0} under the ramp.`, parts: this.since(a3) });
     this.rule = new THREE.Mesh(new THREE.BoxGeometry(0.028, 1, 0.004), this.mat(0xe4d3a2, 0.7)); s.add(this.rule);
     this.lcd = this.display(0.12, -0.04, 'TIMER  ms');
     this.start();
@@ -220,14 +185,20 @@ export class PowerScene extends Apparatus<WState> {
   constructor(host: HTMLElement, lost: () => void) {
     super(host, lost, ['W = m g h', 'P = W / t', 'P = gradient of W against t']);
     const s = this.scene;
+    const a1 = this.count;
     this.retortStand(this.X, this.top, this.Z);
     const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.07, 20), this.mat(0x3a3f44, 0.4, 0.6)); motor.rotation.x = Math.PI / 2; motor.position.set(this.X, this.top, this.Z); s.add(motor);
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 12), this.steel()); axle.rotation.x = Math.PI / 2; axle.position.set(this.X, this.top, this.Z + 0.055); s.add(axle);
+    this.apparatus({ id: 'motor', name: 'Motor and stand', category: 'Apparatus', purpose: 'Winds the thread to lift the load at a steady speed.', summary: () => 'Clamped at the top of the stand.', parts: this.since(a1) });
+    const a2 = this.count;
     const board = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.01), this.mat(0xf2efe6, 0.8)); board.position.set(this.X + 0.08, BENCH + 0.5, this.Z - 0.02); s.add(board);
     for (const y of [BENCH + 0.12, BENCH + 0.92]) { const tape = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.006, 0.012), this.mat(0xb3261e, 0.6)); tape.position.set(this.X + 0.08, y, this.Z - 0.014); s.add(tape); }
+    this.apparatus({ id: 'marks', name: 'Marked board', category: 'Measuring', purpose: 'Two tape marks a fixed distance apart, for timing the lift.', summary: () => 'Red tape marks behind the thread.', parts: this.since(a2) });
+    const a3 = this.count;
     const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.04, 6), this.steel()); hook.position.y = 0.02; this.load.add(hook);
     const base = this.disc(0.025, 0.008, 0x6f7479); this.load.add(base); s.add(this.load);
     for (let i = 0; i < 7; i++) { const d = this.disc(0.025, 0.012); s.add(d); this.pieces.push(d); }
+    this.apparatus({ id: 'load', name: 'Load', category: 'Load', purpose: 'The mass the motor lifts.', summary: () => `${this.state?.pieces ?? 0} slotted pieces on the hanger.`, parts: this.since(a3) });
     this.thread = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2efe6 })); s.add(this.thread);
     this.lcd = this.display(-0.15, -0.1, 'STOPWATCH  s');
     this.start();

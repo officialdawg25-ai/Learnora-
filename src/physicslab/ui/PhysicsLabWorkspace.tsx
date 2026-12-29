@@ -13,6 +13,7 @@ import { SkillsSummary } from './SkillsSummary';
 import { RealWorldNotice, SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
 import type { PendulumScene } from '../three/PendulumScene';
+import { emptyHud, StageHud, stageKeys, type HudState } from '../../science/stage/StageHud';
 import '../../chemlab/ui/chemlab.css';
 import './physicslab.css';
 
@@ -133,6 +134,7 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
   const [hints, setHints] = useState<Record<string, number>>(attempt.hints ?? {});
   const [saveFailed, setSaveFailed] = useState(false); const [loadError, setLoadError] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement>(null); const sceneRef = useRef<PendulumScene | null>(null);
+  const [stage, setStage] = useState<PendulumScene | null>(null); const [hud, setHud] = useState<HudState>(emptyHud);
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
     const keep = window.matchMedia?.('(max-width: 700px)').matches ? 1 : 3;
@@ -146,10 +148,12 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
     let alive = true; let scene: PendulumScene | null = null;
     import('../three/PendulumScene').then(({ PendulumScene }) => {
       if (!alive || !hostRef.current) return;
-      try { scene = new PendulumScene(hostRef.current, () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the action panel.')); sceneRef.current = scene; scene.setState(stateRef.current); }
+      try { scene = new PendulumScene(hostRef.current, () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the action panel.')); sceneRef.current = scene;
+        scene.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), run: () => {}, act: () => {}, say: () => {} });
+        setStage(scene); scene.setState(stateRef.current); }
       catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
-    return () => { alive = false; scene?.dispose(); sceneRef.current = null; };
+    return () => { alive = false; scene?.dispose(); sceneRef.current = null; setStage(null); setHud(emptyHud); };
   }, []);
   useEffect(() => { sceneRef.current?.setState(state); }, [state]);
 
@@ -195,8 +199,10 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
 
   return <div className="cl-lab pl-lab">
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open; the next step will try again.</p>}
-    <div className="cl-viewport" ref={hostRef}>
+    <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${PL01.title}: 3D laboratory. Arrow keys look around, plus and minus zoom, square brackets move between apparatus.` : undefined}
+      onKeyDown={stage ? (e) => { if (e.target === e.currentTarget) stageKeys(stage, e, hud.selected?.id ?? null); } : undefined}>
       {simple && <SimplifiedNotice />}
+      {stage && <StageHud stage={stage} hud={hud} onAct={() => {}} />}
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the experiment with the action panel.</p></div>}
       <div className="cl-topbar"><button className="cl-chip" onClick={onExit}><ArrowLeft size={14} /> Exit</button><span className="cl-exp-title">{PL01.title}</span></div>
       <div className="cl-aim" role="status"><b>Pendulum</b><span> · string about {state.stringM.toFixed(2)} m · {state.swinging ? `swinging, about ${amp.toFixed(0)}°` : state.angleDeg > 0 ? `held aside at about ${state.angleDeg.toFixed(0)}°` : 'hanging still'}</span></div>

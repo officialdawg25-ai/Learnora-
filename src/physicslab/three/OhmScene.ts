@@ -21,23 +21,29 @@ type Lcd = { tex: THREE.CanvasTexture; g: CanvasRenderingContext2D };
 export class OhmScene extends PhysicsRoomScene {
   private wires = new THREE.Group(); private lever: THREE.Mesh;
   private ammeterLcd: Lcd; private voltmeterLcd: Lcd; private panel: Lcd;
-  private wiring = '';
+  private wiring = ''; private on = false;
 
   constructor(host: HTMLElement, onContextLost: () => void) {
     super(host, onContextLost, ['V = I · R', 'R = gradient of V against I', 'P = V² / R']);
     const s = this.scene; s.add(this.wires);
+    const a1 = this.count;
     // Power supply with its front panel (dial setting and power light).
     const psu = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.18), this.mat(0xd9dcd6, 0.6)); psu.position.set(-0.45, BENCH + 0.06, -0.3); s.add(psu);
     this.panel = this.canvas(512, 256);
     const front = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.11), new THREE.MeshBasicMaterial({ map: this.panel.tex })); front.position.set(-0.45, BENCH + 0.065, -0.209); s.add(front);
+    this.apparatus({ id: 'supply', name: 'Power supply', category: 'Electrical', purpose: 'Provides an adjustable d.c. voltage.', summary: () => 'Its front panel shows the dial setting and whether it is on.', parts: this.since(a1) });
+    const a2 = this.count;
     // Switch: a base with a lever.
     const sw = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.015, 0.05), this.mat(0x2b2f33, 0.5)); sw.position.set(-0.205, BENCH + 0.0075, -0.24); s.add(sw);
     this.lever = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.004, 0.012), this.mat(0xb8bec4, 0.3, 0.8)); this.lever.position.set(-0.205, BENCH + 0.02, -0.24); s.add(this.lever);
+    this.apparatus({ id: 'switch', name: 'Switch', category: 'Electrical', purpose: 'Opens and closes the circuit.', summary: () => this.on ? 'Closed.' : 'Open.', parts: this.since(a2) });
+    const a3 = this.count;
     // Component board with the resistor and its colour bands.
     const board = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.01, 0.09), this.mat(0xe8dfc8, 0.8)); board.position.set(0.04, BENCH + 0.005, -0.3); s.add(board);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 16), this.mat(0xd7c39a, 0.6)); body.rotation.z = Math.PI / 2; body.position.set(0.04, BENCH + 0.018, -0.3); s.add(body);
     [0x6b3e1f, 0x111111, 0x6b3e1f, 0xc8a23c].forEach((c, i) => { const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0063, 0.0063, 0.003, 16), this.mat(c, 0.5, i === 3 ? 0.7 : 0)); band.rotation.z = Math.PI / 2; band.position.set(0.029 + i * 0.006 + (i === 3 ? 0.004 : 0), BENCH + 0.018, -0.3); s.add(band); });
     const lead = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.12, 6), this.steel()); lead.rotation.z = Math.PI / 2; lead.position.set(0.04, BENCH + 0.018, -0.3); s.add(lead);
+    this.apparatus({ id: 'resistor', name: 'Resistor', category: 'Component', purpose: 'The component under test. Its colour bands give its marked value.', summary: () => 'Mounted on a small board.', parts: this.since(a3) });
     // Terminal posts.
     for (const [k, v] of Object.entries(P)) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.012, 12), this.mat(k === 'pPlus' ? 0xb3261e : k === 'pMinus' ? 0x1b1b1b : 0x9a8a5a, 0.4, 0.6)); post.position.copy(v).add(new THREE.Vector3(0, -0.006, 0)); s.add(post); }
     // Two yellow multimeters with LCDs.
@@ -48,7 +54,9 @@ export class OhmScene extends PhysicsRoomScene {
       const t = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.015), new THREE.MeshBasicMaterial({ map: tag.tex })); t.rotation.x = -Math.PI / 2; t.position.set(0, 0.0128, 0.02); g.add(t);
       g.position.set(x, BENCH + 0.0125, z); s.add(g); return lcd;
     };
+    const a4 = this.count;
     this.ammeterLcd = meter(0.31, -0.44, 'AMMETER mA'); this.voltmeterLcd = meter(0.04, -0.02, 'VOLTMETER V');
+    this.apparatus({ id: 'meters', name: 'Ammeter and voltmeter', category: 'Measuring', purpose: 'The ammeter measures current; the voltmeter measures voltage.', summary: () => 'Two multimeters. Read their displays.', parts: this.since(a4) });
     this.start();
   }
 
@@ -57,14 +65,14 @@ export class OhmScene extends PhysicsRoomScene {
   setState(s: OState) {
     const key = `${s.ammeter}|${s.voltmeter}`;
     if (key !== this.wiring) { this.wiring = key; this.drawWires(s.ammeter, s.voltmeter); }
-    this.lever.rotation.y = s.on ? 0 : 0.5;
+    this.lever.rotation.y = s.on ? 0 : 0.5; this.on = s.on;
     const d = meterDisplays(s);
     this.lcd(this.ammeterLcd, d.mA === null ? '- - -' : d.mA.toFixed(1));
     this.lcd(this.voltmeterLcd, d.V === null ? '- - -' : d.V.toFixed(2));
     const g = this.panel.g; g.fillStyle = '#2b2f33'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#e8ecef'; g.font = 'bold 30px Arial'; g.fillText('DC POWER SUPPLY 0–12 V', 24, 48);
     g.fillStyle = '#10161a'; g.fillRect(24, 74, 250, 110); g.fillStyle = '#ff8a3d'; g.font = 'bold 76px "Courier New", monospace'; g.fillText(s.dialV.toFixed(1), 40, 158); g.fillStyle = '#e8ecef'; g.font = 'bold 30px Arial'; g.fillText('V (dial)', 290, 150);
     g.fillStyle = s.on ? '#3ddc5a' : '#3a3f44'; g.beginPath(); g.arc(440, 130, 24, 0, Math.PI * 2); g.fill();
-    this.panel.tex.needsUpdate = true; this.wake();
+    this.panel.tex.needsUpdate = true; this.refreshSelection(); this.wake();
   }
 
   private lcd(l: Lcd, text: string) {

@@ -19,8 +19,13 @@ export class HookeScene extends PhysicsRoomScene {
   constructor(host: HTMLElement, onContextLost: () => void) {
     super(host, onContextLost, ['F = k · x', 'x = reading − no-load reading', 'k = gradient of F against x']);
     const s = this.scene; const steel = this.steel();
+    const a1 = this.count;
     this.retortStand(CLAMP.x, CLAMP.y, CLAMP.z);
+    this.apparatus({ id: 'stand', name: 'Retort stand and clamp', category: 'Support', purpose: 'Holds the top of the spring still.', summary: () => 'The spring hangs from the clamp.', parts: this.since(a1) });
+    const a2 = this.count;
     this.metreRule(RULE_X, CLAMP.y, CLAMP.z - 0.01);
+    this.apparatus({ id: 'rule', name: 'Metre rule', category: 'Measuring', purpose: 'The pointer is read against it.', summary: () => 'Fixed vertically beside the spring.', parts: this.since(a2) });
+    const a3 = this.count;
     // Spring: a helix of unit length, scaled to the current length (top fixed at the clamp).
     const turns = 28, r = 0.011;
     const helix = new THREE.CatmullRomCurve3(Array.from({ length: turns * 12 + 1 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * r, -i / (turns * 12), Math.sin(a) * r); }));
@@ -30,6 +35,8 @@ export class HookeScene extends PhysicsRoomScene {
     s.add(this.carrier);
     const pointer = new THREE.Mesh(new THREE.BoxGeometry(RULE_X - 0.012, 0.0025, 0.003), this.mat(0xb3261e, 0.5)); pointer.position.x = (RULE_X - 0.012) / 2; this.carrier.add(pointer);
     const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.03, 6), steel); hook.position.y = -0.015; this.carrier.add(hook);
+    this.apparatus({ id: 'spring', name: 'Spring and pointer', category: 'Apparatus', purpose: 'Stretches under load. The pointer marks the position you read.', summary: () => this.state?.settled ? 'At rest.' : 'Still bouncing.', parts: this.since(a3) });
+    const a4 = this.count;
     // Mass hanger: a stem with a base disc; slotted masses stack on the base.
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.11, 8), steel); stem.position.y = -0.055; this.hanger.add(stem);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.004, 24), this.mat(0x3b4148, 0.4, 0.6)); base.position.y = -0.11; this.hanger.add(base);
@@ -39,6 +46,7 @@ export class HookeScene extends PhysicsRoomScene {
       const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, DISC_H * 0.86, 24), i % 2 ? discMat : discMat2); sp.position.set(0.26, BENCH + DISC_H / 2 + i * DISC_H, -0.2); s.add(sp); this.spares.push(sp);
     }
     s.add(this.hanger);
+    this.apparatus({ id: 'masses', name: 'Mass hanger and slotted masses', category: 'Load', purpose: 'Adds a known load: 50 g per piece.', summary: () => this.state?.hanger ? `On the spring, with ${this.state.slots} slotted mass${this.state.slots === 1 ? '' : 'es'}. Spares wait on the bench.` : 'On the bench, not yet hung.', parts: this.since(a4) });
     this.start();
   }
 
@@ -49,7 +57,7 @@ export class HookeScene extends PhysicsRoomScene {
     this.state = s; if (changed && !s.settled) this.bounceStart = performance.now();
     this.discs.forEach((d, i) => { d.visible = s.hanger && i < s.slots; });
     this.spares.forEach((d, i) => { d.visible = i < MAX_SLOTS - s.slots; });
-    this.place(0); this.wake();
+    this.place(0); this.refreshSelection(); this.wake();
   }
 
   /** Put the spring, pointer and hanger at the engine's pointer position plus a visual bounce offset. */
