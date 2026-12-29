@@ -80,5 +80,5 @@ export const NEWTON: LinearExperiment<NState, NAction> = {
     { id: 'first', title: 'Hook the string, move one mass to the hanger and release', hints: ['Now apply a force.', 'The hanger alone pulls with 20 g.', 'Hook the string, then release the trolley.', 'Choose “Hook the string…”, then “Release the trolley…”, then record.'], done: (s) => points(s).length >= 1 },
     { id: 'repeat', title: 'Move masses from the trolley to the hanger, one at a time, at least five forces', hints: ['Keep the total mass the same.', 'Take masses from the trolley, not from the bench.', 'After each move, release and record.', 'Use “Move a 20 g mass from the trolley to the hanger”, release, record. Repeat to at least 140 g.'], done: (s) => { const F = points(s).map((r) => r.F!); return F.length >= 5 && Math.max(...F) - Math.min(...F) >= 1; } },
   ],
-  loadScene: () => import('../three/MechanicsScenes').then((m) => m.NewtonScene),
+  loadScene: () => import('../three/NewtonStage').then((m) => m.NewtonStage),
 };

@@ -115,7 +115,7 @@ jobs:
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "SUPABASE_ACCESS_TOKEN not set: skipping deployment."; exit 0; fi
           node scripts/chemlab/sync-shared.mjs --check
-          for f in chemlab-attempt learnora-ai; do supabase functions deploy "$f" --project-ref gkloowmlfxfrwcxggnzl; done
+          for f in chemlab-attempt learnora-ai; do supabase functions deploy "$f" --project-ref gkloowmlfxfrwcxggnzl --use-api --yes; done  # --yes: the CLI now asks before a hosted change, and CI cannot answer
   android:
     runs-on: ubuntu-latest
     permissions:

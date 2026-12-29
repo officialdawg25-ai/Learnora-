@@ -58,6 +58,11 @@ Everything below was produced by commands run in this session. Nothing was measu
   - The Gemini key is sent in the URL.
   - These need a deploy, which needs approval.
 - **Accessibility, design sign-off:** muted-text contrast of 1.97–3.04:1 (needs 4.5:1) and about 250 font sizes under 12 px.
+  *Update 29 December 2026:* all 316 declared sizes under 12 px raised to 12 px, and the six low-contrast greys replaced
+  by `#5a6770` (5.2:1 or more on every portal background). axe `color-contrast` found 0 failures, and no visible text
+  measured under 12 px, on the landing page and 11 learner views (measured with mocked data, so screens that only show
+  with real data, and the parent, educator, institution and admin portals, were not measured). The design still needs
+  a person's sign-off.
 - **Auth setting:** turn on leaked-password protection.
 
 ## Rollback

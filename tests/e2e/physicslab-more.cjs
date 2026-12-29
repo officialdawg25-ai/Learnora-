@@ -73,7 +73,11 @@ const FLOWS = {
   for (const phone of process.env.E2E_PHONE === '1' ? [true] : process.env.E2E_PHONE === 'both' ? [false, true] : [false]) {
     for (const [id, flow] of Object.entries(FLOWS)) {
       if (only.length && !only.includes(id)) continue;
-      const tag = `${phone ? 'phone' : 'desktop'} ${id}`; const h = await open(b, phone);
+      const tag = `${phone ? 'phone' : 'desktop'} ${id}`;
+      // PL-05 runs on the 3D stage, which shows a reading only when its animated run reaches the second
+      // gate. With reduced motion it shows each reading at once, so these data-flow checks need not wait
+      // for runs (physicslab-stage.cjs covers the animated runs). The other practicals run as before.
+      const h = await open(b, phone, 'PhysicsLab', id === 'PL-05' ? { reducedMotion: 'reduce' } : {});
       await enter(h, flow.card);
       expect(`${tag}: 3D apparatus rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
       let value;

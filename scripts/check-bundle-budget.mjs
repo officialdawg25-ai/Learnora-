@@ -13,7 +13,7 @@ const BUDGET = {
   exceptions: {
     LiveClassroom: 180 * KB, // LiveKit SDK, loaded only when joining a live class
     LabScene: 145 * KB,      // three.js renderer for ChemLab, loaded only on entering the 3D lab (132.2 kB on 21 Dec 2026)
-    three3d: 130 * KB,       // three.js itself, shared by the ChemLab and PhysicsLab rooms; loaded only on entering a 3D lab (26 Dec 2026)
+    three3d: 140 * KB,       // three.js itself, shared by the ChemLab and PhysicsLab rooms; loaded only on entering a 3D lab (125.5 kB on 26 Dec 2026; 134 kB on 27 Dec 2026 with the stage's extruded, lathe, tube and clear-coat geometry and materials)
   },
 };
 

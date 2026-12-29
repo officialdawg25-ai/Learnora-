@@ -9,9 +9,14 @@ const UID = '11111111-1111-4111-8111-111111111111';
 const session = { access_token: 'x.' + Buffer.from(JSON.stringify({ sub: UID, exp: 4102444800, role: 'authenticated' })).toString('base64url') + '.y', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'r', user: { id: UID, email: 'learner@test.invalid', user_metadata: { display_name: 'Test Learner', onboarding: { version: 1, completed_at: '2026-01-01T00:00:00Z' } }, app_metadata: {}, aud: 'authenticated', created_at: '2026-01-01T00:00:00Z' } };
 const fit = (pts) => pts.reduce((a, p) => a + p.x * p.y, 0) / pts.reduce((a, p) => a + p.x * p.x, 0);
 
-async function open(b, phone, nav = 'PhysicsLab') {
-  const ctx = await b.newContext(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } });
-  const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('dialog', (d) => d.accept());
+async function open(b, phone, nav = 'PhysicsLab', extra = {}) {
+  const ctx = await b.newContext({ ...(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } }), ...extra });
+  const p = await ctx.newPage(); const errors = [];
+  // E2E_SLOW_FRAMES=800 makes every animation frame take about that many milliseconds, to reproduce
+  // slow software rendering on CI.
+  if (process.env.E2E_SLOW_FRAMES) await p.addInitScript((ms) => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf((t) => { const end = performance.now() + ms; while (performance.now() < end); cb(t); }); }, Number(process.env.E2E_SLOW_FRAMES));
+  // E2E_CPU=4 slows the page's CPU fourfold, to reproduce slower CI runners locally.
+  if (process.env.E2E_CPU) { const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.E2E_CPU) }); } p.on('pageerror', (e) => errors.push(e.message)); p.on('dialog', (d) => d.accept());
   await p.addInitScript(([s]) => { localStorage.setItem('sb-e2etest-auth-token', JSON.stringify(s)); sessionStorage.setItem('learnora-intro-seen', '1'); }, [session]);
   await p.route('**/*.supabase.co/**', async (route) => {
     const path = new URL(route.request().url()).pathname;

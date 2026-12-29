@@ -3,10 +3,10 @@
 .pl-lab .cl-tabs button.active { border-bottom-color: #14524f; color: #14524f; }
 .pl-table { width: 100%; border-collapse: collapse; font: 13px Arial, Helvetica, sans-serif; margin: 8px 0; }
 .pl-table th, .pl-table td { border-bottom: 1px solid #dfe3e6; padding: 6px 4px; text-align: left; vertical-align: top; }
-.pl-table th small { display: block; font-weight: 400; color: #5a6470; font-size: 11px; }
+.pl-table th small { display: block; font-weight: 400; color: #5a6470; font-size: 12px; }
 .pl-entry { display: flex; gap: 4px; align-items: center; margin-top: 2px; }
 .pl-entry input { width: 4.6em; padding: 4px; font: inherit; border: 1px solid #b8c0c8; border-radius: 4px; }
-.pl-corrected::after { content: ' (corrected)'; font-weight: 400; color: #5a6470; font-size: 11px; }
+.pl-corrected::after { content: ' (corrected)'; font-weight: 400; color: #5a6470; font-size: 12px; }
 .pl-sub { font-size: 14px; margin: 12px 0 4px; }
 .pl-readings, .pl-rubric { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 .cl-report .ok { color: #1d6b3a; } .cl-report .warn { color: #8a4b12; }
