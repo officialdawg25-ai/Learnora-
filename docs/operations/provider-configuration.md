@@ -16,7 +16,7 @@ Configure secrets through the Supabase project secret manager. Do not commit val
 - `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_API_TOKEN`: required for `workers_ai`. The token needs only the "Workers AI: Read" permission.
 - `LEARNORA_AI_MODEL`: optional; for `workers_ai` it defaults to `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
 - `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` as appropriate
-- `LEARNORA_AI_DAILY_TOKEN_LIMIT`: optional; the most input and output tokens all learners together may use in a day (UTC). At the limit the AI pauses until tomorrow and nobody's allowance is used. Needs migration `20261228170000`. Not set means no platform-wide limit.
+- `LEARNORA_AI_DAILY_TOKEN_LIMIT`: optional; the most input and output tokens all learners together may use in a day (UTC). At the limit the AI pauses until tomorrow and nobody's allowance is used. Needs migration `20261229042728`. Not set means no platform-wide limit.
 - `LEARNORA_AI_FALLBACK_PROVIDER` and `LEARNORA_AI_FALLBACK_MODEL`: optional second provider, tried when the first fails or says nothing. Its key must be set too. Learners' questions then go to a second company, so complete the privacy review first.
 - `LEARNORA_AI_BASE_URL`: optional OpenAI-compatible API base URL; defaults to OpenAI's API.
 - `LEARNORA_CHILD_AI_CONSENT_VERSION`: exact, legally approved consent version required before an under-18 or unknown-age account can use Learnora Tutor. Leave unset until South African legal/safeguarding review is complete. When set, the learner must also have an active guardian relationship with the same consent version and the `ai_tutor` consent scope.

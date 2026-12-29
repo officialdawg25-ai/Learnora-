@@ -5,7 +5,7 @@
 The app calls the new functions, so **the database goes first**. If the app goes live first, assessments cannot be submitted.
 
 1. Confirm that a recent Supabase backup exists.
-2. Apply `20261228150000`, `20261228160000` and `20261228170000`. The app that is live now keeps working with them.
+2. Apply `20261229042628`, `20261229042718` and `20261229042728`. The app that is live now keeps working with them.
 3. Sign in as a test learner and submit an assessment with the live app.
 4. Merge to `main`. This puts the website live and, if its secret is set, deploys `learnora-ai`. The Android app shows the website, so it needs no new version.
 5. Submit an assessment, then another with the connection off, and reconnect. Each must appear once.

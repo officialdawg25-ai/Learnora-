@@ -1,4 +1,4 @@
--- Puts back every function and access rule that 20261228150000, 20261228160000 and 20261228170000 changed.
+-- Puts back every function and access rule that 20261229042628, 20261229042718 and 20261229042728 changed.
 -- Put the previous version of the app live first: the new app calls functions that this removes.
 -- No learner data is removed: the two attempt columns, the daily AI totals and all indexes stay.
 -- Generated from the schema as it was before those updates, and tested on a local copy.
