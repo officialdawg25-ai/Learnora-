@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0 # pinned: "latest" asks the GitHub API, whose rate limit failed the deploy on 29 Dec
       - name: Deploy chemlab-attempt and learnora-ai
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "SUPABASE_ACCESS_TOKEN not set: skipping deployment."; exit 0; fi
