@@ -92,32 +92,39 @@ function Simulator({ supabase, sim, terms, onNotice, onClose, onUpdate }: { supa
     try { return { ...sim.answers, ...JSON.parse(localStorage.getItem(localKey(sim.simulation_id)) || '{}') } } catch { return sim.answers }
   })
   const [now, setNow] = useState(Date.now()), [saving, setSaving] = useState(''), [submitting, setSubmitting] = useState(false), [online, setOnline] = useState(navigator.onLine)
-  const dirty = useRef(false), submittedRef = useRef(false)
+  const dirty = useRef(false), answersRef = useRef(answers), submittedRef = useRef(false)
   const open = sim.status === 'in_progress'
   const remaining = sim.deadline_at ? new Date(sim.deadline_at).getTime() - (now + offset) : null
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); const on = () => setOnline(true), off = () => setOnline(false)
     window.addEventListener('online', on); window.addEventListener('offline', off)
     return () => { clearInterval(t); window.removeEventListener('online', on); window.removeEventListener('offline', off) } }, [])
-  useEffect(() => { if (!open) return; const t = setInterval(() => void save(), 20000); return () => clearInterval(t) }, [open, answers])
+  // Every 20 seconds, and at once when the learner leaves the screen or reconnects. The timer never restarts while they type.
+  useEffect(() => {
+    if (!open) return
+    const now = () => void save(), hide = () => { if (document.visibilityState === 'hidden') now() }
+    const t = setInterval(now, 20000)
+    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', now); window.addEventListener('online', now)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', now); window.removeEventListener('online', now) }
+  }, [open])
   useEffect(() => { if (open && remaining !== null && remaining <= 0 && !submittedRef.current) void submit(true) }, [remaining, open])
 
   function setAnswer(id: string, v: string | number) {
-    const next = { ...answers, [id]: v }; setAnswers(next); dirty.current = true
-    localStorage.setItem(localKey(sim.simulation_id), JSON.stringify(next))
+    const next = { ...answers, [id]: v }; setAnswers(next); answersRef.current = next; dirty.current = true
+    try { localStorage.setItem(localKey(sim.simulation_id), JSON.stringify(next)) } catch { void save() }   // no room on the device: the server copy is the only one
   }
   async function save() {
-    if (!dirty.current || !navigator.onLine) return
-    setSaving('Saving…')
-    const { error } = await supabase.rpc('exam_save', { p_sim: sim.simulation_id, p_answers: answers })
-    if (error) { setSaving(''); onNotice(error.message); return }
-    dirty.current = false; setSaving('Saved')
+    if (!dirty.current || !navigator.onLine || submittedRef.current) return
+    dirty.current = false; setSaving('Saving…')
+    const { error } = await supabase.rpc('exam_save', { p_sim: sim.simulation_id, p_answers: answersRef.current })
+    if (error) { dirty.current = true; setSaving(''); onNotice(error.message); return }
+    setSaving('Saved')
   }
   async function submit(auto = false) {
     if (!auto && !window.confirm('Submit this paper for marking? You cannot change answers afterwards.')) return
     if (!navigator.onLine) { onNotice('You are offline. Your answers are kept on this device; submit when you reconnect.'); return }
     submittedRef.current = true; setSubmitting(true)
-    const { data, error } = await supabase.rpc('exam_submit', { p_sim: sim.simulation_id, p_answers: answers })
+    const { data, error } = await supabase.rpc('exam_submit', { p_sim: sim.simulation_id, p_answers: answersRef.current })
     if (error) { setSubmitting(false); submittedRef.current = false; onNotice(error.message); return }
     localStorage.removeItem(localKey(sim.simulation_id))
     await supabase.functions.invoke('learnora-examiner', { body: { simulation_id: sim.simulation_id } }).catch(() => null)

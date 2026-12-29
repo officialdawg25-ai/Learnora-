@@ -5,7 +5,12 @@ const LiveClassroom=lazy(()=>import('../live/LiveClassroom'))
 type SessionRow={id:string;title:string;description:string|null;scheduled_start:string;scheduled_end:string;status:string;meeting_url:string|null;provider?:string;class_id:string;course_id:string|null;institution_classes?:{name:string;grade_or_level:string|null}|null}
 export default function LiveClassesWorkspace({userId,onNotice}:{userId:string;onNotice:(s:string)=>void}){
  const [rows,setRows]=useState<SessionRow[]>([]),[loading,setLoading]=useState(true),[joined,setJoined]=useState<SessionRow|null>(null)
- async function load(){if(!supabase||!userId){setLoading(false);return}setLoading(true);const {data,error}=await supabase.from('live_class_sessions').select('id,title,description,scheduled_start,scheduled_end,status,meeting_url,provider,class_id,course_id,institution_classes(name,grade_or_level)').order('scheduled_start',{ascending:true}).limit(50);if(error)onNotice('Live classes could not be loaded: '+error.message);else setRows((data??[]) as unknown as SessionRow[]);setLoading(false)}
+ async function load(){if(!supabase||!userId){setLoading(false);return}setLoading(true);
+  // The next 50 and the last 30. One oldest-first list would fill up with old classes and hide the coming ones.
+  const now=new Date().toISOString(),sessions=()=>supabase!.from('live_class_sessions').select('id,title,description,scheduled_start,scheduled_end,status,meeting_url,provider,class_id,course_id,institution_classes(name,grade_or_level)')
+  const [next,past]=await Promise.all([sessions().gte('scheduled_end',now).order('scheduled_start').limit(50),sessions().lt('scheduled_end',now).order('scheduled_start',{ascending:false}).limit(30)])
+  const error=next.error??past.error
+  if(error)onNotice('Live classes could not be loaded: '+error.message);else setRows([...(next.data??[]),...(past.data??[])] as unknown as SessionRow[]);setLoading(false)}
  useEffect(()=>{void load()},[userId])
  if(joined)return <Suspense fallback={<p className="discover-empty">Opening the classroom…</p>}><LiveClassroom sessionId={joined.id} title={joined.title} onLeave={()=>{setJoined(null);void load()}}/></Suspense>
  const now=Date.now(),upcoming=rows.filter(x=>new Date(x.scheduled_end).getTime()>=now&&x.status!=='cancelled'&&x.status!=='completed'),past=rows.filter(x=>new Date(x.scheduled_end).getTime()<now||['completed','cancelled'].includes(x.status))

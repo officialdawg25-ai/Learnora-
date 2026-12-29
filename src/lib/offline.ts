@@ -1,7 +1,8 @@
 // Offline layer: an IndexedDB store on the device for
 //   * course packs (course, modules, lessons and progress) saved for offline reading,
 //   * cached Memory Forge reviews (questions only, never answer keys),
-//   * a queue of learner events made offline (lesson progress, practice answers).
+//   * answers to an assessment in progress, and
+//   * a queue of learner events made offline (lesson progress, practice answers, finished assessments).
 // Queued events carry a UUID made on the device. sync_submit applies each one
 // once, so sending the queue again after a dropped connection is safe.
 // Nothing is marked on the device: answers are marked by the server on sync.
@@ -9,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 const DB = 'learnora-offline', VERSION = 1
 type Store = 'kv' | 'queue' | 'packs'
-export type QueuedEvent = { id: string; user: string; type: 'lesson_progress' | 'practice_answer'; occurred_at: string; payload: Record<string, unknown>; attempts: number; last_error?: string }
+export type QueuedEvent = { id: string; user: string; type: 'lesson_progress' | 'practice_answer' | 'assessment_submission'; occurred_at: string; payload: Record<string, unknown>; attempts: number; last_error?: string }
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -43,7 +44,7 @@ const put = (store: Store, value: unknown, key?: string) => tx<void>(store, 'rea
 const del = (store: Store, key: string) => tx<void>(store, 'readwrite', s => s.delete(key))
 const all = <T>(store: Store) => tx<T[]>(store, 'readonly', s => s.getAll()).catch(() => [] as T[])
 
-function uuid() {
+export function uuid() {
   const c = globalThis.crypto as Crypto & { randomUUID?: () => string }
   if (c?.randomUUID) return c.randomUUID()
   const b = new Uint8Array(16); c.getRandomValues(b); b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80
@@ -74,9 +75,29 @@ export const readCoursePack = (user: string, courseId: string) => get<CoursePack
 export const removeCoursePack = (user: string, courseId: string) => del('packs', `${user}:${courseId}`)
 export async function listCoursePacks(user: string) { return (await all<CoursePack>('packs')).filter(p => p.user === user) }
 
+// ---- Assessment in progress ------------------------------------------------------
+// Kept on the device from the first answer until the server confirms the submission. submission_id goes with every try, so the
+// server records the work once however often it is sent. A finished assessment waiting to be sent also has an event in the queue.
+export type AssessmentDraft = { user: string; assessment_id: string; submission_id: string; answers: Record<string, string>; saved_at: string; error?: string }
+const draftKey = (user: string, assessment: string) => `draft:${user}:${assessment}`
+export const readDraft = (user: string, assessment: string) => get<AssessmentDraft>('kv', draftKey(user, assessment))
+export const saveDraft = (d: Omit<AssessmentDraft, 'saved_at'>) => put('kv', { ...d, saved_at: new Date().toISOString() }, draftKey(d.user, d.assessment_id))
+export const removeDraft = (user: string, assessment: string) => del('kv', draftKey(user, assessment))
+/** Is a finished submission for this assessment still waiting to be sent? */
+export const submissionQueued = async (user: string, assessment: string) =>
+  (await pendingEvents(user)).some(e => e.type === 'assessment_submission' && e.payload.assessment_id === assessment)
+/** After the server's answer to a queued submission: accepted work is cleared, refused work stays with the reason. */
+async function settleDraft(e: QueuedEvent, error?: string) {
+  const d = await readDraft(e.user, String(e.payload.assessment_id))
+  if (!d || d.submission_id !== e.payload.submission_id) return
+  if (error === undefined) await removeDraft(e.user, d.assessment_id)
+  else await saveDraft({ ...d, error })
+}
+
 // ---- Event queue ---------------------------------------------------------------
-export async function queueEvent(user: string, type: QueuedEvent['type'], payload: Record<string, unknown>) {
-  const e: QueuedEvent = { id: uuid(), user, type, occurred_at: new Date().toISOString(), payload, attempts: 0 }
+/** `id` lets an answer that may already have reached the server be queued under the same id, so it counts once. */
+export async function queueEvent(user: string, type: QueuedEvent['type'], payload: Record<string, unknown>, id: string = uuid()) {
+  const e: QueuedEvent = { id, user, type, occurred_at: new Date().toISOString(), payload, attempts: 0 }
   await put('queue', e)
   window.dispatchEvent(new CustomEvent('learnora:queue-changed'))
   return e
@@ -89,6 +110,18 @@ export function isNetworkFailure(error: { message?: string; status?: number } | 
 }
 export async function pendingEvents(user: string) { return (await all<QueuedEvent>('queue')).filter(e => e.user === user) }
 
+// The server takes at most 200 events and 256 KB at a time. Long written answers reach the size limit first.
+const BATCH_EVENTS = 100, BATCH_BYTES = 200_000
+export function batches(events: QueuedEvent[]) {
+  const out: QueuedEvent[][] = []
+  let bytes = 0
+  for (const e of events) {
+    const size = new Blob([JSON.stringify(e)]).size
+    if (!out.length || out[out.length - 1].length >= BATCH_EVENTS || bytes + size > BATCH_BYTES) { out.push([]); bytes = 0 }
+    out[out.length - 1].push(e); bytes += size
+  }
+  return out
+}
 let flushing = false
 // Sends queued events in batches. Applied, duplicate and rejected events leave
 // the queue; a rejected one is kept in a small log so the learner can see why;
@@ -99,16 +132,19 @@ export async function flushQueue(supabase: SupabaseClient, user: string) {
   let sent = 0, rejected = 0
   try {
     const events = (await pendingEvents(user)).sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
-    for (let i = 0; i < events.length; i += 100) {
-      const batch = events.slice(i, i + 100)
+    for (const batch of batches(events)) {
       const { data, error } = await supabase.rpc('sync_submit', { p_device_id: deviceId(), p_events: batch.map(e => ({ id: e.id, type: e.type, occurred_at: e.occurred_at, payload: e.payload })) })
       if (error) { for (const e of batch) await put('queue', { ...e, attempts: e.attempts + 1, last_error: error.message }); break }
-      const results = ((data as any)?.results ?? []) as { id: string; status: string; result?: any }[]
+      const results = ((data as any)?.results ?? []) as { id: string; status: string; original_status?: string; result?: any }[]
       for (const r of results) {
         // 'retry': a transient database error; nothing was recorded, so keep the event for the next flush.
         if (r.status === 'retry') { const e = batch.find(b => b.id === r.id); if (e) await put('queue', { ...e, attempts: e.attempts + 1, last_error: 'Temporary server error' }); continue }
+        const event = batch.find(b => b.id === r.id)
+        const refused = r.status === 'rejected' || (r.status === 'duplicate' && r.original_status === 'rejected')
+        // The learner's work leaves the queue only after its draft says what happened to it.
+        if (event?.type === 'assessment_submission') await settleDraft(event, refused ? r.result?.error ?? 'Rejected' : undefined)
         await del('queue', r.id)
-        if (r.status === 'rejected') { rejected++; await logRejected(user, r.id, r.result?.error ?? 'Rejected') } else sent++
+        if (refused) { rejected++; await logRejected(user, r.id, r.result?.error ?? 'Rejected') } else sent++
       }
     }
   } finally { flushing = false; window.dispatchEvent(new CustomEvent('learnora:queue-changed')) }
