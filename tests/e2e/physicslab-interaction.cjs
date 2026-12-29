@@ -10,7 +10,8 @@ const LABS = [['PL-01', /simple pendulum/], ['PL-02', /Hooke’s law/], ['PL-03'
   for (const phone of [false, true]) {
     for (const [id, card] of phone ? LABS.filter(([i]) => ['PL-01', 'PL-07'].includes(i)) : LABS) {
       const tag = `${phone ? 'phone' : 'desktop'} ${id}`;
-      const h = await open(b, phone); await h.p.evaluate(() => { window.__LEARNORA_E2E__ = true; });
+      // PL-01 keeps the gliding camera; the others use reduced motion (the camera jumps), which is far quicker in software WebGL.
+      const h = await open(b, phone, 'PhysicsLab', id === 'PL-01' ? {} : { reducedMotion: 'reduce' }); await h.p.evaluate(() => { window.__LEARNORA_E2E__ = true; });
       await enter(h, card);
       const view = h.p.locator('.cl-viewport');
       if (!(await view.locator('canvas').count())) { expect(`${tag}: 3D view or honest fallback`, (await h.p.locator('.cl-fallback').count()) > 0); await h.ctx.close(); continue; }
