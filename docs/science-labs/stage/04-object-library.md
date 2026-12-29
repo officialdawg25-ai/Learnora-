@@ -41,7 +41,11 @@ depend on them; they were rebuilt in place rather than duplicated into the stage
 | Retort stand, boss and clamp | Enamelled cast base with rounded edges, boss, feet and a domed rod; boss head with two thumb screws, two-prong jaw with cork pads. | Inspect view |
 | Hotplate | Rounded moulded chassis, recessed control strip, rubber feet, brushed aluminium plate with a rim; the dial pointer turns with the dial. The plate glow still shows the heater setting from the engine, never a temperature. | Inspect view; heating e2e |
 
-Not changed yet: thermometer, gas syringe, Boyle apparatus, balance, pH meter, electrodes, and the hands.
+| Gas syringe 100 mL | Barrel end flange and nozzle, printed 0–100 mL scale whose marks line up with the plunger face the engine positions, cork supports. | `models.test.ts` |
+| Boyle apparatus | Thick glass tube with a printed 20–60 mL scale, piston whose lower face marks the volume (so the air column is proportional to it), gauge with bezel. | `models.test.ts`, inspect view |
+| Balance, pH meter, electrodes | Rounded housings, feet, pan rim, front-face readout and tare button; meter buttons, probe bulb and cable; terminal on the electrodes. | Inspect view |
+
+Not changed: the thermometer (already scaled) and the hands (already jointed).
 
 ## Planned for the shared stage, not built
 
