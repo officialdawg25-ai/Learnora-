@@ -2,13 +2,13 @@
 
 ## Verdict: PRODUCTION READY WITH RESTRICTIONS
 
-This applies once the three updates in [04-operations.md](04-operations.md) are live. They are **not applied to production**. Learnora is not shown to serve 10 million registered users: the largest measurement is 100,000 made-up learners on a 4-core local machine.
+The three database updates in [04-operations.md](04-operations.md) were applied to production on 29 December 2026, and the matching app went live the same day. An assessment has not yet been handed in on the live site. Learnora is not shown to serve 10 million registered users: the largest measurement is 100,000 made-up learners on a 4-core local machine.
 
 Restrictions:
 
 1. **No live payments.** The payment functions accept sandbox notifications only.
 2. **No AI for learners under 18.** It is refused until guardian consent is approved. The database also has no way to store that consent: `guardian_relationships` allows two consent scopes and the AI gateway asks for a third (`ai_tutor`). This is a legal decision first, so it is unchanged.
-3. **ChemLab attempts are not checked by the server in production.** `chemlab-attempt` was not deployed when last checked.
+3. **The ChemLab attempt checker is new in production.** `chemlab-attempt` was deployed on 29 December 2026 and has not yet been tried with a real attempt.
 4. **No rehearsed restore** of the production database, and no load test on Supabase itself.
 
 Labels: VERIFIED (run or measured here), INFERRED (read in code), PROPOSED (not built), BLOCKED (needs access or approval).
