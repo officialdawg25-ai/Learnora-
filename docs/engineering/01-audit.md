@@ -2,7 +2,7 @@
 
 ## Verdict: PRODUCTION READY WITH RESTRICTIONS
 
-This applies once the three updates in [04-operations.md](04-operations.md) are live. They are **not applied to production**. Learnora is not shown to serve 10 million registered users: the largest measurement is 100,000 made-up learners on a 4-core local machine.
+The three database updates in [04-operations.md](04-operations.md) were applied to production on 29 December 2026. The matching app is **not live yet**: it goes live when this branch is merged to `main`. Learnora is not shown to serve 10 million registered users: the largest measurement is 100,000 made-up learners on a 4-core local machine.
 
 Restrictions:
 
