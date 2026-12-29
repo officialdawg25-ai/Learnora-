@@ -1,7 +1,7 @@
 /* Educator verification: a two-pane app screen. Progress rail on the left (sticky under the app
    header), the active step on the right. On phones the rail folds into a status strip and sticky
    step tabs. */
-.eva{--ink:#172433;--sub:#4e5b66;--mute:#6b7680;--line:#e1e5e7;--soft:#f1f4f5;--accent:#2f5a78;--ok:#2f6b4b;--warn:#9a5b12;--bad:#a2352b;
+.eva{--ink:#172433;--sub:#4e5b66;--mute:#5a6770;--line:#e1e5e7;--soft:#f1f4f5;--accent:#2f5a78;--ok:#2f6b4b;--warn:#9a5b12;--bad:#a2352b;
   display:grid;grid-template-columns:300px minmax(0,1fr);gap:40px;align-items:start;padding:28px 0 80px;font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
 .eva *{box-sizing:border-box}
 .eva button{font:inherit;cursor:pointer}
@@ -29,7 +29,7 @@
 .eva-checklist button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;padding:11px 2px;font-size:14px;color:var(--ink)}
 .eva-checklist button span:nth-child(2){flex:1}
 .eva-checklist em{color:var(--mute);font-style:normal}
-.eva-checklist svg{color:#9aa5ad}
+.eva-checklist svg{color:#5a6770}
 .eva-dot{width:10px;height:10px;border-radius:50%;flex:none;border:2px solid #c5ced4}
 .eva-dot.is-pending{border-color:var(--accent);background:#dbe7ef}
 .eva-dot.is-verified{border-color:var(--ok);background:var(--ok)}
@@ -53,7 +53,7 @@
 .eva input:not([type=file]),.eva select,.eva textarea{width:100%;min-height:48px;border:1px solid #cfd7dc;border-radius:8px;background:#fbfcfc;padding:11px 13px;font:16px/1.4 Arial,Helvetica,sans-serif;color:var(--ink);transition:border-color .15s,box-shadow .15s,background .15s}
 .eva textarea{resize:vertical;min-height:84px}
 .eva input:focus,.eva select:focus,.eva textarea:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px #2f5a7826}
-.eva-count{position:absolute;right:10px;bottom:8px;font-size:12px;color:#9aa5ad;pointer-events:none}
+.eva-count{position:absolute;right:10px;bottom:8px;font-size:12px;color:#5a6770;pointer-events:none}
 .eva-hint{display:block;font-size:13px;color:var(--mute);line-height:1.5;margin:4px 0 0}
 /* Category cards */
 .eva-categories [role=radiogroup]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}

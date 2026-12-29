@@ -61,7 +61,8 @@ Everything below was produced by commands run in this session. Nothing was measu
   *Update 29 December 2026:* all 316 declared sizes under 12 px raised to 12 px, and the six low-contrast greys replaced
   by `#5a6770` (5.2:1 or more on every portal background). axe `color-contrast` found 0 failures, and no visible text
   measured under 12 px, on the landing page and 11 learner views (measured with mocked data, so screens that only show
-  with real data, and the parent, educator, institution and admin portals, were not measured). The design still needs
+  with real data were not measured). The parent, educator, institution and admin portals were measured the same way
+  afterwards: six more greys were replaced and their listed views then showed 0 failures. The design still needs
   a person's sign-off.
 - **Auth setting:** turn on leaked-password protection.
 
