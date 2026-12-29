@@ -27,19 +27,25 @@ source, an accessibility description and the experiments that use it. Sizes are 
 
 No third-party models, photographs or scanned textures are used.
 
-## Planned, not built
+## ChemLab apparatus brought up to stage detail (29 December 2026)
 
-These are listed so later work follows the same format. **None of them exists in the stage yet**; ChemLab has its own
-older scene for its apparatus.
+ChemLab keeps its own models (`src/chemlab/three/models.ts`) because its engine, picking and liquid drawing
+depend on them; they were rebuilt in place rather than duplicated into the stage library.
+
+| Model | What changed | Check |
+|---|---|---|
+| Beaker 100 / 250 mL, conical flask, measuring cylinder, test tube | Turned as one closed glass solid with real wall thickness, a lip and a thick base (`glassVessel`), front faces only so walls do not draw four layers. Inner profile, and so every liquid level, unchanged. | Inspect view screenshots; e2e liquid checks |
+| Volumetric flask 250 mL | Smooth pear bulb; radius solved so the drawn glass holds **250 mL to its mark** (the old shape held 341 mL). | `models.test.ts` |
+| Bulb pipette 25 mL | Rounded bulb; radius solved so it holds **25 mL to its mark** (the old shape held 40 mL). | `models.test.ts` |
+| Burette 50 mL | Thick glass, a PTFE stopcock (glass barrel, white key, blue lever, nut). 50 mL between its 0 and 50 marks. | `models.test.ts` |
+| Retort stand, boss and clamp | Enamelled cast base with rounded edges, boss, feet and a domed rod; boss head with two thumb screws, two-prong jaw with cork pads. | Inspect view |
+| Hotplate | Rounded moulded chassis, recessed control strip, rubber feet, brushed aluminium plate with a rim; the dial pointer turns with the dial. The plate glow still shows the heater setting from the engine, never a temperature. | Inspect view; heating e2e |
+
+Not changed yet: thermometer, gas syringe, Boyle apparatus, balance, pH meter, electrodes, and the hands.
+
+## Planned for the shared stage, not built
 
 | Planned id | Name | For |
 |---|---|---|
-| `burette` | Burette with stopcock (50 mL) | ChemLab titrations (CL-01, CL-02) |
-| `conical-flask` | Conical flask (250 mL) | titrations, rates |
-| `retort-stand` | Retort stand, boss and clamp | most chemistry set-ups |
-| `hotplate` | Hotplate stirrer | heating curve (CL-04) |
-| `beaker` | Borosilicate beaker (100–500 mL) | general |
-| `thermometer` | Digital thermometer probe | heating curve |
-| `gas-syringe` | Gas syringe | rates, Boyle (CL-03, CL-07) |
 | `microscope` | Compound light microscope | future biology labs |
 | `slide` | Microscope slide and cover slip | future biology labs |

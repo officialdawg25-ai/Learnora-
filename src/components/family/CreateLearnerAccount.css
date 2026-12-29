@@ -9,5 +9,5 @@
 .create-learner-password{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
 .create-learner-note{display:flex;gap:8px;align-items:flex-start;margin:0;color:var(--muted,#777);font-size:12px;line-height:1.5}
 .create-learner-success{display:flex;align-items:flex-start;gap:10px;padding:13px;margin-bottom:16px;border:1px solid #b9ddca;border-radius:11px;background:#f5fbf7}
-.create-learner-success p{margin:6px 0;font-size:13px}.create-learner-success small{color:var(--muted,#666);font-size:11px}
+.create-learner-success p{margin:6px 0;font-size:13px}.create-learner-success small{color:var(--muted,#666);font-size:12px}
 @media(max-width:600px){.create-learner-grid{grid-template-columns:1fr}.create-learner-password{grid-template-columns:1fr}.create-learner-success{flex-wrap:wrap}}

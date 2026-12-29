@@ -91,7 +91,13 @@ async function hooke(b, phone) {
   await h.act(/Lift the hanger off/); await h.act(/Steady the hanger/); await h.act(/Read the pointer/);
   // Read it from the notebook's list of instrument readings (newest first): notices expire after a few seconds.
   await h.tab(/Notebook/);
-  const back = Number((await h.panel.locator('.pl-readings li').first().innerText()).match(/pointer reads ([\d.]+) m/)?.[1]);
+  // Wait for the unloaded reading to reach the top of the list (newest first, last six shown): reading the
+  // list before it re-renders took the fully loaded row instead, and failed now and then.
+  const items = h.panel.locator('.pl-readings li');
+  const top = async () => Number((await items.first().innerText()).match(/pointer reads ([\d.]+) m/)?.[1]);
+  const loaded = rows[rows.length - 1].r;
+  for (let t = 0; t < 50 && (await top()) === loaded; t++) await h.p.waitForTimeout(100);
+  const back = await top();
   await h.tab(/Actions/);
   console.log(`  unloaded again: ${back} m (first zero reading ${rows[0].r} m)`);
   expect(`${tag}: within the elastic limit the spring returns to its zero reading (±2 mm)`, Math.round(Math.abs(back - rows[0].r) * 1000) <= 2); // compare in whole millimetres: 0.159 − 0.157 is 0.0020000000000000018 in floating point

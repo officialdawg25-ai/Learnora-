@@ -3,14 +3,24 @@
 // volumes look right. These meshes only display state; they compute no science.
 
 import * as THREE from 'three';
+import { rbox } from '../../science/stage/geometry';
 
 // Borosilicate glass: physically based, reflects the room's environment map, alpha-blended rather than
 // using a transmission pass (a second render of the scene, too costly for entry-level phones).
 export const GLASS = new THREE.MeshPhysicalMaterial({ color: 0xeaf3f7, transparent: true, opacity: 0.2, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.47, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide });
+/** The same glass for closed, thick-walled solids: only front faces, or each wall would draw four layers. */
+const GLASS_SOLID = GLASS.clone(); GLASS_SOLID.side = THREE.FrontSide; GLASS_SOLID.opacity = 0.15; // two faces show, not one
 /** The thicker, more visible rolled rim of a beaker or flask. */
 const RIM = new THREE.MeshPhysicalMaterial({ color: 0xf2f8fb, transparent: true, opacity: 0.55, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.6, depthWrite: false });
 
-const METAL = new THREE.MeshStandardMaterial({ color: 0xa9afb6, roughness: 0.28, metalness: 0.9, envMapIntensity: 1.2 });
+const METAL = new THREE.MeshStandardMaterial({ color: 0xb7bcc1, roughness: 0.26, metalness: 1, envMapIntensity: 1.1 });
+/** Cast-iron retort-stand base: a dark enamelled casting, slightly rough. */
+const CAST = new THREE.MeshStandardMaterial({ color: 0x2c3540, roughness: 0.55, metalness: 0.35 });
+/** PTFE stopcock key and the cork pads of clamp jaws. */
+const PTFE = new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: 0.35 });
+const CORK = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.9 });
+/** Brushed aluminium hotplate top. */
+const ALU = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 1, envMapIntensity: 0.9 });
 const DARK = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6 });
 const WHITE = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.4 });
 const PLASTIC = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 });
@@ -34,6 +44,24 @@ export interface ModelInfo {
   span?: (metres: number) => void;
   /** Liquid drawn opaque (porcelain basin) rather than through glass. */
   opaque?: boolean;
+}
+
+/**
+ * A glass vessel with real wall thickness, turned from its inner profile (the one the liquid follows):
+ * outer wall, a lip over the rim, the inner wall and a thick base. Both faces catch the room's
+ * reflections and the lip shows the glass edge, as borosilicate does. The inner profile, and so every
+ * liquid level the engine's volume draws, is unchanged.
+ */
+function glassVessel(inner: Profile, wall = 0.0014, mat: THREE.Material = GLASS_SOLID, segments = 48): THREE.Mesh {
+  const base = inner[0][1];
+  const pts: THREE.Vector2[] = [new THREE.Vector2(0.0004, 0)];
+  pts.push(new THREE.Vector2(inner[0][0] + wall * 0.6, 0));
+  for (const [r, y] of inner) pts.push(new THREE.Vector2(r + wall, Math.max(y, base * 0.5)));
+  const [rt, yt] = inner[inner.length - 1];
+  pts.push(new THREE.Vector2(rt + wall * 0.5, yt + wall * 0.4), new THREE.Vector2(rt, yt));
+  for (let i = inner.length - 2; i >= 0; i--) pts.push(new THREE.Vector2(inner[i][0], inner[i][1]));
+  pts.push(new THREE.Vector2(0.0004, base));
+  return new THREE.Mesh(new THREE.LatheGeometry(pts, segments), mat);
 }
 
 function lathe(profile: Profile, mat: THREE.Material, segments = 28): THREE.Mesh {
@@ -166,6 +194,32 @@ export function contactShadow(w: number, d: number): THREE.Mesh {
   m.rotation.x = -Math.PI / 2; m.position.y = 0.0015; m.renderOrder = 1; m.userData.shadow = true; return m;
 }
 
+/**
+ * Volumetric glassware whose printed mark must hold its nominal volume. The bulb's shape is fixed and its
+ * radius solved (by bisection) so the drawn glass holds exactly that volume up to the mark: a correct fill
+ * then reaches the mark on screen, as the engine says it does.
+ */
+function calibrated(shape: (k: number) => Profile, mark: number, nominalMl: number): Profile {
+  let lo = 0.3, hi = 2;
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (profileVolumeMl(shape(mid), mark) < nominalMl) lo = mid; else hi = mid; }
+  return shape((lo + hi) / 2);
+}
+/** A smooth bulb sampled from a few control points (Catmull-Rom through them), radii scaled by k. */
+function smoothBulb(controls: [number, number][], k: number, samples = 18): Profile {
+  const curve = new THREE.SplineCurve(controls.map(([r, y]) => new THREE.Vector2(r * k, y)));
+  return curve.getPoints(samples).map((v) => [v.x, v.y] as [number, number]);
+}
+export const VOLUMETRIC_MARK = 0.165, PIPETTE_MARK = 0.34;
+/** 250 mL volumetric flask: flat-based pear bulb, a 14.4 mm neck, the mark 70 mm up the neck. */
+export const VOLUMETRIC_PROFILE: Profile = calibrated((k) => [
+  ...smoothBulb([[0.03, 0.002], [0.04, 0.016], [0.041, 0.038], [0.034, 0.064], [0.018, 0.084]], k),
+  [0.0072, 0.095], [0.0072, 0.215],
+], VOLUMETRIC_MARK, 250);
+/** 25 mL bulb pipette: tapered tip, cylindrical bulb with rounded shoulders, the mark on the upper stem. */
+export const PIPETTE_PROFILE: Profile = calibrated((k) => [
+  [0.0008, 0], [0.002, 0.1], ...smoothBulb([[0.004, 0.112], [0.012, 0.13], [0.012, 0.19], [0.004, 0.208]], k, 12).slice(0), [0.002, 0.22], [0.002, 0.42],
+], PIPETTE_MARK, 25);
+
 export const BURETTE = { tipToZero: 0.66, tipToFifty: 0.13, length: 0.74 }; // metres from the tip
 
 export function buildModel(equipment: string, stockLabel?: { name: string; hazard?: string; solid?: boolean }): ModelInfo {
@@ -173,37 +227,54 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
   const add = (m: THREE.Object3D, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); g.add(m); return m; };
   switch (equipment) {
     case 'retort-stand': {
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.17), DARK), 0, 0.01, 0);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.78, 10), METAL), 0, 0.4, -0.06);
+      // Enamelled cast-iron base with a raised boss the rod screws into; stainless rod with a rounded top.
+      add(new THREE.Mesh(rbox(0.26, 0.02, 0.17, 0.006, 3), CAST), 0, 0.01, 0);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.017, 0.016, 20), CAST), 0, 0.028, -0.06);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.78, 16), METAL), 0, 0.4, -0.06);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), METAL), 0, 0.79, -0.06);
+      for (const x of [-0.115, 0.115]) for (const z of [-0.07, 0.07]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.003, 12), DARK), x, 0.0015, z);
       return { group: g, topY: 0.8 };
     }
     case 'burette-clamp': {
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), METAL), 0, 0, 0);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.1, 8), METAL), 0, 0, 0.05).rotation.x = Math.PI / 2;
-      for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.025, 0.02), PLASTIC(0xc23b22)), s * 0.012, 0, 0.1);
+      // Boss head (cast, with two thumb screws), a stainless arm and a two-prong jaw with cork pads.
+      add(new THREE.Mesh(rbox(0.03, 0.03, 0.03, 0.004, 2), CAST), 0, 0, 0);
+      for (const [x, z, ry] of [[-0.022, 0, Math.PI / 2], [0, -0.022, 0]] as const) {
+        const screw = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.014, 8), METAL), x, 0, z); screw.rotation.set(Math.PI / 2, 0, ry);
+        const head = add(new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.006, 12), DARK), x * 1.45, 0, z * 1.45); head.rotation.set(Math.PI / 2, 0, ry);
+      }
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 12), METAL), 0, 0, 0.06).rotation.x = Math.PI / 2;
+      for (const s of [-1, 1]) {
+        add(new THREE.Mesh(rbox(0.004, 0.022, 0.03, 0.0015, 1), METAL), s * 0.011, 0, 0.1);
+        add(new THREE.Mesh(rbox(0.003, 0.02, 0.024, 0.001, 1), CORK), s * 0.0075, 0, 0.1);
+      }
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.03, 8), METAL), 0, 0, 0.1).rotation.z = Math.PI / 2;
       return { group: g, topY: 0.03 };
     }
     case 'burette-50': {
       // Origin at the tip. Inner radius gives 50 mL over the graduated length.
       const r = 0.0055;
       const profile: Profile = [[0.0008, 0], [0.0012, 0.04], [0.002, 0.07], [r, 0.09], [r, BURETTE.length]];
-      add(lathe([[0.0014, 0], [0.0018, 0.04], [0.003, 0.07], [r + 0.0012, 0.09], [r + 0.0012, BURETTE.length]], GLASS, 16));
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.008), PLASTIC(0x2a6fd6)), 0.012, 0.055, 0); // tap
+      add(glassVessel(profile, 0.0012, GLASS_SOLID, 24));
+      // PTFE stopcock: a glass barrel across the stem, a white key through it and a blue lever handle.
+      const barrel = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.022, 16), GLASS), 0, 0.055, 0); barrel.rotation.z = Math.PI / 2;
+      const key = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0028, 0.03, 16), PTFE), 0.002, 0.055, 0); key.rotation.z = Math.PI / 2;
+      add(new THREE.Mesh(rbox(0.004, 0.022, 0.006, 0.0015, 1), PLASTIC(0x2a6fd6)), 0.018, 0.055, 0); // tap handle
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.004, 12), PLASTIC(0x2a6fd6)), -0.0125, 0.055, 0).rotation.z = Math.PI / 2; // retaining nut
       gradTex ??= graduationTexture();
       const scale = new THREE.Mesh(new THREE.PlaneGeometry(0.012, BURETTE.tipToZero - BURETTE.tipToFifty + 0.02), new THREE.MeshBasicMaterial({ map: gradTex, transparent: true, depthWrite: false }));
       add(scale, 0, (BURETTE.tipToZero + BURETTE.tipToFifty) / 2, r + 0.0014);
       return { group: g, profile, topY: BURETTE.length };
     }
     case 'pipette-25': {
-      const profile: Profile = [[0.0008, 0], [0.002, 0.1], [0.012, 0.13], [0.012, 0.19], [0.002, 0.22], [0.002, 0.42]];
-      add(lathe(profile.map(([rr, y]) => [rr + 0.001, y] as [number, number]), GLASS, 14));
-      add(new THREE.Mesh(new THREE.TorusGeometry(0.0032, 0.0005, 4, 16), DARK), 0, 0.34, 0).rotation.x = Math.PI / 2; // mark
+      const profile = PIPETTE_PROFILE;
+      add(glassVessel(profile, 0.001, GLASS_SOLID, 24));
+      add(new THREE.Mesh(new THREE.TorusGeometry(0.0032, 0.0005, 4, 16), DARK), 0, PIPETTE_MARK, 0).rotation.x = Math.PI / 2; // 25 mL mark
       add(new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), PLASTIC(0xd03a2f)), 0, 0.45, 0); // filler
       return { group: g, profile, topY: 0.47 };
     }
     case 'conical-flask-250': {
       const profile: Profile = [[0.043, 0.002], [0.043, 0.012], [0.018, 0.115], [0.016, 0.125], [0.016, 0.15]];
-      add(lathe(profile.map(([rr, y]) => [rr + 0.0015, y] as [number, number]), GLASS, 36));
+      add(glassVessel(profile, 0.0015));
       g.add(rim(0.0175, 0.15));
       return { group: g, profile, topY: 0.15 };
     }
@@ -211,24 +282,23 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
       const big = equipment === 'beaker-250';
       const r = big ? 0.034 : 0.025, h = big ? 0.098 : 0.072;
       const profile: Profile = [[r, 0.002], [r, h]];
-      add(lathe([[r + 0.0015, 0], [r + 0.0015, h]], GLASS, 36));
-      add(new THREE.Mesh(new THREE.CircleGeometry(r + 0.0015, 36), GLASS), 0, 0.001, 0).rotation.x = -Math.PI / 2;
+      add(glassVessel(profile, 0.0015));
       g.add(rim(r + 0.0015, h));
       const spout = add(new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0015, 6, 12, Math.PI), RIM), -(r + 0.003), h + 0.0005, 0); spout.rotation.set(Math.PI / 2, 0, Math.PI / 2);
       g.add(graduations(profile, big ? 250 : 100, big ? 25 : 10, big ? 50 : 20, r + 0.0018));
       return { group: g, profile, topY: h };
     }
     case 'volumetric-flask-250': {
-      const profile: Profile = [[0.012, 0.002], [0.036, 0.012], [0.042, 0.04], [0.036, 0.07], [0.012, 0.085], [0.0072, 0.095], [0.0072, 0.215]];
-      add(lathe(profile.map(([rr, y]) => [rr + 0.0015, y] as [number, number]), GLASS));
-      add(new THREE.Mesh(new THREE.TorusGeometry(0.0088, 0.0006, 4, 24), DARK), 0, 0.165, 0).rotation.x = Math.PI / 2; // calibration mark
+      const profile = VOLUMETRIC_PROFILE;
+      add(glassVessel(profile, 0.0015));
+      add(new THREE.Mesh(new THREE.TorusGeometry(0.0088, 0.0006, 4, 24), DARK), 0, VOLUMETRIC_MARK, 0).rotation.x = Math.PI / 2; // 250 mL calibration mark
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.016, 12), PLASTIC(0x2f8f5b)), 0, 0.224, 0); // stopper
       return { group: g, profile, topY: 0.215 };
     }
     case 'measuring-cylinder-50': {
       const profile: Profile = [[0.0115, 0.012], [0.0115, 0.185]];
-      add(lathe([[0.013, 0.012], [0.013, 0.185]], GLASS));
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 6), new THREE.MeshStandardMaterial({ color: 0x2f6fb0, roughness: 0.5 })), 0, 0.006, 0);
+      const cyl = add(glassVessel([[0.0115, 0.003], [0.0115, 0.173]], 0.0015), 0, 0.012, 0); cyl.renderOrder = 0;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.012, 6), new THREE.MeshStandardMaterial({ color: 0x2f6fb0, roughness: 0.5 })), 0, 0.006, 0);
       g.add(rim(0.013, 0.185));
       g.add(graduations(profile, 50, 5, 10, 0.0133));
       return { group: g, profile, topY: 0.185 };
@@ -288,11 +358,17 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
       return { group: g, profile, topY: 0.09, fixedFill: 0.7 };
     }
     case 'hotplate': {
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.22), PLASTIC(0xe9e9e4)), 0, 0.035, 0);
-      const plateMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.4, emissive: 0xff3300, emissiveIntensity: 0 });
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.01, 32), plateMat), 0, 0.075, -0.01);
-      const dial = add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 16), PLASTIC(0x222222)), 0.06, 0.035, 0.112); dial.rotation.x = Math.PI / 2;
-      const d = displayPanel(0.06, 0.02); add(d.mesh, -0.04, 0.035, 0.111); drawDisplay(d, 'HEAT 0');
+      // Moulded chassis with rounded edges, a recessed control strip, rubber feet and a brushed aluminium
+      // top plate. The plate's glow is the engine's heater setting (gauge), never a temperature.
+      add(new THREE.Mesh(rbox(0.2, 0.066, 0.22, 0.012, 3), PLASTIC(0xe9e9e4)), 0, 0.037, 0);
+      add(new THREE.Mesh(rbox(0.19, 0.03, 0.006, 0.003, 2), PLASTIC(0x3a3f45)), 0, 0.035, 0.108);
+      for (const x of [-0.08, 0.08]) for (const z of [-0.09, 0.09]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.004, 12), DARK), x, 0.002, z);
+      const plateMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 1, envMapIntensity: 0.9, emissive: 0xff3300, emissiveIntensity: 0 });
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.086, 0.008, 48), plateMat), 0, 0.074, -0.01);
+      add(new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.0018, 6, 48), ALU), 0, 0.078, -0.01).rotation.x = Math.PI / 2;
+      const dial = add(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.012, 24), PLASTIC(0x222222)), 0.06, 0.035, 0.115); dial.rotation.x = Math.PI / 2;
+      const pointer = new THREE.Mesh(rbox(0.003, 0.002, 0.009, 0.0008, 1), WHITE); pointer.position.set(0, 0.0062, -0.007); dial.add(pointer); // turns with the dial
+      const d = displayPanel(0.06, 0.02); add(d.mesh, -0.04, 0.035, 0.1115); drawDisplay(d, 'HEAT 0');
       return { group: g, topY: 0.08, display: d, gauge: (v) => { plateMat.emissiveIntensity = v * 0.08; dial.rotation.y = v * 0.7; } };
     }
     case 'thermometer': {
@@ -318,7 +394,8 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     }
     case 'test-tube': {
       const profile: Profile = [[0.003, 0.002], [0.0075, 0.008], [0.0075, 0.15]];
-      add(lathe(profile.map(([rr, y]) => [rr + 0.001, y] as [number, number]), GLASS, 14));
+      add(glassVessel(profile, 0.001, GLASS_SOLID, 24));
+      g.add(rim(0.0083, 0.15));
       return { group: g, profile, topY: 0.15 };
     }
     case 'evaporating-basin': {
