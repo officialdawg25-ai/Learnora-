@@ -173,8 +173,8 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   // --- Working a control by hand (mouse, finger or pen) ---
   private grab(x: number, y: number, touch: boolean) { const c = this.controls.under(x, y, touch); if (!c) return false; this.controls.grab(c, x, y); this.hands.reach(c.at()); this.ui?.hover(null); this.wake(900); return true; }
   private work(x: number, y: number) { const c = this.controls.held; if (!c) return; const r = this.renderer.domElement.getBoundingClientRect(); this.controls.drag(x, y, () => { this.raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera); return this.raycaster.ray; }); this.hands.reach(c.at()); this.hands.turn(this.controls.twist); this.wake(900); }
-  /** Lets go; a tap that moved nothing selects the item instead. */
-  private letGo(x: number, y: number) { const used = this.controls.drop(); this.hands.release(); this.wake(900); if (!used) this.tap(x, y); }
+  /** Lets go; a tap that moved nothing selects the item instead, and a press also shows what was pressed. */
+  private letGo(x: number, y: number) { const pressed = this.controls.held?.kind === 'press', used = this.controls.drop(); this.hands.release(); this.wake(900); if (!used || pressed) this.tap(x, y); }
   /** Where a control is on the page (used by the browser tests). */
   controlPoint(id: string) { this.camera.updateMatrixWorld(); const c = this.controls.get(id); return c ? this.controls.screen(c) : null; }
   look3d() { return { ...this.picture.look(), store: this.store.map((i) => ({ key: i.key, shelf: i.shelf })), resting: this.cameraAtRest() }; }

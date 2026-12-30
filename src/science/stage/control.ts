@@ -48,7 +48,8 @@ export class Controls {
     for (const c of this.list) {
       if (c.ready && !c.ready()) continue; const s = this.screen(c); if (!s) continue;
       const cam = this.camera as THREE.PerspectiveCamera, dist = c.at().distanceTo(cam.getWorldPosition(new THREE.Vector3())), px = (((c.size ?? 0.018) / dist) * s.w) / (2 * Math.tan((cam.fov * Math.PI) / 360));
-      const d = Math.hypot(x - s.x, y - s.y), reach = Math.max(px * 1.25, touch ? 24 : 12); if (d <= reach && d < bd) { best = c; bd = d; }
+      const d = Math.hypot(x - s.x, y - s.y), reach = Math.max(px * 1.25, !touch ? 12 : c.kind === 'press' ? 15 : 24); // a press acts at once, so it needs the closer aim
+      if (d <= reach && d < bd) { best = c; bd = d; }
     }
     return best;
   }
