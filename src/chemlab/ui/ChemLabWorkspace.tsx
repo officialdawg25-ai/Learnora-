@@ -201,7 +201,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
     if (sc) {
       if (action.type === 'pour' || action.type === 'pipette-deliver' || action.type === 'add-indicator' || action.type === 'transfer-solid') sc.gesture('pour', before.held ?? '');
       if (action.type === 'swirl') sc.gesture('swirl', action.vessel);
-      if (action.type === 'burette-drop' || action.type === 'burette-run') sc.gesture('drop', action.burette);
+      if (action.type === 'burette-drop' || action.type === 'burette-run') sc.gesture(action.type === 'burette-drop' ? 'drop' : 'run', action.burette);
     }
     const reading = events.find((e): e is { kind: 'measurement'; measurement: Measurement } => e.kind === 'measurement');
     if (reading) setQuick(suggestRecord(next.experimentId, next, reading.measurement));

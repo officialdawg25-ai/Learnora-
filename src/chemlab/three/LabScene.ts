@@ -3,17 +3,18 @@
 // colours, volumes and displays all come from engine view functions.
 
 import * as THREE from 'three';
-import { stageProfile, type StageProfile } from '../../science/quality';
+import { labEffects, qualityChoice, stageProfile, type LabEffects, type StageProfile } from '../../science/quality';
 import { disposeContactShadow, disposeGeometryCache } from '../../science/stage/geometry';
 import { MaterialLibrary } from '../../science/stage/materials';
 import { buildLabRoom } from '../../science/stage/room';
 import { clearTextureCache } from '../../science/stage/textures';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { dress } from '../../science/stage/look';
 import type { Pack } from '../engine/lab';
 import { analogueValue, buretteLevel, instrumentDisplay, vesselView } from '../engine/lab';
 import type { Instance, LabState } from '../engine/types';
 import type { Target } from '../ui/affordances';
-import { BURETTE, GLASS, buildHand, buildModel, contactShadow, drawDisplay, heightForVolume, liquidGeometry, type ModelInfo } from './models';
+import { BURETTE, GLASS, STAND_BASE, buildHand, buildModel, contactShadow, drawDisplay, heightForVolume, lightPool, liquidGeometry, type ModelInfo } from './models';
+import { BenchMirror, MIRROR_LAYER, Pipeline } from './pipeline';
 
 const BENCH_TOP = 0.9;
 const BENCH_Z = -0.6;
@@ -22,7 +23,9 @@ const SLOT_X = (i: number) => -2.1 + i * 0.6;
 const CELL: [number, number][] = [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.12], [0.14, 0.12], [0, 0]];
 const REACH = 2.4;
 
-interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; shadow: THREE.Mesh | null; liquid: THREE.Mesh | null; solid: THREE.Mesh | null; liquidKey: string; ice: THREE.Group | null; bubbles: THREE.Group | null; liquidH: number }
+interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; shadow: THREE.Mesh | null; liquid: THREE.Mesh | null; solid: THREE.Mesh | null; liquidKey: string; ice: THREE.Group | null; bubbles: THREE.Group | null; steam: THREE.Group | null; pool: ReturnType<typeof lightPool> | null; liquidH: number }
+
+export type Gesture = 'pour' | 'swirl' | 'drop' | 'run';
 
 export interface SceneCallbacks {
   onTarget: (t: Target, name: string | null) => void;
@@ -57,7 +60,7 @@ export class LabScene {
   private raf = 0; private last = 0;
   private state: LabState | null = null;
   private target: Target = null; private targetName: string | null = null;
-  private gestures: { id: string; kind: 'pour' | 'swirl' | 'drop'; t: number }[] = [];
+  private gestures: { id: string; kind: Gesture; t: number }[] = [];
   private spill: THREE.Mesh; private shards: THREE.Group;
   private focus: { yaw: number; pitch: number } | null = null;
   private disposed = false;
@@ -72,6 +75,10 @@ export class LabScene {
   private slowFrames = 0; private frameSamples = 0;
   private contextLost = false;
   private readonly profile: StageProfile; private readonly lib: MaterialLibrary;
+  // Picture effects (see pipeline.ts), and how far Automatic has stepped them down on a slow device.
+  private fx: LabEffects | null = null; private pipeline: Pipeline | null = null; private mirror: BenchMirror | null = null;
+  private readonly autoQuality = qualityChoice() === 'auto';
+  private falling: THREE.Mesh;
 
   constructor(private host: HTMLElement, private pack: Pack, private cb: SceneCallbacks) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -80,13 +87,15 @@ export class LabScene {
     this.profile = stageProfile();
     this.dprCap = this.profile.dprCap;
     this.renderer = new THREE.WebGLRenderer({ antialias: this.profile.antialias, powerPreference: 'default' });
-    if (this.profile.shadowMap) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = this.profile.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; }
+    if (this.profile.shadowMap) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; } // PCF honours the light's shadow radius (three's "PCFSoft" ignores it)
     this.lib = new MaterialLibrary(this.profile);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap));
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; this.cb.onContextLost?.(); });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.contextLost = false; this.wake(); });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Khronos neutral tone mapping keeps the hue of what is drawn; the filmic curve used before shifted and
+    // greyed colours, which matters when an indicator colour is the observation.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.domElement.className = 'chemlab-canvas';
     this.renderer.domElement.tabIndex = 0;
     this.renderer.domElement.setAttribute('aria-label', '3D laboratory view. Use the action panel or the item list to work without a mouse.');
@@ -94,12 +103,12 @@ export class LabScene {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.02, 40);
     this.scene.add(this.camera);
     this.scene.background = new THREE.Color(0xd9ddd6);
-    // Image-based lighting from a generated room: gives glass and metal real reflections. Built once,
-    // on the GPU, in a few milliseconds; no download.
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
-    this.scene.environmentIntensity = 0.45;
     this.buildRoom();
+    this.captureEnvironment();
+    // A computer without a graphics processor draws in software: Automatic leaves the effects out there.
+    const gl = this.renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const software = /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+    if (Pipeline.supported(this.renderer) && !(this.autoQuality && software)) this.setEffects(labEffects(this.profile.quality));
     this.hands = { right: buildHand(1), left: buildHand(-1) };
     this.hands.right.group.position.set(0.2, -0.24, -0.42); this.hands.right.group.rotation.set(0.15, -0.15, 0);
     this.hands.left.group.position.set(-0.22, -0.27, -0.45); this.hands.left.group.rotation.set(0.15, 0.2, 0);
@@ -109,11 +118,45 @@ export class LabScene {
     this.shards = new THREE.Group();
     for (let k = 0; k < 9; k++) { const s = new THREE.Mesh(new THREE.TetrahedronGeometry(0.012 + (k % 3) * 0.006), GLASS); s.position.set(Math.cos(k * 2.1) * 0.09, 0.006, Math.sin(k * 1.7) * 0.07); s.rotation.set(k, k * 2, k * 3); this.shards.add(s); }
     this.shards.position.set(0.3, BENCH_TOP, BENCH_Z + 0.1); this.shards.visible = false; this.scene.add(this.shards);
+    this.falling = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), dress(new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.6, roughness: 0.04, clearcoat: 1 }), { depth: true, glass: { edge: 0.8 } })); this.falling.visible = false; this.scene.add(this.falling);
     this.bindInput();
-    (this.renderer.domElement as HTMLCanvasElement & { labProbe?: unknown }).labProbe = { screenPoint: (id: string) => this.screenPoint(id), settled: () => this.focus === null };
+    (this.renderer.domElement as HTMLCanvasElement & { labProbe?: unknown }).labProbe = { screenPoint: (id: string) => this.screenPoint(id), settled: () => this.focus === null, look: () => ({ ao: !!this.fx?.aoTaps, mirror: !!this.mirror, post: !!this.pipeline, blur: this.pipeline?.blur ?? 0, steam: [...this.items.values()].filter((n) => n.steam).length }) };
     this.resize();
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  // ---------------------------------------------------------------- picture effects
+  private setEffects(fx: LabEffects | null) {
+    this.pipeline?.dispose(); this.pipeline = null; this.fx = fx;
+    const top = this.scene.getObjectByName('bench-top') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | undefined;
+    if (fx?.mirror && !this.mirror && top) {
+      this.mirror = new BenchMirror(BENCH_TOP, fx.mirror); top.material = top.material.clone(); this.mirror.apply(top.material);
+      this.scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(MIRROR_LAYER); });
+    } else if (!fx?.mirror && this.mirror) { this.mirror.uniforms.mirrorOn.value = 0; this.mirror.uniforms.tMirror.value = null; this.mirror.dispose(); this.mirror = null; }
+    if (fx) this.pipeline = new Pipeline(this.renderer, fx);
+    this.resize();
+  }
+  /** Automatic only: when frames stay slow, drop the costliest effects first. Returns false when none are left. */
+  private stepDownEffects(): boolean {
+    if (!this.autoQuality || !this.fx) return false;
+    this.setEffects(this.fx.aoTaps ? { ...this.fx, aoTaps: 0, motionBlur: false, samples: 0 } : null); return true;
+  }
+  /** Image-based lighting taken from this room: its windows and light panels, at daylight brightness, are what
+   *  the glass, metal and liquids reflect. Rendered once on the device; nothing is downloaded. */
+  private captureEnvironment() {
+    const out = (this.scene.getObjectByName('outside-view') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material;
+    let led: THREE.MeshStandardMaterial | null = null;
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.name === 'led-panel') led = m; });
+    const panel = led as THREE.MeshStandardMaterial | null, was = panel?.emissiveIntensity ?? 0;
+    out.color.setScalar(4); if (panel) panel.emissiveIntensity = 9;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    // Twice: the second capture is lit by the first, so light bounced off walls and ceiling is included.
+    const at = { position: new THREE.Vector3(-0.3, BENCH_TOP + 0.35, BENCH_Z + 0.25) };
+    const first = pmrem.fromScene(this.scene, 0.04, 0.05, 20, { ...at, size: 64 }); this.scene.environment = first.texture;
+    this.scene.environment = pmrem.fromScene(this.scene, 0.015, 0.05, 20, { ...at, size: this.profile.quality === 'high' ? 256 : 128 }).texture; first.dispose(); pmrem.dispose();
+    out.color.setScalar(1.25); if (panel) panel.emissiveIntensity = was;
+    this.scene.environmentIntensity = 0.8; this.renderer.toneMappingExposure = 1.12;
   }
 
   // ---------------------------------------------------------------- room
@@ -126,7 +169,12 @@ export class LabScene {
     // bench front edge is at z = 0, so it is moved back to line up with this lab's bench (front edge at
     // BENCH_Z + 0.425), keeping every slot, item position and pick zone where it was.
     const before = new Set(s.children);
-    buildLabRoom(s, this.lib, this.profile, { bench: { x0: -2.6, x1: 2.6 }, board: [], fit: 'chemistry' });
+    const room = buildLabRoom(s, this.lib, this.profile, { bench: { x0: -2.6, x1: 2.6 }, board: [], fit: 'chemistry' });
+    // Shadows for the whole chemistry bench (it is longer than the physics one), with a soft edge.
+    // The key light is slightly cool to balance the warm light bounced off the oak: a white tile must look
+    // white, because indicator colours are judged against it.
+    room.lights.key.color.set(0xe9f0ff);
+    const sc = room.lights.key.shadow; sc.camera.left = -2.9; sc.camera.right = 2.9; sc.camera.updateProjectionMatrix(); sc.radius = this.profile.softShadows ? 3 : 1.8;
     const dz = BENCH_Z + 0.425;
     for (const o of s.children) if (!before.has(o)) o.position.z += dz;
     // Fume cupboard beyond the sink.
@@ -196,13 +244,13 @@ export class LabScene {
     root.add(proxy); this.pickables.push(proxy);
     // Grounding shadow for things that stand on a surface.
     const def = this.pack.equipment[inst.equipment];
-    const shadow = def?.freeStanding && size.y > 0.005 ? contactShadow(Math.max(size.x, 0.04) * 1.5, Math.max(size.z, 0.04) * 1.5) : null;
+    const shadow = def?.freeStanding && size.y > 0.005 ? contactShadow(Math.max(size.x, 0.04) * 1.5, Math.max(size.z, 0.04) * 1.5, info.profile && !info.opaque ? 0.45 : 0.8) : null; // clear glass lets most light through
     if (shadow) root.add(shadow);
     // Opaque parts cast real shadows when the quality profile has them; glass and liquids do not (a
     // transparent surface would cast a solid shadow), they keep the soft contact shadow.
     if (this.profile.shadowMap) root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; const mt = m.material as THREE.Material; m.castShadow = !mt.transparent; m.receiveShadow = true; });
     this.scene.add(root);
-    const node: ItemNode = { inst, info, root, proxy, shadow, liquid: null, solid: null, liquidKey: '', ice: null, bubbles: null, liquidH: 0 };
+    const node: ItemNode = { inst, info, root, proxy, shadow, liquid: null, solid: null, liquidKey: '', ice: null, bubbles: null, steam: null, pool: null, liquidH: 0 };
     this.items.set(inst.id, node);
     return node;
   }
@@ -236,7 +284,7 @@ export class LabScene {
         case 'under': {
           const b = state.instances[L.burette]; const bp = resolve(b, depth + 1);
           const tile = all.find((o) => o.location.kind === 'under' && o.location.burette === b.id && o.equipment === 'white-tile');
-          const onTile = tile && tile.id !== inst.id ? 0.008 : 0;
+          const onTile = STAND_BASE + (tile && tile.id !== inst.id ? 0.008 : 0);
           p.set(bp.x, BENCH_TOP + onTile, bp.z); break;
         }
         case 'in-top': {
@@ -279,6 +327,8 @@ export class LabScene {
       }
       if (node.shadow) node.shadow.visible = L.kind !== 'hand' && L.kind !== 'in-top' && L.kind !== 'in-clamp' && L.kind !== 'on-stand';
       this.updateLiquid(node, state);
+      if (node.pool) node.pool.visible = !!node.shadow?.visible;
+      node.root.traverse((o) => { if (!o.userData.shadow) o.layers.enable(MIRROR_LAYER); });
       if (node.info.display) { const text = instrumentDisplay(this.pack, state, inst.id); if (text) drawDisplay(node.info.display, text); }
       if (node.info.gauge) { const v = analogueValue(state, inst.id); if (v !== null) node.info.gauge(v); }
     }
@@ -327,17 +377,29 @@ export class LabScene {
     if (node.liquid) { node.root.remove(node.liquid); node.liquid.geometry.dispose(); node.liquid = null; }
     const geo = liquidGeometry(info.profile, h);
     if (geo) {
-      const base = new THREE.Color(0.62, 0.8, 0.95); const ind = new THREE.Color(c.rgb[0] / 255, c.rgb[1] / 255, c.rgb[2] / 255);
-      const col = base.lerp(ind, Math.min(1, c.alpha * 1.1));
-      const clear = c.alpha < 0.02;
-      const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: clear ? new THREE.Color(0.78, 0.9, 0.98) : col, transparent: true, opacity: Math.min(0.97, (inst.equipment === 'burette-50' || inst.equipment === 'pipette-25' || info.opaque ? 0.7 : clear ? 0.28 : 0.45) + 0.45 * c.alpha), roughness: 0.04, clearcoat: 1, ior: 1.33, envMapIntensity: 1.4, depthWrite: false }));
+      // A clear solution must look clear (cloudy means a precipitate): almost no body colour, seen by its
+      // surface, edges and reflections. A coloured one takes its hue from the engine from the faintest tint on,
+      // and its density from the engine's opacity. Narrow or opaque vessels are drawn a little denser to be readable.
+      const clear = c.name === 'colourless' || c.alpha < 0.02;
+      const ind = new THREE.Color().setRGB(c.rgb[0] / 255, c.rgb[1] / 255, c.rgb[2] / 255, THREE.SRGBColorSpace); // the engine's colours are screen (sRGB) values
+      const col = clear ? new THREE.Color(0.5, 0.66, 0.74) : new THREE.Color(0.5, 0.66, 0.74).lerp(ind, Math.min(1, c.alpha * 6));
+      const floor = inst.equipment === 'burette-50' || inst.equipment === 'pipette-25' || info.opaque ? 0.45 : view.precipitate ? 0.8 : 0.1;
+      const opacity = clear ? floor : Math.min(0.97, Math.max(floor, 0.1 + 0.88 * Math.pow(c.alpha, 0.7)));
+      const m = new THREE.Mesh(geo, dress(new THREE.MeshPhysicalMaterial({ color: col, transparent: true, opacity, roughness: 0.04, clearcoat: 0.6, ior: 1.33, envMapIntensity: 1, depthWrite: false }), { depth: true, glass: { edge: clear ? 0.42 : Math.max(0.42, opacity), tint: 0xc4d3da } }));
       m.renderOrder = 2; node.root.add(m); node.liquid = m;
+    }
+    if (node.shadow && !info.opaque) {
+      if (!node.pool) { node.pool = lightPool(); node.root.add(node.pool); }
+      // Falls away from the ceiling key light (from the left and front), further the deeper the liquid.
+      const r = info.profile[0][0]; node.pool.scale.set(r * 2.6, r * 2.6 + h * 0.8, 1); node.pool.rotation.z = -0.54; node.pool.position.set(r * 0.5 + h * 0.26, 0.0019, -r * 0.8 - h * 0.43);
+      node.pool.material.color.setRGB(c.rgb[0] / 255, c.rgb[1] / 255, c.rgb[2] / 255, THREE.SRGBColorSpace); if (c.alpha < 0.2) node.pool.material.color.setRGB(1, 1, 1);
+      node.pool.material.opacity = geo ? (c.alpha < 0.2 ? 0.16 : 0.42 * c.alpha) : 0;
     }
     if (node.ice) { node.root.remove(node.ice); node.ice = null; }
     if (view.iceG > 0.5) {
       const ice = new THREE.Group(); const n = Math.min(14, 3 + Math.round(view.iceG / 10));
       const r = info.profile[info.profile.length - 1][0] * 0.6; const top = Math.max(h, info.profile[0][1] + 0.01);
-      const mat = new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.72, roughness: 0.22, clearcoat: 1, ior: 1.31, envMapIntensity: 1.3 });
+      const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.8, roughness: 0.24, clearcoat: 1, ior: 1.31, envMapIntensity: 1.3 }), { glass: { edge: 0.95, tint: 0xd6e6ee }, scatter: { colour: 0xe4f4ff, strength: 1 }, grain: { size: 0.002, bump: 0.0003, rough: 0.12 } });
       for (let k = 0; k < n; k++) { const cube = new THREE.Mesh(new THREE.DodecahedronGeometry(0.0072 + (k % 3) * 0.0012, 0), mat); cube.position.set(Math.cos(k * 2.4) * r * ((k % 3) / 3 + 0.3), Math.max(0.008, top - 0.004 - (k % 4) * 0.009), Math.sin(k * 2.4) * r * ((k % 3) / 3 + 0.3)); cube.rotation.set(k, k * 0.7, k * 1.3); ice.add(cube); }
       node.root.add(ice); node.ice = ice;
     }
@@ -348,6 +410,9 @@ export class LabScene {
       for (let k = 0; k < 10; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(view.boiling ? 0.0028 : 0.0018, 6, 5), mat); s.position.set(Math.cos(k * 1.9) * r * (k % 2 ? 0.4 : 0.9), (k / 10) * h, Math.sin(k * 1.9) * r * (k % 2 ? 0.4 : 0.9)); b.add(s); }
       node.root.add(b); node.bubbles = b;
     }
+    // Boiling water: the vapour condenses to a visible mist above the mouth. Drawn only when the engine says it boils.
+    if (view.boiling && !node.steam) { node.steam = this.buildSteam(info); node.root.add(node.steam); }
+    else if (!view.boiling && node.steam) { node.root.remove(node.steam); for (const c2 of node.steam.children) (c2 as THREE.Sprite).material.dispose(); node.steam = null; }
     const isSolidJar = inst.stock && ['solid', 'ice'].includes(this.pack.substances[inst.stock].form);
     if (node.solid) { node.root.remove(node.solid); node.solid = null; }
     if (solidG > 0.001 || isSolidJar) {
@@ -358,8 +423,28 @@ export class LabScene {
     }
   }
 
+  private steamTex: THREE.CanvasTexture | null = null;
+  private buildSteam(info: ModelInfo): THREE.Group {
+    if (!this.steamTex) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+      for (let k = 0; k < 9; k++) { const x = 32 + Math.cos(k * 2.4) * k * 1.6, y = 32 + Math.sin(k * 2.4) * k * 1.6, q = g.createRadialGradient(x, y, 0, x, y, 16); q.addColorStop(0, 'rgba(255,255,255,0.3)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }
+      this.steamTex = new THREE.CanvasTexture(c);
+    }
+    const s = new THREE.Group(); s.userData = { top: info.topY, r: info.profile?.[info.profile.length - 1][0] ?? 0.02 };
+    for (let k = 0; k < 12; k++) { const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.steamTex, transparent: true, depthWrite: false, rotation: k * 1.3 })); p.renderOrder = 4; p.userData.shadow = true; p.userData.p = k / 12; s.add(p); }
+    this.moveSteam(s, 0); return s;
+  }
+  private moveSteam(s: THREE.Group, dt: number) {
+    const { top, r } = s.userData as { top: number; r: number };
+    s.children.forEach((o, k) => {
+      const m = o as THREE.Sprite; const p = m.userData.p = (m.userData.p + dt / 2.6) % 1;
+      m.position.set(Math.sin(k * 2.1 + p * 3) * r * (0.35 + p * 0.7), top - 0.012 + p * 0.17, Math.cos(k * 2.1 + p * 2) * r * (0.35 + p * 0.5));
+      m.scale.setScalar(r * (1 + p * 2.2)); m.material.opacity = Math.sin(Math.min(1, p * 4) * Math.PI / 2) * (1 - p) * 0.34;
+    });
+  }
+
   /** Brief visual gesture; purely cosmetic. */
-  gesture(kind: 'pour' | 'swirl' | 'drop', id: string) { if (!this.reducedMotion) this.gestures.push({ id, kind, t: 0 }); this.wake(); }
+  gesture(kind: Gesture, id: string) { if (!this.reducedMotion) this.gestures.push({ id, kind, t: 0 }); this.wake(); }
 
   /** Keep drawing for a short while (after input or a change in the scene). */
   wake(ms = 1500) { this.activeUntil = Math.max(this.activeUntil, performance.now() + ms); }
@@ -468,7 +553,7 @@ export class LabScene {
 
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.wake();
+    this.renderer.setSize(w, h, false); const px = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.pipeline?.setSize(px.x, px.y); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.wake();
   }
 
   private pickAt(x: number, y: number) {
@@ -576,7 +661,8 @@ export class LabScene {
       // Adaptive resolution: if frames stay slow (under ~40 fps), step the pixel ratio down.
       if (rawDt > 0 && rawDt < 0.5) { this.frameSamples++; if (rawDt > 0.025) this.slowFrames++; }
       if (this.frameSamples >= 90) {
-        if (this.slowFrames > 45 && this.renderer.getPixelRatio() > 1) { this.dprCap = Math.max(1, this.renderer.getPixelRatio() - 0.25); this.renderer.setPixelRatio(this.dprCap); this.resize(); }
+        if (this.slowFrames > 45 && this.stepDownEffects()) { /* effects went first; resolution next time */ }
+        else if (this.slowFrames > 45 && this.renderer.getPixelRatio() > 1) { this.dprCap = Math.max(1, this.renderer.getPixelRatio() - 0.25); this.renderer.setPixelRatio(this.dprCap); this.resize(); }
         this.frameSamples = 0; this.slowFrames = 0;
       }
       const speed = 1.6 * dt;
@@ -605,8 +691,12 @@ export class LabScene {
       else if (this.mouse.inside && !this.mouse.down && !this.drag && this.mouseMoved) { this.pickAt(this.mouse.x, this.mouse.y); this.mouseMoved = false; }
       this.animateGestures(dt);
       if (!this.reducedMotion) for (const n of this.items.values()) if (n.bubbles) for (const b of n.bubbles.children) { b.position.y += dt * 0.05; if (b.position.y > n.liquidH) b.position.y = n.info.profile?.[0][1] ?? 0; }
+      if (!this.reducedMotion) for (const n of this.items.values()) if (n.steam) this.moveSteam(n.steam, dt);
       if (this.highlight) this.highlight.update();
-      this.renderer.render(this.scene, this.camera);
+      this.camera.updateMatrixWorld();
+      if (this.mirror) this.mirror.render(this.renderer, this.scene, this.camera);
+      if (this.pipeline) this.pipeline.render(this.scene, this.camera, rawDt, this.reducedMotion || this.drag !== null);
+      else this.renderer.render(this.scene, this.camera);
     }
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -620,10 +710,21 @@ export class LabScene {
       const wave = Math.sin(p * Math.PI);
       if (g.kind === 'pour') this.hands.right.group.rotation.z = wave * 1.1;
       if (g.kind === 'swirl' && node) { node.root.rotation.x = Math.sin(g.t * 18) * 0.06 * (1 - p); node.root.rotation.z = Math.cos(g.t * 18) * 0.06 * (1 - p); }
-      if (g.kind === 'drop') this.hands.left.group.rotation.z = wave * 0.4;
+      if (g.kind === 'drop' || g.kind === 'run') { this.hands.left.group.rotation.z = wave * 0.4; this.showFalling(g.id, g.kind, g.t, p); }
       if (p >= 1 && node) node.root.rotation.set(0, 0, 0);
       return p < 1;
     });
+  }
+
+  /** What leaves the burette tip: one drop that swells, detaches and falls freely, or a thin steady stream. */
+  private showFalling(id: string, kind: 'drop' | 'run', t: number, p: number) {
+    const b = this.items.get(id), under = [...this.items.values()].find((n) => n.inst.location.kind === 'under' && n.inst.location.burette === id && n.info.profile);
+    const m = this.falling, tip = b?.root.getWorldPosition(new THREE.Vector3()); if (!tip || p >= 1) { m.visible = false; return; }
+    const floor = (under ? under.root.position.y + Math.max(under.liquidH, 0.002) : BENCH_TOP), drop = tip.y - floor;
+    const liquid = b?.liquid?.material as THREE.MeshPhysicalMaterial | undefined; if (liquid) (m.material as THREE.MeshPhysicalMaterial).color.copy(liquid.color);
+    if (kind === 'run') { const len = Math.min(drop, 4.9 * t * t); m.visible = len > 0.002; m.scale.set(0.0009, len / 2, 0.0009); m.position.set(tip.x, tip.y - len / 2, tip.z); return; }
+    const grow = Math.min(1, t / 0.3), fall = Math.max(0, t - 0.3), y = 4.9 * fall * fall, r = 0.0023 * Math.cbrt(grow); // about 0.05 mL
+    m.visible = y < drop; m.scale.set(r, r * (fall ? 1.05 : 1.2), r); m.position.set(tip.x, tip.y - r - y, tip.z);
   }
 
   dispose() {
@@ -631,6 +732,7 @@ export class LabScene {
     if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose(); });
     disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache();
+    this.pipeline?.dispose(); this.mirror?.dispose(); this.steamTex?.dispose(); this.scene.environment?.dispose();
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }

@@ -4,26 +4,36 @@
 
 import * as THREE from 'three';
 import { rbox } from '../../science/stage/geometry';
+import { dress, type Look } from '../../science/stage/look';
 
 // Borosilicate glass: physically based, reflects the room's environment map, alpha-blended rather than
 // using a transmission pass (a second render of the scene, too costly for entry-level phones).
 export const GLASS = new THREE.MeshPhysicalMaterial({ color: 0xeaf3f7, transparent: true, opacity: 0.2, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.47, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide });
 /** The same glass for closed, thick-walled solids: only front faces, or each wall would draw four layers. */
-const GLASS_SOLID = GLASS.clone(); GLASS_SOLID.side = THREE.FrontSide; GLASS_SOLID.opacity = 0.15; // two faces show, not one
+const GLASS_SOLID = GLASS.clone(); GLASS_SOLID.side = THREE.FrontSide; GLASS_SOLID.opacity = 0.1; // two faces show, not one
+// Real glassware is seen mostly by its edges, where the eye looks through more glass.
+const EDGE = 0x8ea6ab;
+dress(GLASS, { glass: { edge: 0.6, tint: EDGE } }); dress(GLASS_SOLID, { glass: { edge: 0.62, tint: EDGE } });
 /** The thicker, more visible rolled rim of a beaker or flask. */
 const RIM = new THREE.MeshPhysicalMaterial({ color: 0xf2f8fb, transparent: true, opacity: 0.55, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.6, depthWrite: false });
 
+dress(RIM, { glass: { edge: 0.8, tint: EDGE } });
+
+/** Fine moulding grain of plastic, sand-cast iron, brushed aluminium. */
+const MOULDED: Look = { grain: { size: 0.0011, bump: 0.00003, rough: 0.1, tone: 0.012 } };
+const CASTING: Look = { grain: { size: 0.0016, bump: 0.00016, rough: 0.14, tone: 0.05 } };
+const BRUSHED: Look = { grain: { size: 0.0009, bump: 0.000012, rough: 0.12, tone: 0.03, stretch: [0.03, 1, 1] } };
 const METAL = new THREE.MeshStandardMaterial({ color: 0xb7bcc1, roughness: 0.26, metalness: 1, envMapIntensity: 1.1 });
 /** Cast-iron retort-stand base: a dark enamelled casting, slightly rough. */
-const CAST = new THREE.MeshStandardMaterial({ color: 0x2c3540, roughness: 0.55, metalness: 0.35 });
+const CAST = new THREE.MeshStandardMaterial({ color: 0x2c3540, roughness: 0.55, metalness: 0.35 }); dress(CAST, CASTING);
 /** PTFE stopcock key and the cork pads of clamp jaws. */
-const PTFE = new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: 0.35 });
-const CORK = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.9 });
+const PTFE = dress(new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: 0.35 }), { scatter: { colour: 0xfff4e2, strength: 0.5 } });
+const CORK = dress(new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.9 }), { grain: { size: 0.0012, bump: 0.0002, rough: 0.05, tone: 0.14 } });
 /** Brushed aluminium hotplate top. */
-const ALU = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 1, envMapIntensity: 0.9 });
-const DARK = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6 });
+const ALU = dress(new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.38, metalness: 1, envMapIntensity: 0.9 }), BRUSHED);
+const DARK = dress(new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6 }), MOULDED);
 const WHITE = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.4 });
-const PLASTIC = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 });
+const PLASTIC = (c: number) => dress(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }), MOULDED);
 
 /** A vessel's inner profile: radius (m) at height y (m) above its base. Used for glass and liquid. */
 export type Profile = [number, number][]; // [radius, y] from bottom to top
@@ -91,7 +101,16 @@ export function heightForVolume(profile: Profile, ml: number): number {
   return Math.min(hi, maxH);
 }
 
-/** The liquid body for a fill height, as a closed lathe (bottom disc + walls + flat surface). */
+/** How far water climbs the glass at the wall, for a liquid surface of radius r (m) filled to height h: about
+ *  2 mm in wide vessels, less in narrow tubes, falling off over the capillary length of water (2.7 mm). */
+export function meniscusRise(r: number, h: number, at: number): number {
+  const edge = Math.min(0.0022, r * 0.45, h * 0.5), flat = Math.exp(-r / 0.0027);
+  return edge * (Math.exp(-(r - at) / 0.0027) - flat) / (1 - flat);
+}
+
+/** The liquid body for a fill height, as a closed lathe: bottom disc, walls and a surface that curves up at
+ *  the glass. The bottom of the meniscus is exactly at h, the level the engine's volume gives, because
+ *  that is the point a learner is taught to read. */
 export function liquidGeometry(profile: Profile, h: number): THREE.BufferGeometry | null {
   if (h <= 0.0005) return null;
   const pts: THREE.Vector2[] = [new THREE.Vector2(0.0001, profile[0][1] + 0.0005)];
@@ -103,10 +122,14 @@ export function liquidGeometry(profile: Profile, h: number): THREE.BufferGeometr
       pts.push(new THREE.Vector2(rr * 0.97, h)); break;
     }
     pts.push(new THREE.Vector2(r * 0.97, Math.max(y, 0.0005)));
+    if (i === 0 && h > y + 0.002) pts.push(new THREE.Vector2(r * 0.97, Math.max(y, 0.0005) + 0.0005)); // keeps the bottom corner crisp, so the wall is lit as a wall
     if (i === profile.length - 1) pts.push(new THREE.Vector2(r * 0.97, h));
   }
+  const R = pts[pts.length - 1].x; pts.pop();
+  pts.push(new THREE.Vector2(R, h + meniscusRise(R, h, R) * 0.8));
+  for (const k of [1, 0.985, 0.96, 0.92, 0.86, 0.76, 0.6, 0.35]) pts.push(new THREE.Vector2(R * k, h + meniscusRise(R, h, R * k)));
   pts.push(new THREE.Vector2(0.0001, h));
-  return new THREE.LatheGeometry(pts, 24);
+  return new THREE.LatheGeometry(pts, 40);
 }
 
 function label(text: string, w = 0.07, h = 0.045, bg = '#fbfaf5', fg = '#1d2430', sub?: string): THREE.Mesh {
@@ -197,14 +220,27 @@ function rim(radius: number, y: number): THREE.Mesh {
 
 /** A soft round shadow that grounds an item on the bench (cheaper than real shadow maps). */
 let shadowTex: THREE.CanvasTexture | null = null;
-export function contactShadow(w: number, d: number): THREE.Mesh {
+export function contactShadow(w: number, d: number, opacity = 0.8): THREE.Mesh {
   if (!shadowTex) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
     const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32); grad.addColorStop(0, 'rgba(0,0,0,0.55)'); grad.addColorStop(0.55, 'rgba(0,0,0,0.25)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 64, 64); shadowTex = new THREE.CanvasTexture(c);
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.8 }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.0015; m.renderOrder = 1; m.userData.shadow = true; return m;
+}
+
+/** Light that has passed through a liquid and landed beside the vessel: tinted by the solution's own colour,
+ *  as on a real bench (bright and colourless for water). */
+let poolTex: THREE.CanvasTexture | null = null;
+export function lightPool(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+  if (!poolTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(32, 32, 1, 32, 32, 32); grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.5, 'rgba(255,255,255,0.55)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64); poolTex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false }));
+  m.rotation.set(-Math.PI / 2, 0, 0); m.position.y = 0.0019; m.renderOrder = 1; m.userData.shadow = true; return m;
 }
 
 /**
@@ -240,13 +276,17 @@ const PLUNGER_HALF = 0.006;
 
 export const BURETTE = { tipToZero: 0.66, tipToFifty: 0.13, length: 0.74 }; // metres from the tip
 
+/** Top of the retort stand's base (m). The tile and flask under a burette stand on it; drawn lower, the base
+ *  would hide the shallow liquid whose colour shows the end point. */
+export const STAND_BASE = 0.02;
+
 export function buildModel(equipment: string, stockLabel?: { name: string; hazard?: string; solid?: boolean }): ModelInfo {
   const g = new THREE.Group();
   const add = (m: THREE.Object3D, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); g.add(m); return m; };
   switch (equipment) {
     case 'retort-stand': {
       // Enamelled cast-iron base with a raised boss the rod screws into; stainless rod with a rounded top.
-      add(new THREE.Mesh(rbox(0.26, 0.02, 0.17, 0.006, 3), CAST), 0, 0.01, 0);
+      add(new THREE.Mesh(rbox(0.26, STAND_BASE, 0.17, 0.006, 3), CAST), 0, STAND_BASE / 2, 0);
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.017, 0.016, 20), CAST), 0, 0.028, -0.06);
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.78, 16), METAL), 0, 0.4, -0.06);
       add(new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), METAL), 0, 0.79, -0.06);
@@ -369,7 +409,7 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     case 'stock-bottle': {
       const solid = !!stockLabel?.solid;
       const profile: Profile = solid ? [[0.035, 0.004], [0.035, 0.1]] : [[0.048, 0.004], [0.048, 0.13], [0.018, 0.165], [0.016, 0.19]];
-      const mat = solid ? new THREE.MeshStandardMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.4, depthWrite: false }) : new THREE.MeshStandardMaterial({ color: 0x8a5a2b, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+      const mat = solid ? new THREE.MeshStandardMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.4, depthWrite: false }) : dress(new THREE.MeshStandardMaterial({ color: 0x7a4a1c, roughness: 0.06, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), { glass: { edge: 0.85, tint: 0x9a7a5a } });
       add(lathe(profile.map(([rr, y]) => [rr + 0.002, y] as [number, number]), mat));
       add(new THREE.Mesh(new THREE.CylinderGeometry(solid ? 0.037 : 0.019, solid ? 0.037 : 0.019, 0.02, 16), PLASTIC(0x1f1f1f)), 0, solid ? 0.11 : 0.2, 0);
       if (stockLabel) add(label(stockLabel.name, solid ? 0.06 : 0.08, solid ? 0.05 : 0.06, '#fbfaf5', '#1d2430', stockLabel.hazard), 0, solid ? 0.05 : 0.07, (solid ? 0.035 : 0.048) + 0.004);
@@ -377,21 +417,22 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     }
     case 'wash-bottle': {
       const profile: Profile = [[0.035, 0.003], [0.035, 0.12], [0.012, 0.14]];
-      add(lathe(profile.map(([rr, y]) => [rr + 0.0015, y] as [number, number]), new THREE.MeshStandardMaterial({ color: 0xf2f6fa, transparent: true, opacity: 0.55, depthWrite: false })));
+      add(lathe(profile.map(([rr, y]) => [rr + 0.0015, y] as [number, number]), dress(new THREE.MeshStandardMaterial({ color: 0xf2f6fa, roughness: 0.4, transparent: true, opacity: 0.55, depthWrite: false }), { glass: { edge: 0.8 }, scatter: { colour: 0xf4f8ff, strength: 0.6 } })));
       const nozzle = add(new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.003, 0.07, 8), PLASTIC(0xffffff)), 0.015, 0.16, 0); nozzle.rotation.z = -0.9;
       add(label('Distilled water', 0.06, 0.03), 0, 0.06, 0.038);
       return { group: g, profile, topY: 0.14, fixedFill: 0.6 };
     }
     case 'dropper-bottle': {
       const profile: Profile = [[0.016, 0.003], [0.016, 0.055]];
-      add(lathe([[0.018, 0], [0.018, 0.058]], new THREE.MeshStandardMaterial({ color: 0x6b3a1e, transparent: true, opacity: 0.6, depthWrite: false })));
+      add(lathe([[0.018, 0], [0.018, 0.058]], dress(new THREE.MeshStandardMaterial({ color: 0x6b3a1e, roughness: 0.06, transparent: true, opacity: 0.6, depthWrite: false }), { glass: { edge: 0.9, tint: 0x9a7a5a } })));
       add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.03, 10), PLASTIC(0x111111)), 0, 0.073, 0);
       if (stockLabel) add(label(stockLabel.name.replace(/ indicator/i, ''), 0.035, 0.025), 0, 0.03, 0.019);
       return { group: g, profile, topY: 0.09, fixedFill: 0.7 };
     }
     case 'hotplate': {
       // Moulded chassis with rounded edges, a recessed control strip, rubber feet and a brushed aluminium
-      // top plate. The plate's glow is the engine's heater setting (gauge), never a temperature.
+      // top plate. The faint warmth on the plate is the engine's heater setting (gauge), never a temperature:
+      // an aluminium plate at these settings does not glow.
       add(new THREE.Mesh(rbox(0.2, 0.066, 0.22, 0.012, 3), PLASTIC(0xe9e9e4)), 0, 0.037, 0);
       add(new THREE.Mesh(rbox(0.19, 0.03, 0.006, 0.003, 2), PLASTIC(0x3a3f45)), 0, 0.035, 0.108);
       for (const x of [-0.08, 0.08]) for (const z of [-0.09, 0.09]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.004, 12), DARK), x, 0.002, z);
@@ -401,7 +442,7 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
       const dial = add(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.012, 24), PLASTIC(0x222222)), 0.06, 0.035, 0.115); dial.rotation.x = Math.PI / 2;
       const pointer = new THREE.Mesh(rbox(0.003, 0.002, 0.009, 0.0008, 1), WHITE); pointer.position.set(0, 0.0062, -0.007); dial.add(pointer); // turns with the dial
       const d = displayPanel(0.06, 0.02); add(d.mesh, -0.04, 0.035, 0.1115); drawDisplay(d, 'HEAT 0');
-      return { group: g, topY: 0.08, display: d, gauge: (v) => { plateMat.emissiveIntensity = v * 0.08; dial.rotation.y = v * 0.7; } };
+      return { group: g, topY: 0.08, display: d, gauge: (v) => { plateMat.emissiveIntensity = v * 0.012; dial.rotation.y = v * 0.7; } };
     }
     case 'thermometer': {
       // Origin at the bulb. Scale −10 to 110 °C over 0.24 m.
@@ -432,7 +473,7 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
     }
     case 'evaporating-basin': {
       const profile: Profile = [[0.02, 0.004], [0.045, 0.025], [0.055, 0.04]];
-      const porcelain = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.35, side: THREE.DoubleSide });
+      const porcelain = dress(new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.22, side: THREE.DoubleSide }), { scatter: { colour: 0xffe9cf, strength: 0.35 } });
       add(lathe([[0.022, 0], [0.047, 0.023], [0.058, 0.04]], porcelain, 28));
       return { group: g, profile, topY: 0.04, opaque: true };
     }
@@ -511,8 +552,9 @@ export function buildModel(equipment: string, stockLabel?: { name: string; hazar
  * a sleeve cuff, relaxed and slightly curled as if ready to grasp. Gloves and coat sleeves change the look.
  */
 export function buildHand(side: 1 | -1): { group: THREE.Group; skin: THREE.MeshStandardMaterial; sleeve: THREE.MeshStandardMaterial; grip: THREE.Object3D } {
-  const skin = new THREE.MeshStandardMaterial({ color: 0xa8775a, roughness: 0.62, metalness: 0, envMapIntensity: 0.35 });
-  const sleeve = new THREE.MeshStandardMaterial({ color: 0x3c4a5d, roughness: 0.9 });
+  // Skin scatters light: warm, soft shadow edges and a glow at thin fingertips; fine creases and uneven tone.
+  const skin = dress(new THREE.MeshStandardMaterial({ color: 0xa8775a, roughness: 0.62, metalness: 0, envMapIntensity: 0.35 }), { scatter: { colour: 0xff8a62, strength: 0.4, wrap: 0.5 }, grain: { size: 0.0016, bump: 0.00014, rough: 0.12, tone: 0.07 } });
+  const sleeve = dress(new THREE.MeshStandardMaterial({ color: 0x3c4a5d, roughness: 0.9 }), { grain: { size: 0.0012, bump: 0.0002, rough: 0.04, tone: 0.08, stretch: [1, 0.4, 1] } });
   const group = new THREE.Group();
   // Palm: a flattened rounded block, narrower at the wrist.
   const palmGeo = new THREE.SphereGeometry(1, 20, 14); palmGeo.scale(0.041, 0.016, 0.05);

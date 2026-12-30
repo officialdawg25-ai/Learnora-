@@ -14,6 +14,8 @@ import * as THREE from 'three';
 import type { StageProfile } from '../quality';
 import { canvasTexture, contactShadow, mesh, rbox } from './geometry';
 import type { MaterialLibrary } from './materials';
+import { dress } from './look';
+import { fbm } from './textures';
 
 export const BENCH_Y = 0.9;
 export interface BenchBox { x0: number; x1: number; z0: number; z1: number; y: number }
@@ -51,7 +53,7 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
   }
   const ceil = mesh(new THREE.PlaneGeometry(W, D), lib.get('ceiling'), [cx, ROOM.h, cz], { cast: false }); ceil.rotation.x = Math.PI / 2; g.add(ceil);
   // Recessed LED panels (0.6 × 1.2 m) in a regular grid.
-  const panel = lib.own(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfbfcff, emissiveIntensity: 1.6, roughness: 0.6 }));
+  const panel = lib.own(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfbfcff, emissiveIntensity: 1.6, roughness: 0.6 })); panel.name = 'led-panel';
   const trim = lib.get('plasticWhite');
   for (const x of [-2.2, 0, 2.2]) for (const z of [-1.2, 0.6, 2.2]) {
     const pm = mesh(new THREE.PlaneGeometry(0.58, 1.18), panel, [x, ROOM.h - 0.004, z], { cast: false, receive: false }); pm.rotation.x = Math.PI / 2; g.add(pm);
@@ -59,16 +61,30 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
   }
 
   // Back wall: three windows with aluminium frames, a sill, and the daylit view beyond.
-  const view = canvasTexture(2048, 640, (c) => {
-    const sky = c.createLinearGradient(0, 0, 0, 640); sky.addColorStop(0, '#9fc3df'); sky.addColorStop(0.55, '#d4e4ee'); sky.addColorStop(1, '#e9eee8'); c.fillStyle = sky; c.fillRect(0, 0, 2048, 640);
-    c.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 9; i++) { c.beginPath(); c.ellipse(120 + i * 230, 90 + (i % 3) * 30, 140, 22, 0, 0, Math.PI * 2); c.fill(); }
-    // A school yard: distant hills, trees and the next building, painted soft as if out of focus.
-    c.fillStyle = '#9fb39a'; c.beginPath(); c.moveTo(0, 430); for (let x = 0; x <= 2048; x += 64) c.lineTo(x, 400 - Math.sin(x / 300) * 30 - Math.sin(x / 97) * 8); c.lineTo(2048, 640); c.lineTo(0, 640); c.fill();
-    for (let i = 0; i < 26; i++) { const x = (i * 83) % 2048, r = 40 + (i * 37) % 30; c.fillStyle = i % 2 ? '#5f7f55' : '#6e8d5f'; c.beginPath(); c.arc(x, 430 - r * 0.6, r, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#c9c0ae'; c.fillRect(1300, 330, 600, 200); c.fillStyle = '#a8a294'; for (let i = 0; i < 8; i++) c.fillRect(1330 + i * 72, 360, 40, 60);
-    c.fillStyle = '#b9b49f'; c.fillRect(0, 520, 2048, 120);
+  // A school yard, drawn small and enlarged so it is soft, as it looks out of focus behind the bench.
+  const small = document.createElement('canvas'); small.width = 384; small.height = 120;
+  {
+    const c = small.getContext('2d')!;
+    const sky = c.createLinearGradient(0, 0, 0, 80); sky.addColorStop(0, '#8fb9dc'); sky.addColorStop(0.7, '#d3e3ee'); sky.addColorStop(1, '#eef1ea'); c.fillStyle = sky; c.fillRect(0, 0, 384, 120);
+    const im = c.getImageData(0, 0, 384, 120), d = im.data; const put = (i: number, r: number, g: number, b: number, a: number) => { d[i] += (r - d[i]) * a; d[i + 1] += (g - d[i + 1]) * a; d[i + 2] += (b - d[i + 2]) * a; };
+    for (let y = 0; y < 120; y++) for (let x = 0; x < 384; x++) {
+      const i = (y * 384 + x) * 4, u = x / 384, v = y / 120;
+      put(i, 252, 252, 250, Math.max(0, fbm(u, v * 0.8, 5, 4, 7) - 0.5) * 2.2 * (1 - v)); // cloud
+      if (y > 74 - fbm(u, 0.1, 6, 3, 9) * 14) put(i, 142, 164, 150, 0.8); // far hills, pale with distance
+      if (x > 244 && x < 352 && y > 60 && y < 100) { const win = (x - 250) % 14 < 7 && y > 66 && y < 78; put(i, win ? 118 : 201, win ? 126 : 190, win ? 134 : 170, 1); } // next building
+      const crown = 96 - Math.max(0, fbm(u, 0.3, 14, 3, 12) - 0.22) * 62; // trees: leafy noise, lit from above
+      if (y > crown && y < 104) { const leaf = fbm(u, v * 0.32, 90, 3, 15), lit = 0.55 + 0.9 * leaf - (y - crown) / 90; put(i, 88 * lit, 118 * lit, 66 * lit, 0.94); }
+      if (y >= 100) { const g = fbm(u, v * 0.32, 60, 2, 19); put(i, 128 + g * 34, 140 + g * 26, 96 + g * 26, 1); } // grass
+    }
+    c.putImageData(im, 0, 0);
+  }
+  const view = canvasTexture(1536, 480, (c) => {
+    // Smooth enlargement, laid over itself slightly shifted: a cheap lens blur that works in every browser.
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, 1536, 480);
+    for (let k = 1; k <= 12; k++) { c.globalAlpha = 1 / (k + 1); c.drawImage(small, Math.cos(k * 2.4) * k * 0.9, Math.sin(k * 2.4) * k * 0.9, 1536, 480); }
+    c.globalAlpha = 1;
   });
-  const outside = mesh(new THREE.PlaneGeometry(9, 2.8), lib.own(new THREE.MeshBasicMaterial({ map: view.tex })), [0, 1.9, ROOM.z0 - 1.2], { cast: false, receive: false });
+  const outside = mesh(new THREE.PlaneGeometry(9, 2.8), lib.own(new THREE.MeshBasicMaterial({ map: view.tex })), [0, 1.9, ROOM.z0 - 1.2], { cast: false, receive: false, name: 'outside-view' });
   g.add(outside);
   const winW = 1.3, winH = 1.45, sill = 1.05;
   for (const x of [-2.0, 0, 2.0]) {
@@ -184,7 +200,7 @@ function sideBench(g: THREE.Group, lib: MaterialLibrary, x0: number, wallZ: numb
 /** Chemistry side bench: stock bottles in trays (amber and clear glass, blank labels: no invented
  *  reagent names), a wash bottle and a stack of spare beakers. Decoration only: none is pickable. */
 function reagentShelf(g: THREE.Group, lib: MaterialLibrary, z: number, h: number) {
-  const amber = lib.own(new THREE.MeshPhysicalMaterial({ color: 0x7a3b10, roughness: 0.12, transmission: 0, transparent: true, opacity: 0.82, clearcoat: 0.6 }));
+  const amber = lib.own(dress(new THREE.MeshPhysicalMaterial({ color: 0x52260a, roughness: 0.07, transmission: 0, transparent: true, opacity: 0.8, clearcoat: 0.6 }), { glass: { edge: 0.96, tint: 0x8a6a4a } }));
   const clear = lib.get('glassTint');
   const cap = lib.get('plasticDark'), label = lib.get('paper');
   for (const [tx, n] of [[-1.6, 5], [-0.55, 6], [0.6, 5]] as const) {

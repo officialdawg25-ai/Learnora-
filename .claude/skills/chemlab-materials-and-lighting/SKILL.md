@@ -12,7 +12,8 @@ description: Physically based materials, procedural textures and lighting for th
 ## Lighting
 - `Stage`: ACES filmic tone mapping, sRGB output, RoomEnvironment PMREM at ~0.42 intensity.
 - `buildLabRoom`: hemisphere 0.55, key directional 2.0 from the windows (casts shadows if the profile allows; frustum ±1.9 × ±1.4 around the bench), rim 0.7.
-- Shadows: PCF on balanced, PCFSoft on high, none on low (contact-shadow decals remain).
+- Shadows: PCF on balanced, PCFSoft on high, none on low (contact-shadow decals remain). ChemLab uses PCF with a shadow radius on both.
+- ChemLab (`LabScene`) differs: Neutral tone mapping (keeps indicator hues), light captured from the room itself, `dress()` in `look.ts` for grain, scattering, glass edges and liquid depth, and `pipeline.ts` for reflection, occlusion, blur and grade. Engine colours are sRGB: convert them. See `docs/science-labs/stage/06-chemlab-realism.md`.
 
 ## Review
 - Compare against a photo-real reference mentally: does metal reflect the room, does wood show grain at inspect distance, do objects sit on surfaces? Screenshot at inspect distance, not only the overview.

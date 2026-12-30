@@ -56,3 +56,16 @@ export function stageProfile(q: LabQuality = effectiveQuality()): StageProfile {
     : p === 'balanced' ? { quality: 'balanced', dprCap: 1.5, antialias: false, shadowMap: 1024, softShadows: false, texture: 512, anisotropy: 4, props: true, detail: 0.8 }
       : { quality: 'high', dprCap: 2, antialias: true, shadowMap: 2048, softShadows: true, texture: 1024, anisotropy: 8, props: true, detail: 1 };
 }
+
+/** Picture effects in ChemLab for each profile. Low draws the plain scene (same models, colours, liquids and
+ *  tone mapping). On Automatic the lab also switches effects off, one group at a time, if frames stay slow,
+ *  before it lowers the resolution; a profile the learner picked themselves keeps its effects. */
+export interface LabEffects {
+  /** Multisampling of the high-range picture (antialiasing). */ samples: number;
+  /** Ambient occlusion samples per pixel at half resolution; 0 = off. */ aoTaps: number;
+  motionBlur: boolean;
+  /** Edge length of the bench reflection; 0 = off. */ mirror: number;
+}
+export function labEffects(q: LabQuality = effectiveQuality()): LabEffects | null {
+  return q === 'high' ? { samples: 4, aoTaps: 10, motionBlur: true, mirror: 1024 } : q === 'balanced' ? { samples: 0, aoTaps: 6, motionBlur: true, mirror: 512 } : null;
+}

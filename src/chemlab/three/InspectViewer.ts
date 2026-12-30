@@ -17,7 +17,7 @@ export class InspectViewer {
     const q = renderSettings();
     this.renderer = new THREE.WebGLRenderer({ antialias: q.antialias, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.dprCap));
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     host.appendChild(this.renderer.domElement);
     this.scene.background = new THREE.Color(0xe9ecef);
