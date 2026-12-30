@@ -277,7 +277,7 @@ export abstract class Stage {
     const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
     if (!this.stocked) { this.stocked = true; if (this.room.store) this.store = fillStore(this.room.store, this.roomGroup, this.pickables.filter((p) => p.stored !== null).map((p) => ({ id: p.id, name: p.info().name, category: p.info().category, make: p.stored ?? (() => p.root.clone()) }))); }
     const moving = this.animate(now, dt) || (this.hands.busy && !this.hands.hidden);
-    const cam = this.rig.update(Math.min(dt, 0.05));
+    const cam = this.rig.update(dt);
     if (moving || cam || now < this.activeUntil) {
       if (this.selected && (moving)) this.placeMarker();
       if (this.picture.pace(dt)) this.resize();

@@ -275,7 +275,7 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
       // The camera eases towards the home view, or towards the piece being looked at closely.
       const home = this.view(this.camera.aspect < 0.8);
       const want = { target: this.focusOn?.target ?? home.target, dist: (this.focusOn?.dist ?? home.dist) * this.zoomK, lift: this.focusOn ? this.focusOn.dist * (this.focusOn.az && this.focusOn.dist > 1.5 ? 0.14 : 0.28) : home.lift ?? 0, az: this.focusOn?.az ?? 0 }; // look down a little at bench items
-      const k = this.reducedMotion || !this.cam ? 1 : Math.max(0.16, 1 - Math.exp(-dt * 9));
+      const k = this.reducedMotion || !this.cam ? 1 : 1 - Math.exp(-9 * Math.min(0.25, Math.max(raw, 0.016))) /* real elapsed time: a slow device turns as fast, in fewer frames */;
       this.cam ??= { target: want.target.clone(), dist: want.dist, lift: want.lift, az: want.az };
       this.cam.target.lerp(want.target, k); this.cam.dist += (want.dist - this.cam.dist) * k; this.cam.lift += (want.lift - this.cam.lift) * k; this.cam.az += (want.az - this.cam.az) * k;
       if (Math.abs(want.az - this.cam.az) < 1e-4) this.cam.az = want.az;

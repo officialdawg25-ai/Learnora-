@@ -641,7 +641,7 @@ export class LabScene {
         this.pos.x += (fx * cos + fz * sin) * speed; this.pos.z += (-fx * sin + fz * cos) * speed; this.clampPos();
       }
       if (this.focus) {
-        const k = this.reducedMotion ? 1 : Math.min(1, dt * 6);
+        const k = this.reducedMotion ? 1 : 1 - Math.exp(-6 * Math.min(0.25, rawDt)); // real elapsed time: a slow device turns as fast, in fewer frames
         let dy = this.focus.yaw - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         this.yaw += dy * k; this.pitch += (this.focus.pitch - this.pitch) * k;
         if (Math.abs(dy) < 0.002 && Math.abs(this.focus.pitch - this.pitch) < 0.002) this.focus = null;

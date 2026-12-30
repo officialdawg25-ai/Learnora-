@@ -40,7 +40,7 @@ const LABS = [['PL-01', /simple pendulum/], ['PL-02', /Hooke’s law/], ['PL-03'
       // Pointer or touch: a real click or tap on a visible point of the last piece selects that piece.
       await h.p.locator('.cl-viewport').focus(); await h.p.keyboard.press('0');
       // Wait for the gliding camera to come to rest: a point worked out mid-glide is somewhere else by the time it is tapped.
-      await h.p.waitForTimeout(300); await h.p.waitForFunction(() => document.querySelector('.cl-viewport').stage.look3d().resting, null, { timeout: 30000 });
+      await h.p.waitForTimeout(300); await h.p.waitForFunction(() => document.querySelector('.cl-viewport').stage.look3d().resting, null, { timeout: 90000 });
       const target = await h.p.evaluate(() => {
         const host = document.querySelector('.cl-viewport'); const st = host.stage; const canvas = host.querySelector('canvas'); const r = canvas.getBoundingClientRect();
         // Try vertices of each piece until one is in front of the camera, unobstructed and not under the HUD.

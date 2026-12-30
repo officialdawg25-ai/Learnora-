@@ -27,7 +27,7 @@ async function chem(b, phone) {
   if (!(await canvas.count())) { expect(`${tag}: 3D view available`, false); return h.ctx.close(); }
   await p.waitForFunction(() => document.querySelector('.cl-viewport canvas')?.labProbe, null, { timeout: 60000 });
   const panel = p.locator('.cl-panel'), sel = panel.locator('select').first();
-  const goTo = async (re) => { await sel.selectOption(await sel.locator('option').filter({ hasText: re }).first().getAttribute('value')); await p.waitForFunction(() => document.querySelector('.cl-viewport canvas').labProbe.settled(), null, { timeout: 20000 }); await p.waitForTimeout(300); };
+  const goTo = async (re) => { await sel.selectOption(await sel.locator('option').filter({ hasText: re }).first().getAttribute('value')); await p.waitForFunction(() => document.querySelector('.cl-viewport canvas').labProbe.settled(), null, { timeout: 60000 }); await p.waitForTimeout(300); };
   const act = async (re) => { await panel.locator('.cl-actions button').filter({ hasText: re }).first().click(); await p.waitForTimeout(200); };
   const knob = () => canvas.evaluate((c) => c.labProbe.control('hotplate-1')), drag = await dragger(h, phone);
   expect(`${tag}: everything in the item list has a place in the cupboard`, await p.evaluate(() => { const c = document.querySelector('.cl-viewport canvas').labProbe; return [...document.querySelectorAll('.cl-panel select')[0].options].filter((o) => o.value).every((o) => c.shelf(o.value)); }));
@@ -51,8 +51,10 @@ async function phys(b, phone) {
   const k = await at(); expect(`${tag}: the voltage knob is on screen`, !!k); if (!k) return h.ctx.close(); const v0 = await volts();
   const said = await drag(k, 70), v1 = await volts(); expect(`${tag}: turning the knob right raises the voltage (${v0} → ${v1} V, shown ${said})`, v1 > v0 && said.includes(String(Number(v1))));
   const said2 = await drag(await at(), -30), v2 = await volts(); expect(`${tag}: turning it left lowers it (${v2} V, shown ${said2})`, v2 < v1);
-  const yaw = () => p.evaluate(() => { const e = document.querySelector('.cl-viewport').stage.camera.matrixWorld.elements; return -e[8]; }); // how far right the camera faces
-  await p.getByRole('button', { name: 'Storage cupboard', exact: true }).click(); await p.waitForTimeout(1500); expect(`${tag}: the storage button turns the view to the cupboard`, (await yaw()) > 0.7);
+  // Wait for the turn itself, not for a fixed time: on a CI machine one frame can take a second or more.
+  await p.getByRole('button', { name: 'Storage cupboard', exact: true }).click();
+  const turned = await p.waitForFunction(() => -document.querySelector('.cl-viewport').stage.camera.matrixWorld.elements[8] > 0.7, null, { timeout: 60000 }).then(() => true, () => false); // how far right the camera faces
+  expect(`${tag}: the storage button turns the view to the cupboard`, turned);
   await p.getByRole('button', { name: 'Apparatus list' }).click(); const kept = p.locator('.stage-list').getByRole('button', { name: /in the storage cupboard/ }), n = await kept.count();
   expect(`${tag}: the list names what the cupboard holds (${n} items)`, n >= 4); await kept.first().click(); await p.waitForTimeout(400); expect(`${tag}: a stored item opens its card`, (await p.locator('.stage-card h3').innerText()).length > 2);
   expect(`${tag}: no page errors`, h.errors.length === 0); if (h.errors.length) console.log(h.errors.slice(0, 3).join('\n')); await h.ctx.close();
