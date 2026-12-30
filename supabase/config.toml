@@ -38,3 +38,7 @@ verify_jwt = false
 
 [functions.chemlab-attempt]
 verify_jwt = true
+
+# Read-only status for Orion Ventures; it checks its own token.
+[functions.orion-status]
+verify_jwt = false
