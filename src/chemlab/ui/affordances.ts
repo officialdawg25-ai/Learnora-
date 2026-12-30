@@ -118,7 +118,7 @@ export function affordances(pack: Pack, s: LabState, target: Target): Affordance
     }
     if (SWIRLABLE.has(t.equipment) && t.vessel && t.vessel.volumeMl > 0 && t.location.kind !== 'on-hotplate') out.push({ id: 'swirl', label: `Swirl ${tName}`, build: () => ({ type: 'swirl', vessel: t.id }) });
     if (STIRRABLE.has(t.equipment) && t.vessel && !t.stock && (t.vessel.volumeMl > 0 || t.vessel.iceG)) out.push({ id: 'stir', label: `Stir ${tName} with a glass rod`, build: () => ({ type: 'stir', vessel: t.id }) });
-    if (t.equipment === 'hotplate') out.push({ id: 'dial', label: `Set the hotplate dial (now ${t.power ?? 0})`, amount: { label: 'Dial setting (0 = off)', unit: '', min: 0, max: 6, step: 1, initial: t.power ? 0 : 6 }, build: (v) => ({ type: 'hotplate', instrument: t.id, setting: Math.round(v) }), kind: 'primary' });
+    if (t.equipment === 'hotplate') out.push({ id: 'dial', label: `Set the hotplate dial (now ${t.power ?? 0})`, amount: { label: 'Dial setting (0 = off)', unit: '', min: 0, max: 6, step: 1, initial: t.power || 1 }, build: (v) => ({ type: 'hotplate', instrument: t.id, setting: Math.round(v) }), kind: 'primary' });
     if (t.equipment === 'stopwatch') {
       out.push({ id: 'timer', label: t.timerStartS === undefined ? 'Start the stopwatch' : 'Restart the stopwatch from zero', build: () => ({ type: 'start-timer', instrument: t.id }) });
       if (t.timerStartS !== undefined) out.push({ id: 'read-timer', label: 'Read the stopwatch', build: () => ({ type: 'read', instrument: t.id, eyeOffset: 0 }) });

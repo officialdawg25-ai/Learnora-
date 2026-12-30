@@ -166,7 +166,7 @@ export class NewtonStage extends Stage implements InteractiveStage {
       info: () => this.info('slotted-mass', `${this.count('bench')} spare 20 g masses on the bench (not part of the moving system)`, this.count('bench') ? [this.act('bench', 'Add one to the hanger')] : [], 'Drag a spare mass onto the hanger'),
       focus: () => ({ target: this.spares.getWorldPosition(new THREE.Vector3()), dist: 0.3 }), enabled: () => !this.run,
       drag: { hint: 'Drag a spare mass onto the hanger', begin: (hit) => (!this.run && hit.object.userData.disc !== undefined ? this.beginMassDrag('bench', hit) : false), move: (r) => this.moveGhost(r), end: () => this.endMassDrag() } });
-    this.register({ id: 'runway', root: this.track,
+    this.register({ id: 'runway', root: this.track, stored: () => { const c = this.track.clone(); for (const k of this.gates.map((g) => c.children[this.track.children.indexOf(g.group)])) k.removeFromParent(); return c; },
       info: () => this.info('runway', `Far end raised ${Math.round(this.state?.raiseMm ?? 0)} mm on packing · 1.20 m long`, [this.act('raise', 'Set the raise…'), ...this.runActions()]),
       focus: () => ({ target: new THREE.Vector3(RX0 + L / 2, SURF, RZ), dist: 1.25 }) });
     this.register({ id: 'packing', root: this.pack.group,
@@ -175,7 +175,7 @@ export class NewtonStage extends Stage implements InteractiveStage {
     this.register({ id: 'pulley', root: pulleyGroup,
       info: () => this.info('pulley', 'Turns freely on a brass bush; the bearing adds a small friction and the wheel a little rotating mass', this.hookAction()),
       focus: () => ({ target: new THREE.Vector3(PX, PY - 0.02, RZ), dist: 0.3 }) });
-    this.register({ id: 'string', root: this.stringGroup,
+    this.register({ id: 'string', root: this.stringGroup, stored: null,
       info: () => this.info('string', this.state?.hooked ? 'Hooked to the car’s front eye: the hanger pulls the car' : 'Unhooked: only the slope and friction act on the car', this.hookAction()),
       focus: () => ({ target: new THREE.Vector3(PX - 0.15, PY, RZ), dist: 0.5 }) });
     this.gates.forEach((g, i) => this.register({ id: `light-gate-${i + 1}`, root: g.group,

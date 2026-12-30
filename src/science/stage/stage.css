@@ -58,3 +58,8 @@
 
 /* While an object card is open (bottom left), the status line moves clear of it. */
 .stage-view:has(.stage-card) .cl-aim{left:auto;right:56px;transform:none;max-width:calc(100% - 460px)}
+
+/* The setting while a knob or slider is being moved. */
+.stage-turn{position:absolute;z-index:8;pointer-events:none;background:#101417;color:#fff;border-radius:6px;padding:8px 12px;font:700 16px/1.2 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 16px rgba(0,0,0,.35);border-left:4px solid #3d8bfd;white-space:nowrap}
+.stage-turn[hidden]{display:none}
+.stage-list h4{margin:12px 0 6px;font-size:12px;color:#93a0aa;font-weight:650}

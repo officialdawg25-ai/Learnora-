@@ -4,29 +4,33 @@
 // animated with the engine's own period.
 
 import * as THREE from 'three';
-import { BOB_DIAMETER_M, DAMPING_TAU_S, period, type PState } from '../engine/pendulum';
+import { ANGLE_RANGE, BOB_DIAMETER_M, DAMPING_TAU_S, period, type PState } from '../engine/pendulum';
+import { mesh } from '../../science/stage/geometry';
+import { dress } from '../../science/stage/look';
+import { metal } from '../../science/stage/objects/parts';
+import { caliper, stopwatch } from '../../science/stage/objects/stands';
 import { BENCH, PhysicsRoomScene } from './room';
 
 const PIVOT = new THREE.Vector3(0, BENCH + 1.4, -0.35);
 
 export class PendulumScene extends PhysicsRoomScene {
   private arm = new THREE.Group();        // rotates about the pivot
-  private string: THREE.Mesh; private bob: THREE.Mesh;
-  private watch: { tex: THREE.CanvasTexture; g: CanvasRenderingContext2D };
+  private string: THREE.Mesh; private bob: THREE.Mesh; private eye: THREE.Object3D; private pulled: number | null = null;
+  private watch = stopwatch();
   private state: PState | null = null;
   private swingStart = 0;
 
   constructor(host: HTMLElement, onContextLost: () => void) {
-    super(host, onContextLost, ['T = 2π √(L / g)', 'T² = (4π² / g) · L', 'g = 4π² ÷ gradient']);
-    const s = this.scene; const steel = this.steel();
+    super(host, onContextLost, ['T = 2π √(L / g)', 'T² = (4π² / g) · L', 'g = 4π² ÷ gradient'], true);
+    const s = this.scene;
     const a1 = this.count;
     this.retortStand(PIVOT.x, PIVOT.y, PIVOT.z);
-    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 12), this.mat(0xb08a5a, 0.9)); cork.position.copy(PIVOT).add(new THREE.Vector3(0, 0.005, 0)); s.add(cork);
+    for (const k of [0, 1]) { const half = mesh(new THREE.CylinderGeometry(0.0095, 0.0075, 0.026, 28, 1, false, k * Math.PI + 0.08, Math.PI - 0.16), this.lib.get('cork'), [PIVOT.x, PIVOT.y + 0.013, PIVOT.z]); s.add(half); } // the string is gripped between two halves, so the pivot is a point
     this.apparatus({ id: 'stand', name: 'Retort stand and clamp', category: 'Support', purpose: 'Holds the top of the string still, so the pendulum swings from one fixed point.', summary: () => 'A clamp with split cork holds the string at the pivot.', parts: this.since(a1) });
     // Protractor at the pivot (printed half-disc facing the viewer).
     const a2 = this.count;
-    const p = this.canvas(512, 256); const pg = p.g;
-    pg.fillStyle = 'rgba(250,250,245,.85)'; pg.beginPath(); pg.arc(256, 0, 250, 0, Math.PI); pg.fill(); pg.strokeStyle = '#1d2430'; pg.fillStyle = '#1d2430'; pg.font = 'bold 18px Arial';
+    const p = this.canvas(1024, 512); p.tex.anisotropy = 8; const pg = p.g; pg.scale(2, 2);
+    pg.fillStyle = 'rgba(236,246,250,.62)'; pg.beginPath(); pg.arc(256, 0, 250, 0, Math.PI); pg.fill(); pg.strokeStyle = '#1d2430'; pg.fillStyle = '#1d2430'; pg.font = 'bold 18px Arial';
     for (let d = -90; d <= 90; d += 5) { const a = (d * Math.PI) / 180; const r0 = d % 10 === 0 ? 205 : 222; pg.lineWidth = d % 10 === 0 ? 3 : 1.5; pg.beginPath(); pg.moveTo(256 + Math.sin(a) * r0, Math.cos(a) * r0); pg.lineTo(256 + Math.sin(a) * 248, Math.cos(a) * 248); pg.stroke(); if (d % 30 === 0) pg.fillText(String(Math.abs(d)), 248 + Math.sin(a) * 180, Math.cos(a) * 180 + 6); }
     const prot = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: p.tex, transparent: true, depthWrite: false })); prot.position.set(PIVOT.x, PIVOT.y - 0.05, PIVOT.z + 0.012); s.add(prot);
     this.apparatus({ id: 'protractor', name: 'Protractor', category: 'Measuring', purpose: 'Shows the release angle of the string.', summary: () => 'Mounted behind the pivot.', parts: this.since(a2) });
@@ -36,21 +40,19 @@ export class PendulumScene extends PhysicsRoomScene {
     // String and bob on an arm that rotates about the pivot.
     const a4 = this.count;
     this.arm.position.copy(PIVOT); s.add(this.arm);
-    this.string = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 1, 6), this.mat(0xf4f1e8, 0.9)); this.arm.add(this.string);
-    this.bob = new THREE.Mesh(new THREE.SphereGeometry(BOB_DIAMETER_M / 2, 24, 16), new THREE.MeshStandardMaterial({ color: 0xc9a14a, metalness: 0.85, roughness: 0.28 })); this.arm.add(this.bob);
-    this.apparatus({ id: 'pendulum', name: 'String and bob', category: 'Apparatus', purpose: 'The pendulum itself: its period depends on its length.', summary: () => this.state?.swinging ? 'Swinging.' : 'At rest.', parts: this.since(a4) });
+    this.string = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 1, 8), this.mat(0x27324a, 0.85)); this.arm.add(this.string);
+    this.bob = new THREE.Mesh(new THREE.SphereGeometry(BOB_DIAMETER_M / 2, 48, 32), dress(new THREE.MeshStandardMaterial({ color: 0xc79a3c, metalness: 1, roughness: 0.24 }), { grain: { size: 0.0009, bump: 0.00001, rough: 0.1, tone: 0.03 } })); this.eye = mesh(new THREE.TorusGeometry(0.0022, 0.0007, 8, 18), metal()); this.arm.add(this.eye); this.arm.add(this.bob);
+    this.apparatus({ id: 'pendulum', name: 'String and bob', category: 'Apparatus', purpose: 'The pendulum itself: its period depends on its length.', summary: () => this.state?.swinging ? 'Swinging.' : (this.state?.angleDeg ?? 0) > 0 ? 'Held aside.' : 'At rest.', actions: () => this.state?.swinging ? [{ id: 'time10', label: 'Time 10 swings', primary: true }, { id: 'stop', label: 'Stop it' }] : [...((this.state?.angleDeg ?? 0) > 0 ? [{ id: 'release', label: 'Release the bob', primary: true }] : []), { id: 'pull', label: 'Pull it aside…' }, { id: 'length', label: 'Set the length…' }], gesture: 'Drag the bob to one side, then release it', parts: this.since(a4) });
+    this.controls.add({ id: 'pull', kind: 'slide', label: 'Angle', size: 0.022, min: ANGLE_RANGE.min, max: ANGLE_RANGE.max, step: 1, format: (v) => `${v}°`, ready: () => !this.state?.swinging, at: () => this.bob.getWorldPosition(new THREE.Vector3()), value: () => this.state?.angleDeg ?? 0,
+      along: (ray) => { const q = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -PIVOT.z), new THREE.Vector3()); return q ? Math.abs((Math.atan2(q.x - PIVOT.x, PIVOT.y - q.y) * 180) / Math.PI) : null; },
+      show: (v) => { this.pulled = v; this.arm.rotation.z = (v * Math.PI) / 180; }, commit: (v) => this.ui?.act('pull', v) });
     // Calipers and stopwatch on the bench.
     const a5 = this.count;
-    const cal = new THREE.Group(); cal.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.004, 0.016), steel));
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, 0.04), steel); jaw.position.set(-0.075, 0, 0.02); cal.add(jaw); const jaw2 = jaw.clone(); jaw2.position.x = -0.045; cal.add(jaw2);
-    cal.position.set(0.3, BENCH + 0.004, -0.15); cal.rotation.y = 0.3; s.add(cal);
-    this.apparatus({ id: 'calipers', name: 'Calipers', category: 'Measuring', purpose: 'Used to measure the diameter of the bob.', summary: () => 'Lying on the bench.', parts: this.since(a5) });
+    const cal = caliper(); cal.position.set(0.3, BENCH + 0.004, -0.15); cal.rotation.y = 0.3; s.add(cal);
+    this.apparatus({ id: 'calipers', name: 'Calipers', category: 'Measuring', purpose: 'Used to measure the diameter of the bob.', summary: () => 'Lying on the bench.', actions: () => this.state?.swinging ? [] : [{ id: 'calipers', label: 'Measure the bob', primary: true }], parts: this.since(a5) });
     const a6 = this.count;
-    const watch = new THREE.Group(); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.014, 24), this.mat(0x1f2328, 0.4)); body.rotation.x = Math.PI / 2; watch.add(body);
-    this.watch = this.canvas(256, 96);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.019), new THREE.MeshBasicMaterial({ map: this.watch.tex })); face.position.z = 0.0075; watch.add(face);
-    watch.position.set(0.45, BENCH + 0.04, -0.2); watch.rotation.x = -0.5; s.add(watch);
-    this.apparatus({ id: 'stopwatch', name: 'Stopwatch', category: 'Timing', purpose: 'Times a set number of swings.', summary: () => 'Shows the last timing taken.', parts: this.since(a6) });
+    this.watch.group.position.set(0.45, BENCH + 0.012, -0.17); this.watch.group.rotation.x = -1.2; s.add(this.watch.group);
+    this.apparatus({ id: 'stopwatch', name: 'Stopwatch', category: 'Timing', purpose: 'Times a set number of swings.', summary: () => 'Shows the last timing taken.', actions: () => this.state?.swinging ? [{ id: 'time10', label: 'Time 10 swings', primary: true }] : [], parts: this.since(a6) });
     this.start();
   }
 
@@ -58,17 +60,17 @@ export class PendulumScene extends PhysicsRoomScene {
 
   setState(s: PState) {
     const wasSwinging = this.state?.swinging ?? false;
-    this.state = s;
+    this.state = s; this.pulled = null;
     if (s.swinging && !wasSwinging) this.swingStart = performance.now();
     const L = s.stringM + BOB_DIAMETER_M / 2;
-    this.string.scale.y = s.stringM; this.string.position.y = -s.stringM / 2; this.bob.position.y = -L;
+    this.string.scale.y = s.stringM; this.string.position.y = -s.stringM / 2; this.bob.position.y = -L; this.eye.position.y = -s.stringM;
     const last = [...s.measurements].reverse().find((m) => m.instrument === 'stopwatch');
-    const g = this.watch.g; g.fillStyle = '#c9d3b8'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#1b1f1a'; g.font = 'bold 64px "Courier New", monospace'; g.textAlign = 'center'; g.fillText(last ? last.displayedValue.toFixed(2) : '0.00', 128, 70);
-    this.watch.tex.needsUpdate = true; this.arm.rotation.z = this.angleNow(); this.refreshSelection(); this.wake();
+    this.watch.lcd.show(last ? last.displayedValue.toFixed(2) : '0.00', 's'); this.arm.rotation.z = this.angleNow(); this.refreshSelection(); this.wake();
   }
 
   /** Angle of the string now (radians), from the engine's period and amplitude; visual only. */
   private angleNow(): number {
+    if (this.pulled !== null && this.controls.held) return (this.pulled * Math.PI) / 180;
     const s = this.state; if (!s || s.angleDeg <= 0) return 0;
     const amp = (s.angleDeg * Math.PI) / 180;
     if (!s.swinging) return amp;

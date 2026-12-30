@@ -5,6 +5,7 @@ import { RotateCcw, X } from 'lucide-react';
 import type { Instance } from '../engine/types';
 import type { Pack } from '../engine/lab';
 import { displayName } from './affordances';
+import { stockLabel } from '../three/stock';
 import type { InspectViewer } from '../three/InspectViewer';
 
 const CATEGORY: Record<string, string> = { glassware: 'Glassware', support: 'Support apparatus', measuring: 'Measuring apparatus', instrument: 'Instrument', safety: 'Safety equipment', tool: 'Tool' };
@@ -21,8 +22,7 @@ export function InspectDialog({ pack, inst, observation, simple, onClose }: { pa
     import('../three/InspectViewer').then(({ InspectViewer }) => {
       if (!alive || !host.current) return;
       try {
-        const hazard = sub?.hazards.filter((h) => h !== 'none').join(', ').toUpperCase() || undefined;
-        viewer.current = new InspectViewer(host.current, inst.equipment, sub ? { name: sub.name.replace(/\s*\(.*?\)/g, '').replace(/,.*$/, ''), hazard, solid: ['solid', 'ice'].includes(sub.form) } : undefined);
+        viewer.current = new InspectViewer(host.current, inst.equipment, sub ? stockLabel(sub) : undefined);
         const v = viewer.current; v.onChange = () => setView(v.view()); setView(v.view());
       } catch (e) { setError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setError('The 3D view could not be loaded. Check your connection and try again.'));

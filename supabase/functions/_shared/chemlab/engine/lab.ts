@@ -19,7 +19,7 @@ export interface Pack {
   equipment: Record<string, EquipmentDef>;
   hazards: Record<string, Omit<HazardEvent, 'kind'>>;
   experiments: Record<string, {
-    id: string; mode: 'guided' | 'explore';
+    id: string; title?: string; mode: 'guided' | 'explore';
     storage: { id: string; equipment: string; stock?: string; location?: 'storage' | { slot: string } }[];
     dataKeys: { key: string }[];
     reactionsShown: { id: string; equation: string }[];
@@ -183,6 +183,16 @@ export function vesselView(pack: Pack, state: LabState, id: string): VesselView 
   let observation = parts.join('; ') || 'empty';
   if (v.unmixedAddition && v.indicators.includes('phenolphthalein') && pH !== null && pH < 8.2) observation += '; pink appears where the drops land, then fades';
   return { ...base, volumeMl: v.volumeMl, capacityMl: eq.capacityMl ?? 0, colour, solidG, solidName, observation, toMark: v.toMark, precipitate: ppt };
+}
+
+/** How vigorously gas or steam comes off in a vessel, 0 to 1, for drawing it: the heater's share of its full
+ *  power while boiling, or the present rate of the carbonate reaction (1 is 2 mL of gas a second or more). */
+export function bubbling(state: LabState, vesselId: string): number {
+  const v = state.instances[vesselId]?.vessel; if (!v || v.volumeMl <= 0) return 0;
+  const T = v.tempC ?? THERMAL.roomC;
+  if (T >= THERMAL.boilingC - 1e-6) return Math.min(1, heaterPower(state, vesselId) / (6 * THERMAL.hotplateWPerSetting));
+  const cH = (v.solutes['HCl'] ?? 0) / (v.volumeMl / 1000); let rate = 0; for (const form of Object.keys(RATE.surface)) rate += carbonateRate(form, v.solidsG[form] ?? 0, cH, T);
+  return Math.min(1, (rate * molarVolumeL(T, 101.3) * 1000) / 2);
 }
 
 /** Power (W) delivered to a vessel standing on a hotplate. */

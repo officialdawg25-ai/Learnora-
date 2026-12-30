@@ -5,8 +5,8 @@
 // Layout (metres, y up, the learner faces −z):
 //  - Main workbench, oak top on a charcoal steel frame, front edge at z = 0, top at y = BENCH_Y.
 //  - Back wall at z = −2.2: three windows over a run of cupboards with a tiled splashback.
-//  - Left wall: whiteboard with the relation under test, cork notice board. Right wall: tall storage
-//    cupboards with glazed doors and a wall clock.
+//  - Left wall: whiteboard with the relation under test, cork notice board. Right wall: the open storage
+//    cupboard, stocked with the apparatus of the practical in use, and a wall clock.
 //  - Ceiling: recessed LED panels. A shadowed key light comes from the panels above; daylight from the
 //    windows rims the apparatus from behind.
 
@@ -14,8 +14,10 @@ import * as THREE from 'three';
 import type { StageProfile } from '../quality';
 import { canvasTexture, contactShadow, mesh, rbox } from './geometry';
 import type { MaterialLibrary } from './materials';
+import { printed } from './objects/parts';
 import { dress } from './look';
 import { fbm } from './textures';
+import { crate, shelfUnit, type ShelfUnit } from './store';
 
 export const BENCH_Y = 0.9;
 export interface BenchBox { x0: number; x1: number; z0: number; z1: number; y: number }
@@ -28,8 +30,10 @@ export interface LabRoomOptions {
    *  a whiteboard and a notice board. Chemistry: gas taps on the service rail and reagent bottles on the
    *  side bench, and the left wall kept clear for the laboratory's own storage cupboard. */
   fit?: 'physics' | 'chemistry';
+  /** Roller blind drawn down over the middle window, so a thin spring or string shows against a plain ground. */
+  blind?: boolean;
 }
-export interface LabRoom { bench: BenchBox; lights: { key: THREE.DirectionalLight } }
+export interface LabRoom { bench: BenchBox; lights: { key: THREE.DirectionalLight }; /** Physics: the cupboard the open practical's apparatus is kept in. */ store: ShelfUnit | null }
 
 const ROOM = { x0: -3.6, x1: 3.6, z0: -2.2, z1: 3.2, h: 3.0 };
 
@@ -61,31 +65,7 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
   }
 
   // Back wall: three windows with aluminium frames, a sill, and the daylit view beyond.
-  // A school yard, drawn small and enlarged so it is soft, as it looks out of focus behind the bench.
-  const small = document.createElement('canvas'); small.width = 384; small.height = 120;
-  {
-    const c = small.getContext('2d')!;
-    const sky = c.createLinearGradient(0, 0, 0, 80); sky.addColorStop(0, '#8fb9dc'); sky.addColorStop(0.7, '#d3e3ee'); sky.addColorStop(1, '#eef1ea'); c.fillStyle = sky; c.fillRect(0, 0, 384, 120);
-    const im = c.getImageData(0, 0, 384, 120), d = im.data; const put = (i: number, r: number, g: number, b: number, a: number) => { d[i] += (r - d[i]) * a; d[i + 1] += (g - d[i + 1]) * a; d[i + 2] += (b - d[i + 2]) * a; };
-    for (let y = 0; y < 120; y++) for (let x = 0; x < 384; x++) {
-      const i = (y * 384 + x) * 4, u = x / 384, v = y / 120;
-      put(i, 252, 252, 250, Math.max(0, fbm(u, v * 0.8, 5, 4, 7) - 0.5) * 2.2 * (1 - v)); // cloud
-      if (y > 74 - fbm(u, 0.1, 6, 3, 9) * 14) put(i, 142, 164, 150, 0.8); // far hills, pale with distance
-      if (x > 244 && x < 352 && y > 60 && y < 100) { const win = (x - 250) % 14 < 7 && y > 66 && y < 78; put(i, win ? 118 : 201, win ? 126 : 190, win ? 134 : 170, 1); } // next building
-      const crown = 96 - Math.max(0, fbm(u, 0.3, 14, 3, 12) - 0.22) * 62; // trees: leafy noise, lit from above
-      if (y > crown && y < 104) { const leaf = fbm(u, v * 0.32, 90, 3, 15), lit = 0.55 + 0.9 * leaf - (y - crown) / 90; put(i, 88 * lit, 118 * lit, 66 * lit, 0.94); }
-      if (y >= 100) { const g = fbm(u, v * 0.32, 60, 2, 19); put(i, 128 + g * 34, 140 + g * 26, 96 + g * 26, 1); } // grass
-    }
-    c.putImageData(im, 0, 0);
-  }
-  const view = canvasTexture(1536, 480, (c) => {
-    // Smooth enlargement, laid over itself slightly shifted: a cheap lens blur that works in every browser.
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, 1536, 480);
-    for (let k = 1; k <= 12; k++) { c.globalAlpha = 1 / (k + 1); c.drawImage(small, Math.cos(k * 2.4) * k * 0.9, Math.sin(k * 2.4) * k * 0.9, 1536, 480); }
-    c.globalAlpha = 1;
-  });
-  const outside = mesh(new THREE.PlaneGeometry(9, 2.8), lib.own(new THREE.MeshBasicMaterial({ map: view.tex })), [0, 1.9, ROOM.z0 - 1.2], { cast: false, receive: false, name: 'outside-view' });
-  g.add(outside);
+  schoolYard(g, lib, p.quality === 'low' ? 0.5 : 1);
   const winW = 1.3, winH = 1.45, sill = 1.05;
   for (const x of [-2.0, 0, 2.0]) {
     // Cut the opening: the wall plane above is replaced by frame pieces; a dark reveal gives depth.
@@ -97,6 +77,12 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
       g.add(mesh(rbox(w, h, 0.05, 0.006, 2), fr, [x + dx, sill + winH / 2 + dy, ROOM.z0 + 0.02], { cast: false }));
     const pane = mesh(new THREE.PlaneGeometry(winW, winH), lib.get('glass'), [x, sill + winH / 2, ROOM.z0 + 0.02], { cast: false, receive: false }); g.add(pane);
     g.add(mesh(rbox(winW + 0.16, 0.03, 0.16, 0.006, 2), lib.get('plasticWhite'), [x, sill - 0.02, ROOM.z0 + 0.06], { cast: false }));
+    if (o.blind && x === 0) {
+      const cloth = new THREE.MeshStandardMaterial({ color: 0xe9e4d6, roughness: 0.95, emissive: 0xfff4dc, emissiveIntensity: 0.14, side: THREE.DoubleSide }); // daylight comes through a little
+      g.add(mesh(new THREE.PlaneGeometry(winW + 0.06, winH + 0.02), cloth, [0, sill + winH / 2 + 0.01, ROOM.z0 + 0.105], { cast: false }));
+      const roll = mesh(new THREE.CylinderGeometry(0.03, 0.03, winW + 0.1, 24), lib.get('plasticWhite'), [0, sill + winH + 0.04, ROOM.z0 + 0.11], { cast: false }); roll.rotation.z = Math.PI / 2; g.add(roll);
+      g.add(mesh(rbox(winW + 0.06, 0.028, 0.014, 0.004, 2), lib.get('aluminium'), [0, sill + 0.014, ROOM.z0 + 0.108], { cast: false }));
+    }
   }
   // The upper back wall is built in pieces around the window openings, so the view shows through.
   splitBackWall(g, lib, [-2.0, 0, 2.0], winW + 0.1, sill - 0.05, sill + winH + 0.05);
@@ -106,10 +92,13 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
   const chem = o.fit === 'chemistry';
   workbench(g, lib, b, chem);
 
+  // Storage is part of the lesson, not decoration, so it is there on every quality setting.
+  let store: ShelfUnit | null = null;
+  if (!chem) { store = shelfUnit(lib, { wall: ROOM.x1, face: -1, h: 2.05, depth: 0.42, bays: [{ z0: -1.95, z1: -1.2, shelves: [0.125] }, { z0: -1.2, z1: 0.1, shelves: [0.125, 0.6, 1.02, 1.44] }] }); g.add(store.group); }
   if (p.props) {
     sideBench(g, lib, -2.15, ROOM.z0, 4.6, chem);
     if (!chem) { whiteboard(g, lib, o.board); noticeBoard(g, lib); }
-    storage(g, lib);
+    if (chem) storage(g, lib);
     clock(g, lib);
     if (!chem) for (const x of [-1.0, -0.35]) stool(g, lib, x, 0.32); // chemistry practicals are done standing
   }
@@ -124,7 +113,51 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = p.softShadows ? 3 : 1;
   }
   const rim = new THREE.DirectionalLight(0xe8f1ff, 0.7); rim.position.set(0.6, 2.4, -3.5); rim.target.position.set(0, BENCH_Y, -0.3); scene.add(rim, rim.target);
-  return { bench: b, lights: { key } };
+  return { bench: b, lights: { key }, store };
+}
+
+/**
+ * Outside the windows: a school yard at midday, in layers at their real distances so it shifts naturally as
+ * the view moves: sky and hills, a classroom block, trees, lawn and a paved path. Painted on the device.
+ * Every piece is unlit and named 'outside-view' (its brightness is daylight, not the room's lamps).
+ */
+function schoolYard(g: THREE.Group, lib: MaterialLibrary, k: number) {
+  const px = (n: number) => Math.round(n * k), z = ROOM.z0;
+  const own = (tex: THREE.Texture, cut = false) => { const m = lib.own(new THREE.MeshBasicMaterial({ map: tex, transparent: false, alphaTest: cut ? 0.45 : 0, side: cut ? THREE.DoubleSide : THREE.FrontSide })); m.name = 'outside-view'; return m; };
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, at: [number, number, number]) => { const o = mesh(geo, m, at, { cast: false, receive: false, name: 'outside' }); g.add(o); return o; };
+  const noise = (w: number, h: number, f: (x: number, y: number, put: (r: number, gg: number, b: number, a: number) => void) => void, base: string) => canvasTexture(w, h, (c) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h); const im = c.getImageData(0, 0, w, h), d = im.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; f(x / w, y / h, (r, q, b, a) => { d[i] += (r - d[i]) * a; d[i + 1] += (q - d[i + 1]) * a; d[i + 2] += (b - d[i + 2]) * a; }); }
+    c.putImageData(im, 0, 0);
+  });
+  // Sky, brighter towards the horizon, with cumulus, and two ranges of hills paling with distance.
+  const sky = noise(px(768), px(256), (u, v, put) => {
+    const t = Math.min(1, v / 0.72); put(96 + 120 * t * t, 152 + 80 * t * t, 206 + 34 * t, 1);
+    const n = fbm(u * 0.9, v * 0.55, 7, 5, 7), dense = Math.max(0, n - 0.5) * 4.2 * (1 - t * 0.45); if (dense > 0) { const under = Math.max(0, fbm(u * 0.9, v * 0.55 - 0.02, 7, 5, 7) - 0.5) * 2.4; put(255 - under * 36, 255 - under * 30, 255 - under * 20, Math.min(1, dense)); }
+    if (v > 0.7 - fbm(u, 0.1, 5, 4, 9) * 0.2) put(142, 168, 178, 0.9);
+    if (v > 0.8 - fbm(u, 0.6, 7, 4, 13) * 0.18) { const s = fbm(u * 3, v * 1.4, 14, 3, 4); put(102 + s * 34, 130 + s * 30, 104 + s * 18, 0.95); }
+  }, '#8fb9dc'); add(new THREE.PlaneGeometry(34, 11.3), own(sky.tex), [0, 5.0, z - 12]);
+  const lawn = noise(px(384), px(384), (u, v, put) => { const a = fbm(u, v, 6, 3, 19), b = fbm(u, v * 0.4, 150, 2, 23), s = 0.72 + 0.34 * a + (b - 0.5) * 0.7; put(112 * s, 140 * s, 66 * s, 1); if (v > 0.8 && v < 0.93) { const j = (u * 26) % 1 < 0.035 || ((v - 0.8) * 26) % 1 < 0.05 ? 0.78 : 1; put((190 + b * 26) * j, (182 + b * 26) * j, (168 + b * 24) * j, 1); } }, '#7d9a4a');
+  add(new THREE.PlaneGeometry(34, 12), own(lawn.tex), [0, 0.28, z - 6]).rotation.x = -Math.PI / 2;
+  // Classroom block: face-brick walls, windows that reflect the sky, a covered walkway and a tiled roof.
+  const block = canvasTexture(px(1024), px(320), (c) => {
+    c.scale(k, k); c.fillStyle = '#b5714e'; c.fillRect(0, 0, 1024, 320); for (let y = 0; y < 320; y += 6) for (let x = (y / 6) % 2 ? -8 : 0; x < 1024; x += 16) { const s = ((x * 7 + y * 13) % 17) - 8; c.fillStyle = `rgb(${181 + s},${113 + s},${80 + s})`; c.fillRect(x, y, 15, 5); }
+    for (let i = 0; i < 8; i++) { const x = 34 + i * 124; c.fillStyle = '#efeee8'; c.fillRect(x - 5, 95, 96, 112); const q = c.createLinearGradient(x, 100, x + 60, 200); q.addColorStop(0, '#a9c6da'); q.addColorStop(0.5, '#64808f'); q.addColorStop(1, '#38474f'); c.fillStyle = q; c.fillRect(x, 100, 86, 102); c.fillStyle = '#efeee8'; for (const dx of [27, 56]) c.fillRect(x + dx, 100, 4, 102); c.fillRect(x, 130, 86, 4); c.fillStyle = '#d8d3c6'; c.fillRect(x - 8, 207, 102, 7); }
+    const sh = c.createLinearGradient(0, 0, 0, 100); sh.addColorStop(0, 'rgba(20,16,22,.6)'); sh.addColorStop(1, 'rgba(20,16,22,0)'); c.fillStyle = sh; c.fillRect(0, 0, 1024, 100); c.fillStyle = '#8b8378'; c.fillRect(0, 298, 1024, 22);
+  });
+  add(new THREE.PlaneGeometry(13, 3.2), own(block.tex), [3.6, 1.85, z - 9.6]);
+  const roof = noise(px(512), px(96), (u, v, put) => { const row = (v * 9) % 1, s = 0.8 + 0.22 * row + (fbm(u, v, 60, 2, 31) - 0.5) * 0.3 - ((u * 90) % 1 < 0.12 ? 0.12 : 0); put(126 * s, 66 * s, 52 * s, 1); }, '#7b4234');
+  const r = add(new THREE.PlaneGeometry(13.8, 1.7), own(roof.tex), [3.6, 3.85, z - 9.9]); r.rotation.x = -0.75;
+  const post = own(canvasTexture(4, 4, (c) => { c.fillStyle = '#e4e1d6'; c.fillRect(0, 0, 4, 4); }).tex); for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.11, 2.5, 0.11), post, [-2.6 + i * 2.5, 1.5, z - 8.6]); add(new THREE.BoxGeometry(13, 0.12, 1.1), post, [3.6, 2.78, z - 9.0]);
+  // Trees: leaves drawn one by one, dark underneath and lit from above.
+  const tree = (seed: number) => canvasTexture(px(384), px(448), (c) => {
+    c.scale(k, k); let q = seed; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    c.strokeStyle = '#5b4a3a'; c.lineCap = 'round'; for (const [x0, y0, x1, y1, w] of [[192, 448, 188, 250, 20], [190, 300, 110, 200, 9], [190, 290, 270, 190, 9], [189, 260, 200, 130, 8]]) { c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
+    const puffs = Array.from({ length: 20 }, () => { const a = rnd() * 6.28, d = Math.sqrt(rnd()); return [192 + Math.cos(a) * d * 118, 165 + Math.sin(a) * d * 96, 34 + rnd() * 34]; });
+    for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 2100; i++) { const [x, y, R] = puffs[Math.floor(rnd() * puffs.length)], a = rnd() * 6.28, d = Math.sqrt(rnd()) * R, lx = x + Math.cos(a) * d, ly = y + Math.sin(a) * d - pass * 7, lit = 0.45 + pass * 0.2 - ((ly - y) / R) * 0.2 - ((ly - 165) / 200) * 0.2 + rnd() * 0.16; c.fillStyle = `rgb(${102 * lit + 12},${138 * lit + 8},${58 * lit})`; c.beginPath(); c.ellipse(lx, ly, 3 + rnd() * 3.4, 1.8 + rnd() * 1.6, rnd() * 3.1, 0, 6.3); c.fill(); }
+  });
+  const kinds = [own(tree(7).tex, true), own(tree(91).tex, true)];
+  ([[-5.4, 7.2, 4.4, 0], [-3.5, 5.6, 3.5, 1], [-1.35, 7.8, 4.0, 1], [1.5, 6.4, 3.1, 0], [5.0, 6.8, 3.9, 1], [7.4, 6.0, 4.2, 0]] as const).forEach(([x, d, h, m]) => { add(new THREE.PlaneGeometry(h * 0.86, h), kinds[m], [x, 0.26 + h / 2, z - d]); });
 }
 
 function splitBackWall(g: THREE.Group, lib: MaterialLibrary, xs: number[], w: number, y0: number, y1: number) {
@@ -189,36 +222,27 @@ function sideBench(g: THREE.Group, lib: MaterialLibrary, x0: number, wallZ: numb
   for (const x of [-0.06, 0.02]) psu.add(mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.012, 20), lib.get('plasticDark'), [x, 0.07, 0.108]).rotateX(Math.PI / 2));
   for (const [x, m] of [[0.07, 'lampTail'], [0.095, 'plasticDark']] as const) psu.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 12), lib.get(m), [x, 0.05, 0.108]).rotateX(Math.PI / 2));
   g.add(psu); const ps = contactShadow(0.36, 0.3, 0.5); ps.position.set(-1.6, h + 0.001, z - 0.05); g.add(ps);
-  for (const [x, w, c] of [[-0.3, 0.42, 'plasticBlue'], [0.25, 0.42, 'plasticGrey'], [0.25, 0.42, 'plasticBlue']] as const) {
-    const y = h + (c === 'plasticBlue' && x > 0 ? 0.1 : 0);
-    g.add(mesh(rbox(w, 0.1, 0.3, 0.01, 2), lib.get(c), [x, y + 0.05, z - 0.05]));
-  }
+  for (const [x, k, c] of [[-0.35, 0, 0x2f5f9e], [0.2, 0, 0x5b6670], [0.2, 1, 0x2f5f9e]]) crate(g, x, h + k * 0.198, z - 0.05, 0, c);
   g.add(mesh(rbox(0.3, 0.18, 0.24, 0.01, 2), lib.get('plywood'), [1.4, h + 0.09, z - 0.05]));
   for (let i = 0; i < 4; i++) g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 20), lib.get('paper'), [1.32 + (i % 2) * 0.08, h + 0.19, z - 0.09 + Math.floor(i / 2) * 0.08]));
 }
 
-/** Chemistry side bench: stock bottles in trays (amber and clear glass, blank labels: no invented
- *  reagent names), a wash bottle and a stack of spare beakers. Decoration only: none is pickable. */
+/** Chemistry side bench: spare clean glassware in marked trays, a draining rack and a wash bottle. The
+ *  reagents of the practical are in the storage cupboard, labelled; none of these is pickable. */
 function reagentShelf(g: THREE.Group, lib: MaterialLibrary, z: number, h: number) {
-  const amber = lib.own(dress(new THREE.MeshPhysicalMaterial({ color: 0x52260a, roughness: 0.07, transmission: 0, transparent: true, opacity: 0.8, clearcoat: 0.6 }), { glass: { edge: 0.96, tint: 0x8a6a4a } }));
-  const clear = lib.get('glassTint');
-  const cap = lib.get('plasticDark'), label = lib.get('paper');
-  for (const [tx, n] of [[-1.6, 5], [-0.55, 6], [0.6, 5]] as const) {
-    g.add(mesh(rbox(0.12 * n + 0.04, 0.03, 0.2, 0.008, 2), lib.get('plasticGrey'), [tx, h + 0.015, z - 0.06]));
-    for (let i = 0; i < n; i++) {
-      const x = tx - (0.12 * (n - 1)) / 2 + i * 0.12, glassy = (i + n) % 3 === 0;
-      const r = 0.038, bh = 0.15 + ((i * 7) % 3) * 0.02;
-      g.add(mesh(new THREE.CylinderGeometry(r, r, bh, 24), glassy ? clear : amber, [x, h + 0.03 + bh / 2, z - 0.06]));
-      g.add(mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.03, 16), cap, [x, h + 0.03 + bh + 0.015, z - 0.06]));
-      g.add(mesh(new THREE.CylinderGeometry(r + 0.0008, r + 0.0008, bh * 0.4, 24, 1, true, -0.9, 1.8), label, [x, h + 0.03 + bh * 0.5, z - 0.06], { cast: false }));
-    }
-    const s = contactShadow(0.12 * n + 0.1, 0.26, 0.45); s.position.set(tx, h + 0.001, z - 0.06); g.add(s);
-  }
-  // Wash bottle (white polythene with a bent delivery tube).
-  g.add(mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 24), lib.get('plasticWhite'), [1.45, h + 0.08, z - 0.02]));
-  const tube = mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.12, 8), lib.get('plasticWhite'), [1.47, h + 0.2, z - 0.02]); tube.rotation.z = -0.6; g.add(tube);
-  // A stack of spare beakers, upside down to drain.
-  for (let i = 0; i < 3; i++) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.09, 24, 1, true), clear, [1.8 + i * 0.1, h + 0.045, z - 0.08], { cast: false }));
+  const clear = lib.own(dress(new THREE.MeshStandardMaterial({ color: 0xeaf3f7, roughness: 0.04, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }), { glass: { edge: 0.6, tint: 0x8ea6ab } }));
+  const turned = (pts: [number, number][], x: number, y: number, dz = 0) => g.add(mesh(new THREE.LatheGeometry(pts.map(([r, q]) => new THREE.Vector2(r, q)), 32), clear, [x, y, z - 0.06 + dz], { cast: false }));
+  const tray = (x: number, w: number, text: string) => {
+    g.add(mesh(rbox(w, 0.012, 0.26, 0.005, 2), lib.get('plasticGrey'), [x, h + 0.006, z - 0.06])); for (const s of [-1, 1]) { g.add(mesh(rbox(w, 0.045, 0.008, 0.003, 1), lib.get('plasticGrey'), [x, h + 0.0225, z - 0.06 + s * 0.13])); g.add(mesh(rbox(0.008, 0.045, 0.26, 0.003, 1), lib.get('plasticGrey'), [x + s * w / 2, h + 0.0225, z - 0.06])); }
+    const t = printed(w * 0.6, 0.026, 512, (c, W, H) => { c.fillStyle = '#23466f'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.font = `bold ${H * 0.62}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, H * 0.54, W * 0.94); }); t.position.set(x, h + 0.0235, z + 0.0745); g.add(t);
+    const s = contactShadow(w + 0.08, 0.34, 0.45); s.position.set(x, h + 0.001, z - 0.06); g.add(s);
+  };
+  tray(-1.5, 0.52, 'CLEAN BEAKERS'); for (let i = 0; i < 5; i++) turned([[0.001, 0.002], [0.036, 0.002], [0.036, 0.1], [0.038, 0.102]], -1.69 + i * 0.095, h + 0.012, (i % 2) * 0.09 - 0.045);
+  tray(-0.75, 0.52, 'CLEAN FLASKS'); for (let i = 0; i < 4; i++) turned([[0.001, 0.002], [0.043, 0.002], [0.044, 0.012], [0.019, 0.112], [0.0175, 0.14], [0.02, 0.143]], -0.93 + i * 0.12, h + 0.012, (i % 2) * 0.07 - 0.035);
+  // Test tubes draining in a wooden rack.
+  const rx = 0.35; for (const y of [0.012, 0.085]) g.add(mesh(rbox(0.36, 0.012, 0.09, 0.003, 1), lib.get('oakEdge'), [rx, h + y, z - 0.06])); for (const s of [-1, 1]) g.add(mesh(rbox(0.012, 0.1, 0.09, 0.003, 1), lib.get('oakEdge'), [rx + s * 0.174, h + 0.05, z - 0.06]));
+  for (let i = 0; i < 6; i++) turned([[0.0005, 0], [0.006, 0.003], [0.0085, 0.01], [0.0085, 0.145], [0.0095, 0.147]], rx - 0.135 + i * 0.054, h + 0.02); const rs = contactShadow(0.44, 0.18, 0.5); rs.position.set(rx, h + 0.001, z - 0.06); g.add(rs);
+  tray(1.05, 0.42, 'FILTER PAPERS'); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) g.add(mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.008, 32), lib.get('paper'), [0.92 + i * 0.13, h + 0.018 + j * 0.0085, z - 0.06]));
 }
 
 function whiteboard(g: THREE.Group, lib: MaterialLibrary, lines: string[]) {
@@ -259,15 +283,10 @@ function storage(g: THREE.Group, lib: MaterialLibrary) {
   const x = ROOM.x1 - 0.25, h = 2.1;
   for (const z of [-1.3, -0.3]) {
     g.add(mesh(rbox(0.48, h, 0.98, 0.01, 2), lib.get('cabinet'), [x, h / 2, z]));
-    for (const s of [0.55, 1.05, 1.55]) g.add(mesh(rbox(0.44, 0.02, 0.92, 0.004, 1), lib.get('cabinet'), [x - 0.01, s, z], { cast: false }));
-    // Boxed kit on the shelves.
-    [[0.62, 0.18, 'plasticBlue'], [1.12, 0.22, 'plasticGrey'], [1.62, 0.16, 'plywood'], [0.62, 0.14, 'plasticGrey'], [1.12, 0.12, 'plywood']].forEach(([y, bh, m], i) => {
-      g.add(mesh(rbox(0.34, bh as number, 0.28, 0.01, 2), lib.get(m as 'plasticBlue'), [x - 0.03, (y as number) + (bh as number) / 2, z + (i < 3 ? -0.22 : 0.22)], { cast: false }));
-    });
     for (const dz of [-0.245, 0.245]) {
       const door = new THREE.Group(); door.position.set(x - 0.245, h / 2 + 0.04, z + dz);
       door.add(mesh(rbox(0.02, h - 0.1, 0.47, 0.005, 2), lib.get('cabinetDoor'), [0, 0, 0], { cast: false }));
-      const pane = mesh(new THREE.PlaneGeometry(0.36, 1.3), lib.get('glassTint'), [-0.0115, 0.25, 0], { cast: false, receive: false }); pane.rotation.y = -Math.PI / 2; door.add(pane);
+      door.add(mesh(rbox(0.006, h - 0.34, 0.33, 0.003, 1), lib.get('cabinet'), [-0.0095, 0, 0], { cast: false })); // framed panel
       door.add(mesh(rbox(0.024, 0.14, 0.014, 0.006, 2), lib.get('handle'), [-0.02, -0.05, dz < 0 ? 0.2 : -0.2], { cast: false }));
       g.add(door);
     }

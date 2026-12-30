@@ -5,6 +5,9 @@
 
 import * as THREE from 'three';
 import { MAX_SLOTS, pointerM, trueForce, type HState } from '../engine/hooke';
+import { mesh } from '../../science/stage/geometry';
+import { metal, plastic } from '../../science/stage/objects/parts';
+import { slotted } from '../../science/stage/objects/stands';
 import { BENCH, PhysicsRoomScene } from './room';
 
 const CLAMP = new THREE.Vector3(0, BENCH + 1.2, -0.35);
@@ -13,40 +16,41 @@ const DISC_H = 0.0065;
 
 export class HookeScene extends PhysicsRoomScene {
   private spring: THREE.Mesh; private carrier = new THREE.Group(); private hanger = new THREE.Group();
-  private discs: THREE.Mesh[] = []; private spares: THREE.Mesh[] = [];
+  private discs: THREE.Object3D[] = []; private spares: THREE.Object3D[] = [];
   private state: HState | null = null; private bounceStart = 0;
 
   constructor(host: HTMLElement, onContextLost: () => void) {
-    super(host, onContextLost, ['F = k · x', 'x = reading − no-load reading', 'k = gradient of F against x']);
+    super(host, onContextLost, ['F = k · x', 'x = reading − no-load reading', 'k = gradient of F against x'], true);
     const s = this.scene; const steel = this.steel();
     const a1 = this.count;
     this.retortStand(CLAMP.x, CLAMP.y, CLAMP.z);
     this.apparatus({ id: 'stand', name: 'Retort stand and clamp', category: 'Support', purpose: 'Holds the top of the spring still.', summary: () => 'The spring hangs from the clamp.', parts: this.since(a1) });
     const a2 = this.count;
     this.metreRule(RULE_X, CLAMP.y, CLAMP.z - 0.01);
-    this.apparatus({ id: 'rule', name: 'Metre rule', category: 'Measuring', purpose: 'The pointer is read against it.', summary: () => 'Fixed vertically beside the spring.', parts: this.since(a2) });
+    this.apparatus({ id: 'rule', name: 'Metre rule', category: 'Measuring', purpose: 'The pointer is read against it.', summary: () => 'Fixed vertically beside the spring.', actions: () => [{ id: 'read', label: 'Read the pointer', primary: true }], parts: this.since(a2) });
     const a3 = this.count;
     // Spring: a helix of unit length, scaled to the current length (top fixed at the clamp).
-    const turns = 28, r = 0.011;
+    const turns = 34, r = 0.0105;
     const helix = new THREE.CatmullRomCurve3(Array.from({ length: turns * 12 + 1 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * r, -i / (turns * 12), Math.sin(a) * r); }));
-    this.spring = new THREE.Mesh(new THREE.TubeGeometry(helix, turns * 12, 0.0011, 5, false), new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 0.85, roughness: 0.35 }));
+    this.spring = new THREE.Mesh(new THREE.TubeGeometry(helix, turns * 14, 0.0012, 7, false), metal(0x8f969d, 0.3));
     this.spring.position.set(CLAMP.x, CLAMP.y - 0.015, CLAMP.z); s.add(this.spring);
     // Pointer (at the spring's lower end) and the hook below it.
     s.add(this.carrier);
-    const pointer = new THREE.Mesh(new THREE.BoxGeometry(RULE_X - 0.012, 0.0025, 0.003), this.mat(0xb3261e, 0.5)); pointer.position.x = (RULE_X - 0.012) / 2; this.carrier.add(pointer);
-    const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.03, 6), steel); hook.position.y = -0.015; this.carrier.add(hook);
+    const tip = new THREE.Shape(); tip.moveTo(0, 0.0022); tip.lineTo(0.034, 0.0016); tip.lineTo(RULE_X - 0.012, 0); tip.lineTo(0.034, -0.0016); tip.lineTo(0, -0.0022); tip.closePath(); // a card pointer cut to a point at the scale
+    this.carrier.add(mesh(new THREE.ExtrudeGeometry(tip, { depth: 0.0012, bevelEnabled: false }), plastic(0xc62a20, 0.6), [0, 0, 0.004])); this.carrier.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.006, 20), plastic(0xc62a20, 0.5)));
+    const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.026, 12), steel); hook.position.y = -0.013; this.carrier.add(hook); const loop = mesh(new THREE.TorusGeometry(0.004, 0.0011, 10, 24, Math.PI * 1.6), steel, [0, -0.0295, 0]); loop.rotation.z = -0.6; this.carrier.add(loop);
     this.apparatus({ id: 'spring', name: 'Spring and pointer', category: 'Apparatus', purpose: 'Stretches under load. The pointer marks the position you read.', summary: () => this.state?.settled ? 'At rest.' : 'Still bouncing.', parts: this.since(a3) });
     const a4 = this.count;
     // Mass hanger: a stem with a base disc; slotted masses stack on the base.
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.11, 8), steel); stem.position.y = -0.055; this.hanger.add(stem);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.004, 24), this.mat(0x3b4148, 0.4, 0.6)); base.position.y = -0.11; this.hanger.add(base);
-    const discMat = this.mat(0x5b636b, 0.45, 0.5); const discMat2 = this.mat(0x737b83, 0.45, 0.5);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0021, 0.0021, 0.106, 14), steel); stem.position.y = -0.055; this.hanger.add(stem);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.004, 48), metal(0xb58a3a, 0.36)); base.position.y = -0.11; this.hanger.add(base); this.hanger.add(mesh(new THREE.TorusGeometry(0.0042, 0.0011, 10, 24), steel, [0, -0.0035, 0]));
     for (let i = 0; i < MAX_SLOTS; i++) {
-      const d = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, DISC_H * 0.86, 24), i % 2 ? discMat : discMat2); d.position.y = -0.108 + DISC_H / 2 + i * DISC_H; d.visible = false; this.hanger.add(d); this.discs.push(d);
-      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, DISC_H * 0.86, 24), i % 2 ? discMat : discMat2); sp.position.set(0.26, BENCH + DISC_H / 2 + i * DISC_H, -0.2); s.add(sp); this.spares.push(sp);
+      const d = slotted(0.024, DISC_H * 0.96, '50 g'); d.rotation.y = (i % 2) * Math.PI; d.position.y = -0.108 + DISC_H / 2 + i * DISC_H; d.visible = false; this.hanger.add(d); this.discs.push(d);
+      const sp = slotted(0.024, DISC_H * 0.96, '50 g'); sp.rotation.y = (i % 2) * Math.PI; sp.position.set(0.26, BENCH + DISC_H / 2 + i * DISC_H, -0.2); s.add(sp); this.spares.push(sp);
     }
     s.add(this.hanger);
-    this.apparatus({ id: 'masses', name: 'Mass hanger and slotted masses', category: 'Load', purpose: 'Adds a known load: 50 g per piece.', summary: () => this.state?.hanger ? `On the spring, with ${this.state.slots} slotted mass${this.state.slots === 1 ? '' : 'es'}. Spares wait on the bench.` : 'On the bench, not yet hung.', parts: this.since(a4) });
+    this.apparatus({ id: 'masses', name: 'Mass hanger and slotted masses', category: 'Load', purpose: 'Adds a known load: 50 g per piece.', summary: () => this.state?.hanger ? `On the spring, with ${this.state.slots} slotted mass${this.state.slots === 1 ? '' : 'es'}. Spares wait on the bench.` : 'On the bench, not yet hung.', actions: () => { const q = this.state; return !q?.hanger ? [{ id: 'hang', label: 'Hang it on the spring', primary: true }] : [...(q.slots < MAX_SLOTS ? [{ id: 'add', label: 'Add 50 g', primary: true }] : []), q.slots > 0 ? { id: 'remove', label: 'Take 50 g off' } : { id: 'unhook', label: 'Lift it off' }]; }, parts: this.since(a4),
+      stored: () => { const g = new THREE.Group(); for (let i = 0; i < MAX_SLOTS; i++) { const d = slotted(0.024, DISC_H * 0.96, '50 g'); d.position.set((i % 2) * 0.06, DISC_H * (Math.floor(i / 2) + 0.5), 0); g.add(d); } return g; } });
     this.start();
   }
 

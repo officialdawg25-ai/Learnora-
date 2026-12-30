@@ -4,7 +4,7 @@
 // experiment's own actions; it holds no science of its own.
 
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, Eye, List, Minus, Pause, Play, Plus, RotateCcw, Undo2, X } from 'lucide-react';
+import { Archive, Crosshair, Eye, List, Minus, Pause, Play, Plus, RotateCcw, Undo2, X } from 'lucide-react';
 import type { InteractiveStage, RunPhase, StageObjectInfo } from './Stage';
 import './stage.css';
 
@@ -15,6 +15,9 @@ export function StageHud({ stage, hud, onAct, busyReason }: { stage: Interactive
   const [listOpen, setListOpen] = useState(false);
   const objects = stage.objectList();
   const sel = hud.selected; const running = hud.run !== 'idle';
+  const store = stage.storeList?.() ?? [];
+  // 'stage:<id>' is the stage's own action (find it on the bench); every other id is the experiment's.
+  const act = (id: string) => { if (id.startsWith('stage:')) stage.inspect(id.slice(6)); else onAct(id); };
   const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (sel && listOpen) setListOpen(false); }, [sel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
@@ -25,12 +28,15 @@ export function StageHud({ stage, hud, onAct, busyReason }: { stage: Interactive
       <button onClick={() => stage.resetView()} title="Reset the view (0)" aria-label="Reset the view"><Crosshair size={16} /></button>
       <button onClick={() => stage.zoom(0.8)} title="Closer (+)" aria-label="Move closer"><Plus size={16} /></button>
       <button onClick={() => stage.zoom(1.25)} title="Further (−)" aria-label="Move further back"><Minus size={16} /></button>
+      {stage.showStore && <button onClick={() => { setListOpen(false); stage.showStore!(); }} title="Storage cupboard" aria-label="Storage cupboard"><Archive size={16} /></button>}
       <button onClick={() => setListOpen((o) => !o)} aria-expanded={listOpen} title="Apparatus" aria-label="Apparatus list"><List size={16} /></button>
     </div>
 
     {listOpen && <nav className="stage-list" aria-label="Apparatus on the bench">
       <h3>Apparatus</h3>
       <ul>{objects.map((o) => <li key={o.id}><button className={sel?.id === o.id ? 'on' : ''} onClick={() => { stage.select(o.id); setListOpen(false); }}>{o.name}</button></li>)}</ul>
+      {store.length > 0 && <><h4>In the storage cupboard</h4>
+        <ul>{store.map((o) => <li key={o.id}><button className={sel?.id === o.id ? 'on' : ''} onClick={() => { stage.inspect(o.id); setListOpen(false); }} aria-label={`${o.name}, in the storage cupboard`}>{o.name}</button></li>)}</ul></>}
       <p>Click an object on the bench, or choose it here; then use Look closely on its card.</p>
     </nav>}
 
@@ -49,7 +55,7 @@ export function StageHud({ stage, hud, onAct, busyReason }: { stage: Interactive
       <p className="stage-sum">{sel.summary}</p>
       {sel.purpose && <p className="stage-purpose">{sel.purpose}</p>}
       {sel.actions.length > 0 && <div className="stage-acts">
-        {sel.actions.map((a) => <button key={a.id} className={a.primary ? 'primary' : ''} disabled={running} title={running ? busyReason : undefined} onClick={() => onAct(a.id)}>{a.label}</button>)}
+        {sel.actions.map((a) => <button key={a.id} className={a.primary ? 'primary' : ''} disabled={running && !a.id.startsWith('stage:')} title={running ? busyReason : undefined} onClick={() => act(a.id)}>{a.label}</button>)}
       </div>}
       <footer>
         <button className="text-button" onClick={() => stage.inspect(sel.id)}><Eye size={13} /> Look closely</button>

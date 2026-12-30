@@ -1,4 +1,4 @@
-// The ChemLab picture pipeline: what happens between "draw the scene" and "show it".
+// The Science Labs picture pipeline (ChemLab and PhysicsLab): what happens between "draw the scene" and "show it".
 //  1. BenchMirror: the apparatus reflected, blurred, in the bench's satin lacquer (planar reflection).
 //  2. Pipeline: the scene drawn in high range, ambient occlusion where surfaces meet, a short motion blur
 //     while the view turns, then one colour grade.
@@ -6,7 +6,7 @@
 // alone and keeps hue; the blur is zero whenever the view is still, so a scale is never read blurred.
 
 import * as THREE from 'three';
-import type { LabEffects } from '../../science/quality';
+import type { LabEffects } from '../quality';
 
 /** The layer the mirror draws: apparatus on the bench, and the lights. */
 export const MIRROR_LAYER = 1;

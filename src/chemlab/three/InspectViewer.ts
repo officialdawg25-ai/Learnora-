@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildModel } from './models';
+import type { StockLabel } from './stock';
 import { renderSettings } from '../../science/quality';
 
 export class InspectViewer {
@@ -13,7 +14,7 @@ export class InspectViewer {
   /** Called whenever the view changes (drag, keys or buttons), so the description can follow it. */
   onChange?: () => void;
   private drag: { x: number; y: number } | null = null; private frame = 0; private ro: ResizeObserver;
-  constructor(private host: HTMLElement, equipment: string, label?: { name: string; hazard?: string; solid?: boolean }) {
+  constructor(private host: HTMLElement, equipment: string, label?: StockLabel) {
     const q = renderSettings();
     this.renderer = new THREE.WebGLRenderer({ antialias: q.antialias, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.dprCap));

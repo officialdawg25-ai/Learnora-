@@ -142,6 +142,7 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4500);
   }, []);
 
+  const actById = useRef<(id: string, v?: number) => void>(() => undefined);
   const [simple] = useState(() => effectiveQuality() === 'simple');
   useEffect(() => {
     if (simple) return;
@@ -149,7 +150,7 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
     import('../three/PendulumScene').then(({ PendulumScene }) => {
       if (!alive || !hostRef.current) return;
       try { scene = new PendulumScene(hostRef.current, () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the action panel.')); sceneRef.current = scene;
-        scene.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), run: () => {}, act: () => {}, say: () => {} });
+        scene.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), run: () => {}, act: (id, v) => actById.current(id, v), say: () => {} });
         setStage(scene); scene.setState(stateRef.current); }
       catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
@@ -182,6 +183,8 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
 
   const list = useMemo(() => actionsFor(state), [state]);
   const choose = (a: Act) => { if (a.amount) { setAmountFor(a); setAmount(a.amount.initial); } else dispatch(a.build(0)); };
+  // The apparatus asks for the same actions as the panel's buttons.
+  actById.current = (id, v) => { const a = actionsFor(stateRef.current).find((x) => x.id === id); if (!a) { toast('That cannot be done right now.', 'warn'); return; } if (a.amount && v === undefined) choose(a); else dispatch(a.build(v ?? 0)); };
   // Keyboard shortcuts: 1–9 choose an action, N notebook, G guide (as in ChemLab).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -202,7 +205,7 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
     <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${PL01.title}: 3D laboratory. Arrow keys look around, plus and minus zoom, square brackets move between apparatus.` : undefined}
       onKeyDown={stage ? (e) => { if (e.target === e.currentTarget) stageKeys(stage, e, hud.selected?.id ?? null); } : undefined}>
       {simple && <SimplifiedNotice />}
-      {stage && <StageHud stage={stage} hud={hud} onAct={() => {}} />}
+      {stage && <StageHud stage={stage} hud={hud} onAct={(id) => actById.current(id)} />}
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the experiment with the action panel.</p></div>}
       <div className="cl-topbar"><button className="cl-chip" onClick={onExit}><ArrowLeft size={14} /> Exit</button><span className="cl-exp-title">{PL01.title}</span></div>
       <div className="cl-aim" role="status"><b>Pendulum</b><span> · string about {state.stringM.toFixed(2)} m · {state.swinging ? `swinging, about ${amp.toFixed(0)}°` : state.angleDeg > 0 ? `held aside at about ${state.angleDeg.toFixed(0)}°` : 'hanging still'}</span></div>

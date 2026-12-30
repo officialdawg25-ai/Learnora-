@@ -47,5 +47,8 @@ export default defineConfig({
   // three.js is shared by the ChemLab and PhysicsLab rooms: one named chunk, downloaded once and only
   // when a 3D laboratory opens.
   // The stage's loaders and decoders (glTF, meshopt) stay with the scenes that load models.
-  build: { rollupOptions: { output: { manualChunks: (id) => (id.includes('/node_modules/three/') && !/examples\/jsm\/(loaders|libs|geometries)\//.test(id) ? 'three3d' : undefined) } } },
+  build: { rollupOptions: { output: { experimentalMinChunkSize: 1000, manualChunks: (id) => (id.includes('/node_modules/three/') && !/examples\/jsm\/(loaders|libs|geometries)\//.test(id) ? 'three3d'
+    // What every laboratory scene shares (room, materials, hands, instruments) is one download, kept for the next lab.
+    : /\/src\/science\/stage\/(?!Stage|rig|glb)[\w/]+\.ts$/.test(id) ? 'stage'
+    : id.includes('/src/science/quality') ? 'quality' : undefined) } } }, // on its own: pages outside the 3D labs read it too
 })

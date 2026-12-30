@@ -15,6 +15,7 @@ import { InspectDialog } from './InspectDialog';
 import { DataGraph } from './DataGraph';
 import { graphFor, suggestRecord, type RecordSuggestion } from '../learning/graphs';
 import type { LabScene } from '../three/LabScene';
+import { SHELF_NAME, shelfOf, type Shelf } from '../three/stock';
 import { PHYSICS_ROWS, ScienceCatalogue, type CatalogueRow } from '../../science/ScienceCatalogue';
 import { QualityPicker } from '../../science/QualityPicker';
 import { SkillsPanel } from '../../science/SkillsPanel';
@@ -176,7 +177,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
     import('../three/LabScene').then(({ LabScene }) => {
       if (!alive || !hostRef.current) return;
       try {
-        scene = new LabScene(hostRef.current, PACK, { onTarget: (t) => setTarget(t), onSelect: (t) => setTarget(t), onLockChange: setLocked, canDrag: (id) => dragRef.current.canDrag(id), onDrop: (id, t) => dragRef.current.onDrop(id, t), onContextLost: () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the item list and action panel, or leave and resume the attempt to restart the 3D view.') });
+        scene = new LabScene(hostRef.current, PACK, { onTarget: (t) => setTarget(t), onSelect: (t) => setTarget(t), onLockChange: setLocked, canDrag: (id) => dragRef.current.canDrag(id), onDrop: (id, t) => dragRef.current.onDrop(id, t), onControl: (a) => dragRef.current.onControl(a), onContextLost: () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the item list and action panel, or leave and resume the attempt to restart the 3D view.') });
         sceneRef.current = scene; scene.setState(stateRef.current);
       } catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
@@ -227,7 +228,8 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   // (for example a beaker dropped on a flask, which means pouring), the item stays in hand and the
   // target is selected so the learner chooses what to do and how much. Nothing bypasses the engine.
   const PLACING = ['attach', 'put', 'return'];
-  const dragRef = useRef<{ canDrag: (id: string) => boolean; onDrop: (id: string, t: Target) => void }>({ canDrag: () => false, onDrop: () => {} });
+  const dragRef = useRef<{ canDrag: (id: string) => boolean; onDrop: (id: string, t: Target) => void; onControl: (a: LabAction) => void }>({ canDrag: () => false, onDrop: () => {}, onControl: () => {} });
+  dragRef.current.onControl = (a) => { if (!hazard && !closeUp && !amountFor) dispatch(a); }; // a knob or button worked by hand
   dragRef.current.canDrag = (id: string) => {
     const s = stateRef.current;
     if (s.held === id) return false;
@@ -272,7 +274,8 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const steps = PROCEDURES[attempt.experimentId] ?? [];
   const stepDone = steps.map((s) => s.done(state, PACK));
   const current = stepDone.indexOf(false);
-  const reachable = Object.values(state.instances).filter((i) => i.location.kind !== 'worn' && i.location.kind !== 'broken' && i.location.kind !== 'hand');
+  // Grouped as the cupboard's shelves are, so an item is looked for in the same place in both.
+  const shelves = (Object.keys(SHELF_NAME) as Shelf[]).map((k) => [SHELF_NAME[k], Object.values(state.instances).filter((i) => shelfOf(PACK.equipment[i.equipment], i.stock ? PACK.substances[i.stock] : undefined) === k && i.location.kind !== 'worn' && i.location.kind !== 'broken' && i.location.kind !== 'hand')] as const).filter(([, l]) => l.length > 0);
 
   const toReport = () => { const a = persist(actionsRef.current); onReport(a); };
   const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; void clearAttempt(userId, attempt.experimentId); actionsRef.current = []; const s = createLab(PACK, attempt.experimentId, newSeed()); setState(s); attempt.seed = s.seed; attempt.actions = []; persist([]); };
@@ -305,7 +308,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
         <label className="cl-field">Go to item
           <select value={tInst?.id ?? ''} onChange={(e) => { const id = e.target.value; if (!id) return; sceneRef.current?.lookAt(id); setTarget({ kind: 'instance', id }); }}>
             <option value="">Choose an item…</option>
-            {reachable.map((i) => <option key={i.id} value={i.id}>{displayName(PACK, i)}{i.location.kind === 'storage' ? ' (cupboard)' : ''}</option>)}
+            {shelves.map(([name, list]) => <optgroup key={name} label={name}>{list.map((i) => <option key={i.id} value={i.id}>{displayName(PACK, i)}{i.location.kind === 'storage' ? ' (cupboard)' : ''}</option>)}</optgroup>)}
           </select>
         </label>
         {tInst && <button className="text-button cl-inspect-open" onClick={() => setInspecting(tInst.id)}>Inspect {displayName(PACK, tInst)}: turn it to look closely</button>}

@@ -18,6 +18,8 @@ description: Physically based materials, procedural textures and lighting for th
 ## Review
 - Compare against a photo-real reference mentally: does metal reflect the room, does wood show grain at inspect distance, do objects sit on surfaces? Screenshot at inspect distance, not only the overview.
 
+- Both labs now share `LabPicture` (`picture.ts`), Neutral tone mapping and `look.ts`. Reagent bottles are clear glass unless light spoils the contents; labels come from `stockLabel()` and are wrapped on the glass.
+
 ## Ground rules (all science-lab work)
 - The engine is the authority. Scenes in `src/physicslab/three/` and `src/chemlab/` only *show* engine state (`setState`) and run engine actions by id; they never compute a reading. A number on screen must come from `LMeasurement.displayedValue` (or the ChemLab equivalent).
 - Animation must agree with the engine: motion uses the engine's accelerations, and a reading appears only when the apparatus would have produced it (see `NewtonStage.cardPassedSecondGate`, `holdsReadings`/`revealed`).

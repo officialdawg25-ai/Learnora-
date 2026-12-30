@@ -9,11 +9,13 @@ export interface RigLimits { minDist: number; maxDist: number; minEl: number; ma
 
 export class CameraRig {
   readonly goal: View; private now: View;
-  private home: View;
+  private homeView: View;
+  /** True while the camera looks at the whole bench, not closely at one thing. */
+  get home() { return this.goal.target.distanceTo(this.homeView.target) < 0.02; }
   constructor(readonly camera: THREE.PerspectiveCamera, start: View, public limits: RigLimits, private reduced: boolean) {
-    this.home = clone(start); this.goal = clone(start); this.now = clone(start); this.apply();
+    this.homeView = clone(start); this.goal = clone(start); this.now = clone(start); this.apply();
   }
-  setHome(v: View, jump = false) { this.home = clone(v); if (jump) { Object.assign(this.goal, clone(v)); Object.assign(this.now, clone(v)); this.apply(); } }
+  setHome(v: View, jump = false) { this.homeView = clone(v); if (jump) { Object.assign(this.goal, clone(v)); Object.assign(this.now, clone(v)); this.apply(); } }
   orbit(dAz: number, dEl: number) { this.goal.az = clampN(this.goal.az + dAz, this.limits.minAz, this.limits.maxAz); this.goal.el = clampN(this.goal.el + dEl, this.limits.minEl, this.limits.maxEl); if (this.reduced) this.snap(); }
   zoom(factor: number) { this.goal.dist = clampN(this.goal.dist * factor, this.limits.minDist, this.limits.maxDist); if (this.reduced) this.snap(); }
   /** Moves the focus to a point, standing `dist` back (keeps the current direction unless given). */
@@ -23,7 +25,7 @@ export class CameraRig {
     if (dir?.el !== undefined) this.goal.el = clampN(dir.el, this.limits.minEl, this.limits.maxEl);
     if (this.reduced) this.snap();
   }
-  reset() { Object.assign(this.goal, clone(this.home)); if (this.reduced) this.snap(); }
+  reset() { Object.assign(this.goal, clone(this.homeView)); if (this.reduced) this.snap(); }
   /** Advances the damped motion; returns true while the camera is still moving. */
   /** True once the camera has reached where it was asked to go. */
   atRest() { const n = this.now, g = this.goal; return n.target.distanceTo(g.target) <= 1e-4 && Math.abs(g.dist - n.dist) <= 1e-4 && Math.abs(g.az - n.az) <= 1e-4 && Math.abs(g.el - n.el) <= 1e-4; }

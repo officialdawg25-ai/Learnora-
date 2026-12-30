@@ -82,3 +82,9 @@ export function dress<T extends THREE.MeshStandardMaterial>(m: T, look: Look): T
   const key = 'look:' + JSON.stringify(look); m.customProgramCacheKey = () => key; m.needsUpdate = true;
   return m;
 }
+
+/** Material.clone() drops shader additions; this keeps them (selectable objects need their own copies). */
+export function cloneLook<T extends THREE.Material>(m: T): T {
+  const c = m.clone() as T; if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; }
+  return c;
+}

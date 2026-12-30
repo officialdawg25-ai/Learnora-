@@ -12,6 +12,8 @@ The room is `buildLabRoom(scene, lib, profile, { bench, board })` in `src/scienc
 - Every prop must pass the **profile**: `profile.props`, `profile.detail` (segment counts), `profile.shadowMap` (only key light casts). Low profile must still show a recognisable bench and room.
 - Decorative surfaces (whiteboard, notice board) carry only the experiment's own text (`board` lines) or ruled lines — no invented content.
 - Add contact shadows (`contactShadow`) under anything resting on a surface.
+- Storage (`store.ts`, `stock.ts`, ChemLab's `fittings.ts`) holds exactly what the open practical uses, on named shelves. Extras say "Spare: not needed today".
+- `blind: true` draws a blind behind thin springs and strings, which are lost against the yard.
 
 ## Checks
 - Screenshot opening view on low/balanced/high (`Q=` in the scratch driver or `localStorage['learnora-lab-quality']`).

@@ -12,12 +12,15 @@
 //    losing the GPU context hands over to the action panel.
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { stageProfile, type StageProfile } from '../quality';
 import { contactShadow, disposeContactShadow, disposeGeometryCache } from './geometry';
+import { disposeHandCache, HandRig } from './hand';
+import { cloneLook } from './look';
 import { MaterialLibrary } from './materials';
+import { LabPicture } from './picture';
 import { CameraRig, type RigLimits, type View } from './rig';
 import { buildLabRoom, type LabRoom, type LabRoomOptions } from './room';
+import { fillStore, type Stored } from './stock';
 import { clearTextureCache } from './textures';
 
 export interface StageAction { id: string; label: string; primary?: boolean }
@@ -50,6 +53,8 @@ export interface InteractiveStage {
   objectList(): { id: string; name: string }[];
   select(id: string | null): void;
   inspect(id: string): void;
+  /** Everything kept in the storage cupboard for this practical, and a view of it. */
+  storeList?(): { id: string; name: string }[]; showStore?(): void;
   resetView(): void; zoom(f: number): void; orbit(dAz: number, dEl: number): void;
   pause(): void; resume(): void; resetRun(): void;
   /** True when a new reading is first shown on the bench instrument at the right moment of an animated
@@ -65,6 +70,8 @@ export interface Pickable {
   focus(): { target: THREE.Vector3; dist: number };
   /** Direct manipulation: return true to take the gesture (otherwise the camera orbits). */
   drag?: { begin(hit: THREE.Intersection): boolean; move(ray: THREE.Ray): void; end(): void; hint: string };
+  /** What stands in the storage cupboard for it (by default a copy); null keeps it out. */
+  stored?: (() => THREE.Object3D) | null;
   /** Set false while the object cannot be used (e.g. during a run). */
   enabled?(): boolean;
 }
@@ -77,7 +84,7 @@ export abstract class Stage {
   protected camera = new THREE.PerspectiveCamera(42, 1, 0.02, 40);
   protected profile: StageProfile;
   protected lib: MaterialLibrary;
-  protected room: LabRoom;
+  protected room: LabRoom; private roomGroup: THREE.Object3D;
   protected rig: CameraRig;
   protected ui: StageUi | null = null;
   readonly reducedMotion: boolean;
@@ -86,7 +93,7 @@ export abstract class Stage {
   private hovered: Pickable | null = null; protected selected: Pickable | null = null;
   private marker: THREE.Mesh;
   private raf = 0; private last = 0; private activeUntil = 0; private disposed = false;
-  private ro: ResizeObserver | null = null; private frames = 0; private slow = 0;
+  private ro: ResizeObserver | null = null; private picture: LabPicture; protected hands!: HandRig; private store: Stored[] = []; private stocked = false;
   private ptr = new Map<number, { x: number; y: number }>(); private press: { x: number; y: number; t: number; pick: Pickable | null; dragging: boolean; orbiting: boolean } | null = null;
   private pinch = 0; private raycaster = new THREE.Raycaster(); private portrait = false;
 
@@ -95,18 +102,14 @@ export abstract class Stage {
     this.profile = stageProfile();
     this.renderer = new THREE.WebGLRenderer({ antialias: this.profile.antialias, powerPreference: this.profile.quality === 'high' ? 'high-performance' : 'low-power' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.profile.dprCap));
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.0;
-    if (this.profile.shadowMap) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = this.profile.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; }
     const el = this.renderer.domElement; el.setAttribute('aria-hidden', 'true'); el.style.touchAction = 'none'; el.classList.add('stage-canvas');
     host.appendChild(el);
     el.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onContextLost(); });
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
-    this.scene.environmentIntensity = 0.42;
+    this.picture = new LabPicture(this.renderer, this.scene, this.profile, { benchY: 0.9, from: new THREE.Vector3(0, 1.25, -0.1) }); this.scene.add(this.camera);
     this.scene.background = new THREE.Color(0xd9ddd6);
     this.lib = new MaterialLibrary(this.profile);
     this.room = buildLabRoom(this.scene, this.lib, this.profile, opts);
+    this.room.lights.key.color.set(0xe9f0ff); this.room.lights.key.shadow.radius = this.profile.softShadows ? 3 : 1.8; this.roomGroup = this.scene.getObjectByName('lab-room')!; this.picture.capture();
     this.rig = new CameraRig(this.camera, opts.view(false), opts.limits, this.reducedMotion);
     this.marker = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color: 0x3d8bfd, transparent: true, opacity: 0.6, depthWrite: false }));
     this.marker.rotation.x = -Math.PI / 2; this.marker.visible = false; this.marker.renderOrder = 2; this.scene.add(this.marker);
@@ -114,6 +117,8 @@ export abstract class Stage {
 
   /** Call at the end of the subclass constructor, once the apparatus exists. */
   protected start() {
+    for (const o of this.scene.children) if (o !== this.roomGroup && o !== this.camera && o !== this.marker) this.picture.reflect(o);
+    this.hands = new HandRig(this.camera, this.reducedMotion, this.profile.quality === 'low' ? 0.0034 : 0.0028); this.picture.effects();
     this.bindInput(); this.resize();
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(this.host);
     this.wake(); this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
@@ -132,7 +137,7 @@ export abstract class Stage {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       m.userData.pick = p.id;
       // Each pickable gets its own material copies so highlighting one object never lights another.
-      const own = (mat: THREE.Material) => { const c = this.lib.own(mat.clone()); return c; };
+      const own = (mat: THREE.Material) => this.lib.own(cloneLook(mat));
       m.material = Array.isArray(m.material) ? m.material.map(own) : own(m.material);
     });
   }
@@ -141,16 +146,26 @@ export abstract class Stage {
   bindUi(ui: StageUi) { this.ui = ui; }
   objectList() { return this.pickables.map((p) => ({ id: p.id, name: p.info().name })); }
   select(id: string | null) {
-    const p = id ? this.pickables.find((x) => x.id === id) ?? null : null;
+    const p = id ? this.find(id) : null;
     if (this.selected && this.selected !== p) this.tint(this.selected, null);
     this.selected = p; if (p) this.tint(p, 'selected');
     this.placeMarker(); this.ui?.select(p ? p.info() : null); this.wake();
   }
   /** Refreshes the selected object's card after the engine state changes. */
   protected refreshSelection() { if (this.selected) this.ui?.select(this.selected.info()); this.placeMarker(); }
-  inspect(id: string) { const p = this.pickables.find((x) => x.id === id); if (!p) return; this.select(id); const f = p.focus(); this.rig.focus(f.target, f.dist); this.wake(); }
-  resetView() { this.rig.setHome(this.opts.view(this.portrait)); this.rig.reset(); this.wake(); }
+  inspect(id: string) { const p = this.find(id); if (!p) return; this.select(id); const f = p.focus(); this.reach(this.store.some((i) => i.key === id)); this.rig.focus(f.target, f.dist, this.store.some((i) => i.key === id) ? { az: -Math.PI / 2, el: 0.12 } : undefined); this.wake(); }
+  /** The camera may turn to the side wall only while the store is being looked at. */
+  private reach(store: boolean) { this.rig.limits = store ? { ...this.opts.limits, minAz: -Math.PI / 2, minEl: 0.04 } : this.opts.limits; }
+  storeList() { return this.store.filter((i) => !i.spare).map((i) => ({ id: i.key, name: i.name })); }
+  showStore() { const u = this.room.store; if (!u) return; this.select(null); this.reach(true); this.rig.focus(new THREE.Vector3(u.x, 1.08, this.portrait ? -0.55 : (u.bays[0].z0 + u.bays[u.bays.length - 1].z1) / 2), this.portrait ? 2.6 : 3.0, { az: -Math.PI / 2, el: 0.1 }); this.wake(900); }
+  private find(id: string): Pickable | null {
+    const p = this.pickables.find((x) => x.id === id); if (p) return p; const i = this.store.find((x) => x.key === id); if (!i) return null; const of = this.pickables.find((x) => x.id === i.id);
+    return { id: i.key, root: i.object, focus: () => { const b = new THREE.Box3().setFromObject(i.object), s = b.getSize(new THREE.Vector3()); return { target: b.getCenter(new THREE.Vector3()), dist: Math.max(0.35, Math.max(s.x, s.y, s.z) * 1.9) }; },
+      info: () => ({ id: i.key, name: i.name, category: 'Storage cupboard', purpose: of?.info().purpose ?? 'Kept in the same store. It is not needed for this practical.', summary: `Shelf: ${i.shelf}. A set is already out on the bench.`, actions: of ? [{ id: `stage:${of.id}`, label: 'Show it on the bench', primary: true }] : [] }) };
+  }
+  resetView() { this.reach(false); this.rig.setHome(this.opts.view(this.portrait)); this.rig.reset(); this.wake(); }
   zoom(f: number) { this.rig.zoom(f); this.wake(); }
+  look3d() { return { ...this.picture.look(), store: this.store.map((i) => ({ key: i.key, shelf: i.shelf })), resting: this.rig.atRest() }; }
   orbit(dAz: number, dEl: number) { this.rig.orbit(dAz, dEl); this.wake(); }
   pause() { /* subclasses with timed runs override */ }
   resume() { /* subclasses with timed runs override */ }
@@ -183,11 +198,11 @@ export abstract class Stage {
   protected ray(x: number, y: number) { this.raycaster.setFromCamera(this.ndc(x, y), this.camera); return this.raycaster.ray; }
   private pick(x: number, y: number): { p: Pickable; hit: THREE.Intersection } | null {
     this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
-    const roots = this.pickables.filter((p) => p.root.visible).map((p) => p.root);
+    const roots = [...this.pickables.filter((p) => p.root.visible).map((p) => p.root), ...this.store.map((i) => i.object)];
     for (const hit of this.raycaster.intersectObjects(roots, true)) {
       // Walk up to the registered root: objects can be re-parented after registration (a mass moved
       // from the car to the hanger belongs to the hanger from then on).
-      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) { const p = this.pickables.find((q) => q.root === o); if (p) return { p, hit }; }
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) { const p = this.pickables.find((q) => q.root === o); if (p) return { p, hit }; const i = this.store.find((q) => q.object === o); if (i) return { p: this.find(i.key)!, hit }; }
     }
     return null;
   }
@@ -198,7 +213,7 @@ export abstract class Stage {
       if (this.ptr.size === 2) { const [a, b] = [...this.ptr.values()]; this.pinch = Math.hypot(a.x - b.x, a.y - b.y); this.press = null; return; }
       const hit = this.pick(e.clientX, e.clientY);
       this.press = { x: e.clientX, y: e.clientY, t: performance.now(), pick: hit?.p ?? null, dragging: false, orbiting: false };
-      if (hit?.p.drag && (hit.p.enabled?.() ?? true) && hit.p.drag.begin(hit.hit)) { this.press.dragging = true; this.select(hit.p.id); }
+      if (hit?.p.drag && (hit.p.enabled?.() ?? true) && hit.p.drag.begin(hit.hit)) { this.press.dragging = true; this.hands.reach(hit.hit.point); this.select(hit.p.id); }
     });
     el.addEventListener('pointermove', (e) => {
       const prev = this.ptr.get(e.pointerId);
@@ -208,7 +223,7 @@ export abstract class Stage {
       }
       if (prev && this.press) {
         this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (this.press.dragging && this.press.pick?.drag) { this.press.pick.drag.move(this.ray(e.clientX, e.clientY)); this.wake(); return; }
+        if (this.press.dragging && this.press.pick?.drag) { this.press.pick.drag.move(this.ray(e.clientX, e.clientY)); this.hands.reach(new THREE.Box3().setFromObject(this.press.pick.root).getCenter(new THREE.Vector3())); this.wake(); return; }
         const moved = Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y);
         if (moved > 6) this.press.orbiting = true;
         if (this.press.orbiting) { this.rig.orbit(-(e.clientX - prev.x) * 0.006, (e.clientY - prev.y) * 0.004); this.wake(); }
@@ -219,10 +234,10 @@ export abstract class Stage {
     const end = (e: PointerEvent) => {
       this.ptr.delete(e.pointerId); if (this.ptr.size < 2) this.pinch = 0;
       const pr = this.press; this.press = null; if (!pr) return;
-      if (pr.dragging) { pr.pick?.drag?.end(); this.wake(); return; }
+      if (pr.dragging) { this.hands.release(); pr.pick?.drag?.end(); this.wake(); return; }
       if (!pr.orbiting) {
         const hit = this.pick(e.clientX, e.clientY);
-        if (hit) { if (this.selected?.id === hit.p.id && performance.now() - pr.t < 400) this.inspect(hit.p.id); else this.select(hit.p.id); }
+        if (hit) { if (this.selected?.id === hit.p.id && performance.now() - pr.t < 400) this.inspect(hit.p.id); else { this.select(hit.p.id); if (this.pickables.includes(hit.p)) this.hands.reach(hit.hit.point, 'pinch', 650); } }
         else this.select(null);
       }
     };
@@ -245,7 +260,7 @@ export abstract class Stage {
   // --- Loop ----------------------------------------------------------------------------------------
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; const portrait = w / h < 0.8;
+    this.renderer.setSize(w, h, false); this.picture.resize(); this.camera.aspect = w / h; const portrait = w / h < 0.8;
     this.camera.fov = portrait ? 58 : 40; this.camera.updateProjectionMatrix();
     if (portrait !== this.portrait || !this.started) { this.portrait = portrait; this.rig.setHome(this.opts.view(portrait), !this.started); this.started = true; }
     this.wake();
@@ -260,12 +275,14 @@ export abstract class Stage {
     // Real elapsed time (capped after a long pause such as a hidden tab), so timed motion keeps to the
     // engine's numbers even when frames are slow.
     const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
-    const moving = this.animate(now, dt);
+    if (!this.stocked) { this.stocked = true; if (this.room.store) this.store = fillStore(this.room.store, this.roomGroup, this.pickables.filter((p) => p.stored !== null).map((p) => ({ id: p.id, name: p.info().name, category: p.info().category, make: p.stored ?? (() => p.root.clone()) }))); }
+    const moving = this.animate(now, dt) || (this.hands.busy && !this.hands.hidden);
     const cam = this.rig.update(Math.min(dt, 0.05));
     if (moving || cam || now < this.activeUntil) {
       if (this.selected && (moving)) this.placeMarker();
-      const t0 = performance.now(); this.renderer.render(this.scene, this.camera);
-      if (++this.frames > 30 && performance.now() - t0 > 28 && ++this.slow > 12 && this.renderer.getPixelRatio() > 1) { this.renderer.setPixelRatio(Math.max(1, this.renderer.getPixelRatio() - 0.5)); this.slow = 0; }
+      if (this.picture.pace(dt)) this.resize();
+      this.hands.hidden = !this.rig.home && !this.hands.busy; this.hands.update(now, Math.min(dt, 0.05));
+      this.picture.render(this.camera, dt, this.reducedMotion || !!this.press?.dragging);
     }
     this.raf = requestAnimationFrame(this.loop);
   };
@@ -273,8 +290,7 @@ export abstract class Stage {
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro?.disconnect();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry?.dispose(); });
-    disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache();
-    (this.scene.environment as THREE.Texture | null)?.dispose();
+    disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache(); disposeHandCache(); this.picture.dispose();
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }

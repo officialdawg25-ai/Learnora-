@@ -8,6 +8,7 @@ description: Direct manipulation in the 3D labs: picking, selection, drag and dr
 - A scene registers `Pickable`s: `{ id, root, info(), enabled?(), drag?, focus? }`. Picking walks up from the hit mesh to the registered root, so reparented parts (a mass moved to the hanger) belong to their new owner.
 - Tap selects; tap again or double-click inspects (`rig.focus`); drag on empty space orbits; drag on a draggable calls `drag.begin/move/end`; pinch and wheel zoom.
 - Drags never change engine state directly: a drop maps to an **engine action id** (e.g. bench → hanger is `bench`), dispatched through `ui.act(id)`. An impossible drop explains itself through `ui.say`.
+- Knobs, sliders and buttons are `Control`s (`src/science/stage/control.ts`, used by both labs): `value()` reads the engine, `show(v)` previews while held, `commit(v)` runs the experiment's own action on letting go. A touch that moves nothing must commit nothing.
 
 ## Rules
 - Small objects get an invisible, larger grab proxy (see the slotted masses) — touch targets ≥ ~40 px at the default view.

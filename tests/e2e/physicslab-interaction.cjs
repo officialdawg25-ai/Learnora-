@@ -38,7 +38,9 @@ const LABS = [['PL-01', /simple pendulum/], ['PL-02', /Hooke’s law/], ['PL-03'
       await h.p.keyboard.press('ArrowLeft'); await h.p.keyboard.press('+'); await h.p.keyboard.press('0'); await h.p.keyboard.press('Escape');
       expect(`${tag}: Escape clears the selection`, (await h.p.locator('.stage-card').count()) === 0);
       // Pointer or touch: a real click or tap on a visible point of the last piece selects that piece.
-      await h.p.locator('.cl-viewport').focus(); await h.p.keyboard.press('0'); await h.p.waitForTimeout(1500);
+      await h.p.locator('.cl-viewport').focus(); await h.p.keyboard.press('0');
+      // Wait for the gliding camera to come to rest: a point worked out mid-glide is somewhere else by the time it is tapped.
+      await h.p.waitForTimeout(300); await h.p.waitForFunction(() => document.querySelector('.cl-viewport').stage.look3d().resting, null, { timeout: 30000 });
       const target = await h.p.evaluate(() => {
         const host = document.querySelector('.cl-viewport'); const st = host.stage; const canvas = host.querySelector('canvas'); const r = canvas.getBoundingClientRect();
         // Try vertices of each piece until one is in front of the camera, unobstructed and not under the HUD.
@@ -61,7 +63,7 @@ const LABS = [['PL-01', /simple pendulum/], ['PL-02', /Hooke’s law/], ['PL-03'
       expect(`${tag}: a piece is visible on the bench`, !!target);
       if (target) {
         if (phone) await h.p.touchscreen.tap(target.x, target.y); else await h.p.mouse.click(target.x, target.y);
-        await h.p.waitForTimeout(300);
+        await h.p.locator('.stage-card h3').waitFor({ timeout: 10000 }).catch(() => {});
         const got = (await h.p.locator('.stage-card h3').count()) ? await h.p.locator('.stage-card h3').innerText() : '';
         expect(`${tag}: ${phone ? 'a tap' : 'a click'} on the apparatus selects it`, got === target.name); if (got !== target.name) console.log('  wanted', target.name, 'got', got || '(no card)', JSON.stringify(target));
       }

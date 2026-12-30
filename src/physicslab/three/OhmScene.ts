@@ -1,95 +1,63 @@
-// PL-03 apparatus in the shared PhysicsLab room: a variable DC power supply, a switch, a 100 Ω resistor
-// (brown-black-brown-gold) on a component board, and two digital multimeters (ammeter and voltmeter),
-// with leads drawn exactly as the learner wired them. Meter displays and the supply panel show the
-// engine's values (meterDisplays); the view computes nothing about the circuit itself.
+// PL-03 apparatus in the shared PhysicsLab room: a variable d.c. supply with a voltage knob, a knife
+// switch, a 100 Ω resistor (brown-black-brown-gold) on a component board, and two digital multimeters (an
+// ammeter and a voltmeter), with plugged leads drawn exactly as the learner wired them. The knob and the
+// switch can be worked by hand; both ask for the experiment's own actions. Displays show the engine's
+// values (meterDisplays); the view computes nothing about the circuit itself.
 
 import * as THREE from 'three';
-import { meterDisplays, type OState, type Placement } from '../engine/ohm';
+import { meterDisplays, SUPPLY_MAX_V, type OState, type Placement } from '../engine/ohm';
+import { mesh, rbox } from '../../science/stage/geometry';
+import { knifeSwitch, multimeter, resistor, socket, supply, type Multimeter } from '../../science/stage/objects/instruments';
+import { disposeTree, lead, printed } from '../../science/stage/objects/parts';
 import { BENCH, PhysicsRoomScene } from './room';
 
-const Y = BENCH + 0.022; // terminal height above the bench
-const P = {
-  pPlus: new THREE.Vector3(-0.4, Y, -0.205), pMinus: new THREE.Vector3(-0.5, Y, -0.205),
-  s1: new THREE.Vector3(-0.25, Y, -0.24), s2: new THREE.Vector3(-0.16, Y, -0.24),
-  r1: new THREE.Vector3(-0.02, Y, -0.3), r2: new THREE.Vector3(0.1, Y, -0.3),
-  a1: new THREE.Vector3(0.27, Y, -0.33), a2: new THREE.Vector3(0.35, Y, -0.33),
-  v1: new THREE.Vector3(0.0, Y, -0.1), v2: new THREE.Vector3(0.08, Y, -0.1),
-};
-
-type Lcd = { tex: THREE.CanvasTexture; g: CanvasRenderingContext2D };
+const RED = 0xc62a20, BLACK = 0x17191b;
 
 export class OhmScene extends PhysicsRoomScene {
-  private wires = new THREE.Group(); private lever: THREE.Mesh;
-  private ammeterLcd: Lcd; private voltmeterLcd: Lcd; private panel: Lcd;
-  private wiring = ''; private on = false;
+  private wires = new THREE.Group(); private sw = knifeSwitch(); private psu = supply(SUPPLY_MAX_V); private A: Multimeter = multimeter('A'); private V: Multimeter = multimeter('V');
+  private P: Record<string, THREE.Vector3>; private wiring = ''; private s: OState | null = null;
 
   constructor(host: HTMLElement, onContextLost: () => void) {
     super(host, onContextLost, ['V = I · R', 'R = gradient of V against I', 'P = V² / R']);
-    const s = this.scene; s.add(this.wires);
-    const a1 = this.count;
-    // Power supply with its front panel (dial setting and power light).
-    const psu = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.18), this.mat(0xd9dcd6, 0.6)); psu.position.set(-0.45, BENCH + 0.06, -0.3); s.add(psu);
-    this.panel = this.canvas(512, 256);
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.11), new THREE.MeshBasicMaterial({ map: this.panel.tex })); front.position.set(-0.45, BENCH + 0.065, -0.209); s.add(front);
-    this.apparatus({ id: 'supply', name: 'Power supply', category: 'Electrical', purpose: 'Provides an adjustable d.c. voltage.', summary: () => 'Its front panel shows the dial setting and whether it is on.', parts: this.since(a1) });
-    const a2 = this.count;
-    // Switch: a base with a lever.
-    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.015, 0.05), this.mat(0x2b2f33, 0.5)); sw.position.set(-0.205, BENCH + 0.0075, -0.24); s.add(sw);
-    this.lever = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.004, 0.012), this.mat(0xb8bec4, 0.3, 0.8)); this.lever.position.set(-0.205, BENCH + 0.02, -0.24); s.add(this.lever);
-    this.apparatus({ id: 'switch', name: 'Switch', category: 'Electrical', purpose: 'Opens and closes the circuit.', summary: () => this.on ? 'Closed.' : 'Open.', parts: this.since(a2) });
-    const a3 = this.count;
-    // Component board with the resistor and its colour bands.
-    const board = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.01, 0.09), this.mat(0xe8dfc8, 0.8)); board.position.set(0.04, BENCH + 0.005, -0.3); s.add(board);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 16), this.mat(0xd7c39a, 0.6)); body.rotation.z = Math.PI / 2; body.position.set(0.04, BENCH + 0.018, -0.3); s.add(body);
-    [0x6b3e1f, 0x111111, 0x6b3e1f, 0xc8a23c].forEach((c, i) => { const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0063, 0.0063, 0.003, 16), this.mat(c, 0.5, i === 3 ? 0.7 : 0)); band.rotation.z = Math.PI / 2; band.position.set(0.029 + i * 0.006 + (i === 3 ? 0.004 : 0), BENCH + 0.018, -0.3); s.add(band); });
-    const lead = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.12, 6), this.steel()); lead.rotation.z = Math.PI / 2; lead.position.set(0.04, BENCH + 0.018, -0.3); s.add(lead);
-    this.apparatus({ id: 'resistor', name: 'Resistor', category: 'Component', purpose: 'The component under test. Its colour bands give its marked value.', summary: () => 'Mounted on a small board.', parts: this.since(a3) });
-    // Terminal posts.
-    for (const [k, v] of Object.entries(P)) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.012, 12), this.mat(k === 'pPlus' ? 0xb3261e : k === 'pMinus' ? 0x1b1b1b : 0x9a8a5a, 0.4, 0.6)); post.position.copy(v).add(new THREE.Vector3(0, -0.006, 0)); s.add(post); }
-    // Two yellow multimeters with LCDs.
-    const meter = (x: number, z: number, label: string): Lcd => {
-      const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.15), this.mat(0xe0b52a, 0.6)); g.add(box);
-      const lcd = this.canvas(256, 128); const face = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.035), new THREE.MeshBasicMaterial({ map: lcd.tex })); face.rotation.x = -Math.PI / 2; face.position.set(0, 0.0128, -0.03); g.add(face);
-      const tag = this.canvas(256, 64); tag.g.fillStyle = '#1b1b1b'; tag.g.fillRect(0, 0, 256, 64); tag.g.fillStyle = '#f2f2f2'; tag.g.font = 'bold 34px Arial'; tag.g.textAlign = 'center'; tag.g.fillText(label, 128, 44);
-      const t = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.015), new THREE.MeshBasicMaterial({ map: tag.tex })); t.rotation.x = -Math.PI / 2; t.position.set(0, 0.0128, 0.02); g.add(t);
-      g.position.set(x, BENCH + 0.0125, z); s.add(g); return lcd;
-    };
-    const a4 = this.count;
-    this.ammeterLcd = meter(0.31, -0.44, 'AMMETER mA'); this.voltmeterLcd = meter(0.04, -0.02, 'VOLTMETER V');
-    this.apparatus({ id: 'meters', name: 'Ammeter and voltmeter', category: 'Measuring', purpose: 'The ammeter measures current; the voltmeter measures voltage.', summary: () => 'Two multimeters. Read their displays.', parts: this.since(a4) });
+    const s = this.scene; s.add(this.wires); const volts = { id: 'volts', label: 'Set the voltage…' }, toggle = () => [this.s?.on ? { id: 'off', label: 'Open the switch' } : { id: 'on', label: 'Close the switch', primary: true }];
+    this.psu.group.position.set(-0.41, BENCH, -0.3); this.psu.group.rotation.y = 0.12; s.add(this.psu.group);
+    this.apparatus({ id: 'supply', name: 'Power supply', category: 'Electrical', purpose: 'Provides an adjustable d.c. voltage.', summary: () => `Set to ${(this.s?.dialV ?? 0).toFixed(1)} V.`, actions: () => [volts], gesture: 'Drag the VOLTS knob right for more, left for less', parts: [this.psu.group] });
+    this.sw.group.position.set(-0.17, BENCH, -0.13); s.add(this.sw.group);
+    this.apparatus({ id: 'switch', name: 'Switch', category: 'Electrical', purpose: 'Opens and closes the circuit.', summary: () => (this.s?.on ? 'Closed.' : 'Open.'), actions: toggle, gesture: 'Click or tap the handle', parts: [this.sw.group] });
+    const board = new THREE.Group(); board.position.set(0.055, BENCH, -0.16); s.add(board);
+    board.add(mesh(rbox(0.19, 0.012, 0.085, 0.004, 3), this.lib.get('plywood'), [0, 0.006, 0])); const R = resistor(100, 1.55, 0.13); R.position.set(0, 0.026, 0); board.add(R);
+    for (const x of [-0.065, 0.065]) { const t = socket(0x2a2e32, 0.0075); t.position.set(x, 0.012, 0); board.add(t); board.add(mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.014, 10), this.lib.get('brass'), [x, 0.021, 0])); }
+    const tag = printed(0.075, 0.017, 512, (c, W, H) => { c.fillStyle = '#f7f5ec'; c.fillRect(0, 0, W, H); c.fillStyle = '#1b2329'; c.font = 'bold 78px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('R   100 Ω', W / 2, H * 0.54); }); tag.rotation.x = -Math.PI / 2; tag.position.set(0, 0.0126, 0.03); board.add(tag);
+    this.apparatus({ id: 'resistor', name: 'Resistor', category: 'Component', purpose: 'The component under test. Its colour bands give its marked value.', summary: () => 'Brown, black, brown, gold: 100 Ω, within 5 %. Mounted on a small board.', parts: [board] });
+    this.A.group.position.set(0.3, BENCH, -0.17); this.A.group.rotation.y = -0.14; this.V.group.position.set(0.045, BENCH, -0.33); s.add(this.A.group, this.V.group);
+    this.apparatus({ id: 'ammeter', name: 'Ammeter', category: 'Measuring', purpose: 'Measures the current. It goes in series, so the same current passes through it.', summary: () => this.s?.fuseOk === false ? 'Its fuse has blown.' : `Connected in ${this.s?.ammeter === 'none' ? 'no branch yet' : this.s?.ammeter}.`, parts: [this.A.group] });
+    this.apparatus({ id: 'voltmeter', name: 'Voltmeter', category: 'Measuring', purpose: 'Measures the voltage across a component. It goes in parallel with it.', summary: () => `Connected in ${this.s?.voltmeter === 'none' ? 'no branch yet' : this.s?.voltmeter}.`, parts: [this.V.group] });
+    s.updateMatrixWorld(true); const w = (o: THREE.Object3D, v: THREE.Vector3) => o.localToWorld(v.clone()), n = (x: number) => w(this.sw.group, new THREE.Vector3(x, 0.022, 0)), r = (x: number) => w(board, new THREE.Vector3(x, 0.026, 0));
+    this.P = { pPlus: w(this.psu.group, this.psu.plus).add(new THREE.Vector3(0, 0.005, 0)), pMinus: w(this.psu.group, this.psu.minus).add(new THREE.Vector3(0, 0.005, 0)), s1: n(-0.045), s2: n(0.045), r1: r(-0.065), r2: r(0.065), a1: w(this.A.group, this.A.sockets.red), a2: w(this.A.group, this.A.sockets.black), v1: w(this.V.group, this.V.sockets.red), v2: w(this.V.group, this.V.sockets.black) };
+    this.controls.add(
+      { id: 'volts', kind: 'turn', label: 'Supply', size: 0.022, min: 0, max: SUPPLY_MAX_V, step: 0.5, at: () => this.psu.knob.localToWorld(new THREE.Vector3(0, 0, 0.017)), value: () => this.s?.dialV ?? 0, show: (v) => this.psu.turn(v), format: (v) => `${v.toFixed(1)} V`, commit: (v) => this.ui?.act('volts', v) },
+      { id: 'switch', kind: 'press', label: 'Switch', size: 0.03, min: 0, max: 1, step: 1, at: () => this.sw.lever.localToWorld(new THREE.Vector3(0.05, 0.004, 0)), value: () => (this.s?.on ? 1 : 0), commit: () => this.ui?.act(this.s?.on ? 'off' : 'on') },
+    );
     this.start();
   }
 
-  protected view(portrait: boolean) { return { target: new THREE.Vector3(-0.08, BENCH + 0.02, -0.25), dist: portrait ? 0.95 : 1.12, fov: portrait ? 64 : 46, lift: portrait ? 0.6 : 0.52 }; }
+  protected view(portrait: boolean) { return { target: new THREE.Vector3(-0.07, BENCH + 0.03, -0.25), dist: portrait ? 1.02 : 0.98, fov: portrait ? 64 : 46, lift: portrait ? 0.62 : 0.46 }; }
+  protected footprints(): [number, number, number, number][] { return [[-0.41, -0.39, 0.34, 0.27], [-0.17, -0.13, 0.17, 0.08], [0.055, -0.16, 0.25, 0.13], [0.31, -0.24, 0.15, 0.22], [0.045, -0.4, 0.15, 0.22]]; }
 
   setState(s: OState) {
-    const key = `${s.ammeter}|${s.voltmeter}`;
-    if (key !== this.wiring) { this.wiring = key; this.drawWires(s.ammeter, s.voltmeter); }
-    this.lever.rotation.y = s.on ? 0 : 0.5; this.on = s.on;
-    const d = meterDisplays(s);
-    this.lcd(this.ammeterLcd, d.mA === null ? '- - -' : d.mA.toFixed(1));
-    this.lcd(this.voltmeterLcd, d.V === null ? '- - -' : d.V.toFixed(2));
-    const g = this.panel.g; g.fillStyle = '#2b2f33'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#e8ecef'; g.font = 'bold 30px Arial'; g.fillText('DC POWER SUPPLY 0–12 V', 24, 48);
-    g.fillStyle = '#10161a'; g.fillRect(24, 74, 250, 110); g.fillStyle = '#ff8a3d'; g.font = 'bold 76px "Courier New", monospace'; g.fillText(s.dialV.toFixed(1), 40, 158); g.fillStyle = '#e8ecef'; g.font = 'bold 30px Arial'; g.fillText('V (dial)', 290, 150);
-    g.fillStyle = s.on ? '#3ddc5a' : '#3a3f44'; g.beginPath(); g.arc(440, 130, 24, 0, Math.PI * 2); g.fill();
-    this.panel.tex.needsUpdate = true; this.refreshSelection(); this.wake();
-  }
-
-  private lcd(l: Lcd, text: string) {
-    l.g.fillStyle = '#b9c4a6'; l.g.fillRect(0, 0, 256, 128); l.g.fillStyle = '#1b2016'; l.g.font = 'bold 72px "Courier New", monospace'; l.g.textAlign = 'center'; l.g.fillText(text, 128, 92); l.tex.needsUpdate = true;
+    this.s = s; const key = `${s.ammeter}|${s.voltmeter}`; if (key !== this.wiring) { this.wiring = key; this.drawWires(s.ammeter, s.voltmeter); }
+    this.sw.set(s.on); this.psu.set(s.dialV, true); const d = meterDisplays(s);
+    this.A.lcd.show(d.mA === null ? '- - -' : `${d.mA.toFixed(1)} mA`, d.mA === null && s.on && !s.fuseOk ? 'FUSE' : ''); this.V.lcd.show(d.V === null ? '- - -' : `${d.V.toFixed(2)} V`);
+    this.refreshSelection(); this.wake();
   }
 
   private drawWires(a: Placement, v: Placement) {
-    for (const c of [...this.wires.children]) { const m = c as THREE.Mesh; m.geometry.dispose(); (m.material as THREE.Material).dispose(); this.wires.remove(c); }
-    const segs: [THREE.Vector3, THREE.Vector3, number][] = [[P.pPlus, P.s1, 0xc0392b]];
-    if (a === 'series') segs.push([P.s2, P.a1, 0xc0392b], [P.a2, P.r1, 0xc0392b]); else segs.push([P.s2, P.r1, 0xc0392b]);
-    if (a === 'parallel') segs.push([P.a1, P.r1, 0xc0392b], [P.a2, P.r2, 0x222222]);
-    if (v === 'series') segs.push([P.r2, P.v1, 0x222222], [P.v2, P.pMinus, 0x222222]); else segs.push([P.r2, P.pMinus, 0x222222]);
-    if (v === 'parallel') segs.push([P.v1, P.r1, 0xc0392b], [P.v2, P.r2, 0x222222]);
-    for (const [from, to, color] of segs) {
-      const mid = from.clone().lerp(to, 0.5); mid.y += 0.04 + from.distanceTo(to) * 0.12;
-      const curve = new THREE.CatmullRomCurve3([from, from.clone().lerp(mid, 0.5).setY(mid.y * 0.6 + from.y * 0.4), mid, to.clone().lerp(mid, 0.5).setY(mid.y * 0.6 + to.y * 0.4), to]);
-      this.wires.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0022, 6, false), this.mat(color, 0.55)));
-    }
+    for (const c of [...this.wires.children]) disposeTree(c); const P = this.P;
+    const segs: [THREE.Vector3, THREE.Vector3, number][] = [[P.pPlus, P.s1, RED]];
+    if (a === 'series') segs.push([P.s2, P.a1, RED], [P.a2, P.r1, RED]); else segs.push([P.s2, P.r1, RED]);
+    if (a === 'parallel') segs.push([P.a1, P.r1, RED], [P.a2, P.r2, BLACK]);
+    if (v === 'series') segs.push([P.r2, P.v1, BLACK], [P.v2, P.pMinus, BLACK]); else segs.push([P.r2, P.pMinus, BLACK]);
+    if (v === 'parallel') segs.push([P.v1, P.r1, RED], [P.v2, P.r2, BLACK]);
+    for (const [from, to, colour] of segs) this.wires.add(lead(from, to, colour, { sag: 0.012 + from.distanceTo(to) * 0.07 }));
   }
 }
