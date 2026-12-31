@@ -1,7 +1,7 @@
 // PL-11 resistors in series and in parallel: experiment definition and analysis. Each notebook row is
 // one network; the formula predictions use the learner's own measurements of each resistor alone.
 
-import { MARKED, NETWORKS, NETWORKS_ENGINE_VERSION, NETWORK_ROWS, RATING_W, SUPPLY_MAX_V, createNetworksLab, currentRow, networkName, stepNetworks, type NWAction, type NWState } from '../engine/networks';
+import { NETWORKS, NETWORKS_ENGINE_VERSION, NETWORK_ROWS, RATING_W, SUPPLY_MAX_V, builtNetwork, createNetworksLab, currentRow, networkName, nwFaults, nwParts, solveNet, stepNetworks, type NWAction, type NWState } from '../engine/networks';
 import { fitThroughOrigin, type PCheck, type PRubric } from './analysis';
 import type { LAct, LinearExperiment } from './experiment';
 import { fmt, matchesReading, tableRows, within1 } from './table';
@@ -43,27 +43,33 @@ function rubric(s: NWState, v: number | null): PRubric[] {
 export const NETWORKS_EXP: LinearExperiment<NWState, NWAction> = {
   id: 'PL-11', tag: 'Electricity', title: 'Resistors in series and in parallel',
   aim: 'Measure the resistance of three resistors on their own and in series and parallel networks you choose, and test the series and parallel formulas against your own measurements.',
-  objectives: ['Measure each resistor on its own (R = V/I).', 'Build at least two series and two parallel networks and measure each one.', 'Keep every resistor within its 0.25 W rating.', 'Compare each measured resistance with the formula prediction from your single measurements.'],
+  objectives: ['Measure each resistor on its own (R = V/I).', 'Wire at least two series and two parallel networks and measure each one.', 'Keep every resistor within its 0.25 W rating.', 'Compare each measured resistance with the formula prediction from your single measurements.'],
   background: [
     'In series the same current passes through each resistor: R = R1 + R2 + …',
     'In parallel each resistor has the same voltage across it: 1/R = 1/R1 + 1/R2 + …',
     'A parallel network always has less resistance than its smallest resistor.',
+    'The ammeter goes in series with the whole network; the voltmeter goes across the whole network, and not across the ammeter.',
     'Power in a resistor is P = V²/R. A small resistor on its own heats up quickly: keep the supply low.',
   ],
-  safety: ['Switch off before changing the network.', 'Resistors above their power rating get hot enough to burn: keep the supply at 3 V or less with small resistors.'],
+  safety: ['Switch off before changing the network.', 'Never join the supply’s + straight to its −, or put the ammeter across anything: both are short circuits.', 'Resistors above their power rating get hot enough to burn: keep the supply at 3 V or less with small resistors.'],
   curriculumNote: 'Not yet mapped to a CAPS grade or topic: awaiting review by a physical sciences educator.',
-  engineVersion: NETWORKS_ENGINE_VERSION, create: createNetworksLab, step: stepNetworks,
+  engineVersion: NETWORKS_ENGINE_VERSION, create: createNetworksLab, step: stepNetworks, opening: [{ type: 'clear-leads' }],
+  wiring: {
+    items: [{ id: 'supply', name: 'Power supply', sockets: [{ id: 'supply.+', label: '+' }, { id: 'supply.-', label: '−' }] }, { id: 'ammeter', name: 'Ammeter', sockets: [{ id: 'ammeter.+', label: '+' }, { id: 'ammeter.-', label: '−' }] },
+      ...[1, 2, 3].map((i) => ({ id: `R${i}`, name: `Resistor R${i}`, sockets: [{ id: `R${i}.a`, label: 'Left' }, { id: `R${i}.b`, label: 'Right' }] })), { id: 'voltmeter', name: 'Voltmeter', sockets: [{ id: 'voltmeter.+', label: '+' }, { id: 'voltmeter.-', label: '−' }] }],
+    leads: (s) => s.leads, parts: (s) => nwParts(s, true), faults: nwFaults, off: (s) => !s.on, live: (s) => s.on && !s.tripped && Math.abs(solveNet(s).I) > 1e-5,
+  },
   actions(s) {
     const out: LAct<NWAction>[] = [];
     if (s.on) out.push({ id: 'read', label: 'Read both meters', build: () => ({ type: 'read' }), primary: true });
     out.push({ id: 'volts', label: 'Set the supply voltage', amount: { label: 'Supply dial', unit: 'V', min: 0, max: SUPPLY_MAX_V, step: 0.1, initial: s.dialV || 2 }, build: (v) => ({ type: 'set-voltage', volts: v }) });
     if (s.on) { out.push({ id: 'off', label: 'Switch off', build: () => ({ type: 'switch', on: false }) }); return out; }
     out.push({ id: 'on', label: 'Switch on', build: () => ({ type: 'switch', on: true }), primary: currentRow(s) !== null });
-    for (let i = 0; i < 3; i++) out.push({ id: `t${i}`, label: `${s.chosen[i] ? 'Take out' : 'Include'} R${i + 1} (${MARKED[i]} Ω)`, build: () => ({ type: 'toggle', r: i }) });
-    if (s.chosen.filter(Boolean).length > 1) out.push(s.mode === 'series' ? { id: 'par', label: 'Connect the chosen resistors in parallel', build: () => ({ type: 'connect', mode: 'parallel' }) } : { id: 'ser', label: 'Connect the chosen resistors in series', build: () => ({ type: 'connect', mode: 'series' }) });
+    if (!s.fuseOk) out.push({ id: 'fuse', label: 'Replace the ammeter fuse', build: () => ({ type: 'replace-fuse' }) });
+    if (s.tripped) out.push({ id: 'reset', label: 'Reset the supply’s cut-out', build: () => ({ type: 'reset-supply' }) });
     return out;
   },
-  status: (s) => { const row = currentRow(s); return { name: 'Resistor board', text: ` · ${row ? networkName(row) : 'no resistor chosen'} · ${s.dialV.toFixed(1)} V · ${s.on ? 'on' : 'off'}` }; },
+  status: (s) => { const b = builtNetwork(s); return { name: 'Circuit', text: ` · ${b ? `network ${networkName(b.row)}${b.meters ? '' : ', meters not in place'}` : s.leads.length ? 'no notebook network yet' : 'no leads yet'} · ${s.dialV.toFixed(1)} V · ${s.on ? 'on' : 'off'}${s.fuseOk ? '' : ' · ammeter fuse blown'}${s.tripped ? ' · supply cut-out open' : ''}` }; },
   describe: (m) => (m.instrument === 'voltmeter' ? `The voltmeter reads ${m.displayedValue.toFixed(2)} V.` : `The ammeter reads ${m.displayedValue < 20 ? m.displayedValue.toFixed(2) : m.displayedValue.toFixed(1)} mA.`),
   quick(s, readings) {
     const V = readings.find((m) => m.instrument === 'voltmeter'), I = readings.find((m) => m.instrument === 'ammeter'); const row = currentRow(s); if (!V || !I || !row) return null;
@@ -82,9 +88,9 @@ export const NETWORKS_EXP: LinearExperiment<NWState, NWAction> = {
   },
   result: { label: 'Gradient of measured against predicted R', unit: 'no unit' }, check, rubric,
   steps: [
-    { id: 'singles', title: 'Measure each resistor on its own', hints: ['Start with one resistor at a time.', 'Keep the supply at about 2 V.', 'Include only R1, switch on, read, record; then R2, then R3.', 'Use the Include / Take out actions so only one resistor is chosen, then switch on and read.'], done: (s) => networkRows(s).slice(0, 3).every((r) => r.R !== null) },
-    { id: 'series', title: 'Measure at least two series networks', hints: ['Join resistors end to end.', 'Include two resistors and connect them in series.', 'Switch off before changing the network.', 'Include R1 and R2, connect in series, switch on, read, record.'], done: (s) => points(s).filter((r) => NETWORKS[r.row - 1].mode === 'series').length >= 2 },
-    { id: 'parallel', title: 'Measure at least two parallel networks', hints: ['Join resistors side by side.', 'Connect the chosen resistors in parallel.', 'A parallel network takes more current: watch the power rating.', 'Choose two resistors, connect in parallel, switch on, read, record.'], done: (s) => points(s).filter((r) => NETWORKS[r.row - 1].mode === 'parallel').length >= 2 },
+    { id: 'singles', title: 'Measure each resistor on its own', hints: ['Start with one resistor at a time.', 'Keep the supply at about 2 V.', 'A loop: supply, ammeter, R1 and back. The voltmeter goes across R1. Then the same with R2, and with R3.', 'Leads: supply + to ammeter +; ammeter − to R1 left; R1 right to supply −; voltmeter + to R1 left; voltmeter − to R1 right. Switch on, read, record.'], done: (s) => networkRows(s).slice(0, 3).every((r) => r.R !== null) },
+    { id: 'series', title: 'Measure at least two series networks', hints: ['Join resistors end to end.', 'Current passes through one resistor, then the next.', 'Switch off, then join the right end of R1 to the left end of R2. The voltmeter spans both.', 'Leads: ammeter − to R1 left; R1 right to R2 left; R2 right to supply −; voltmeter + to R1 left; voltmeter − to R2 right. Switch on, read, record.'], done: (s) => points(s).filter((r) => NETWORKS[r.row - 1].mode === 'series').length >= 2 },
+    { id: 'parallel', title: 'Measure at least two parallel networks', hints: ['Join resistors side by side.', 'Each resistor joins the same two points: left end to left end, right end to right end.', 'A parallel network takes more current: watch the power rating.', 'Wire R1 on its own, then add two leads: R1 left to R2 left, and R1 right to R2 right. Switch on, read, record.'], done: (s) => points(s).filter((r) => NETWORKS[r.row - 1].mode === 'parallel').length >= 2 },
   ],
   loadScene: () => import('../three/BenchScenes').then((m) => m.NetworksScene),
 };

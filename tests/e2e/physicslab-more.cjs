@@ -53,11 +53,13 @@ const FLOWS = {
   } },
   'PL-11': { card: /Resistors in series and in parallel/, label: /Gradient of measured/, async run(h) {
     await h.act(/Set the supply voltage/); await h.amount(2);
-    const chosen = [true, false, false]; let mode = 'series', on = false; const R = {};
+    let on = false; const R = {};
     const build = async (set, m) => {
       if (on) { await h.act(/^\d?Switch off$/); on = false; }
-      for (let i = 0; i < 3; i++) if (chosen[i] !== set.includes(i)) { await h.act(new RegExp(`(Include|Take out) R${i + 1} `)); chosen[i] = !chosen[i]; }
-      if (set.length > 1 && mode !== m) { await h.act(new RegExp(`Connect the chosen resistors in ${m}`)); mode = m; }
+      const clear = h.panel.getByRole('button', { name: 'Take all the leads off' }); if (await clear.count()) await clear.click();
+      const a = (i) => `R${i + 1}.a`, z = (i) => `R${i + 1}.b`, first = set[0], last = m === 'series' ? set[set.length - 1] : first;
+      const inner = set.slice(1).flatMap((r, i) => (m === 'series' ? [`${z(set[i])}>${a(r)}`] : [`${a(set[i])}>${a(r)}`, `${z(set[i])}>${z(r)}`]));
+      await h.wire(['supply.+>ammeter.+', `ammeter.->${a(first)}`, ...inner, `${z(last)}>supply.-`, `voltmeter.+>${a(first)}`, `voltmeter.->${z(last)}`].join(','));
       await h.act(/^\d?Switch on$/); on = true; await h.act(/Read both meters/);
       const sum = await h.quick(); const [V, I] = nums(sum.split('·').slice(1).join(' ')); R[`${set.join('')}${set.length > 1 ? m[0] : ''}`] = V / (I / 1000);
     };

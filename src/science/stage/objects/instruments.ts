@@ -29,7 +29,7 @@ export function socket(colour: number, r = 0.0062): THREE.Group {
   g.add(mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.0044, 16), metal(0xb08a3a, 0.35), [0, 0.0022, 0])); return g;
 }
 
-export interface Multimeter { group: THREE.Group; lcd: Lcd; /** Socket tops in the meter's own frame: where plugs go in. */ sockets: { red: THREE.Vector3; black: THREE.Vector3 } }
+export interface Multimeter { group: THREE.Group; lcd: Lcd; /** Socket tops in the meter's own frame: where plugs go in. */ sockets: { red: THREE.Vector3; black: THREE.Vector3 }; /** The way a plug comes out of them. */ out: THREE.Vector3 }
 /**
  * A hand-held digital multimeter leaning on its stand so the display faces the reader: a rubber bumper, a
  * dark face, a big display, a range switch turned to the quantity in use, and two sockets. A coloured
@@ -49,6 +49,7 @@ export function multimeter(kind: 'A' | 'V', o: { unit?: string; lean?: number } 
     ranges.forEach((t, i) => { const a = ang(i); c.fillStyle = i === at ? '#ffd24a' : '#dfe4e7'; c.font = `bold ${i === at ? 46 : 36}px Arial`; c.fillText(t, cx + Math.cos(a) * 0.0295 * u, cy + Math.sin(a) * 0.0275 * u); });
     c.fillStyle = accent; c.beginPath(); c.arc(w * 0.13, h * 0.485, 36, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 50px Arial'; c.fillText(kind, w * 0.13, h * 0.487);
     c.font = 'bold 32px Arial'; c.fillStyle = '#eef1f3'; c.fillText('COM', w * 0.3, h * 0.865); c.fillText(kind === 'A' ? 'mA' : 'V Ω', w * 0.7, h * 0.865);
+    c.font = 'bold 92px Arial'; c.fillStyle = '#fff'; c.fillText('−', w * 0.13, h * 0.93); c.fillStyle = '#ff8a7d'; c.fillText('+', w * 0.87, h * 0.93);
     c.fillStyle = accent; c.fillRect(0, 0, w, h * 0.075); c.fillStyle = '#fff'; c.font = 'bold 46px Arial'; c.fillText(kind === 'A' ? 'AMMETER' : 'VOLTMETER', cx, h * 0.041);
   }, 0.55), { name: 'face' }));
   const d = lcd(W - 0.024, 0.036); d.mesh.position.set(0, L / 2 - 0.044, 0.0008); face.add(d.mesh);
@@ -59,7 +60,8 @@ export function multimeter(kind: 'A' | 'V', o: { unit?: string; lean?: number } 
   // Folding stand behind, from the back of the case to the bench.
   const lean = o.lean ?? 0.62, back = Math.sin(lean) * L * 0.72; if (lean > 0.1) { const leg = mesh(rbox(W * 0.55, 0.003, Math.hypot(back, 0.03), 0.001, 1), frame, [0, back / 2, -Math.cos(lean) * L * 0.72 - 0.015]); leg.name = 'stand'; leg.rotation.x = -Math.atan2(back, 0.03); /* top on the case, foot behind it */ g.add(leg); }
   g.updateMatrixWorld(true); for (const [n, x] of [['black', -0.0152], ['red', 0.0152]] as const) sockets[n] = g.worldToLocal(face.localToWorld(new THREE.Vector3(x, -L / 2 + 0.0195, 0.005)));
-  if (o.unit) d.show('- - -', o.unit); return { group: g, lcd: d, sockets };
+  const out = g.worldToLocal(face.localToWorld(new THREE.Vector3(0, 0, 1))).sub(g.worldToLocal(face.localToWorld(new THREE.Vector3(0, 0, 0)))).normalize();
+  if (o.unit) d.show('- - -', o.unit); return { group: g, lcd: d, sockets, out };
 }
 
 export interface Supply { group: THREE.Group; knob: THREE.Group; rocker: THREE.Group; plus: THREE.Vector3; minus: THREE.Vector3; max: number; set(volts: number, on: boolean, note?: string): void; turn(volts: number): void }
@@ -80,7 +82,7 @@ export function supply(max: number, o: { width?: number } = {}): Supply {
     c.fillStyle = '#1b2329'; c.strokeStyle = '#1b2329'; c.lineWidth = 5; c.font = 'bold 32px Arial';
     for (let v = 0; v <= max; v += step / 2) { const a = knobAngle(v, max) + Math.PI / 2, major = v % step === 0; c.beginPath(); c.moveTo(px(kx + Math.cos(a) * 0.0215), py(ky + Math.sin(a) * 0.0215)); const e = major ? 0.0258 : 0.0238; c.lineTo(px(kx + Math.cos(a) * e), py(ky + Math.sin(a) * e)); c.stroke(); if (major) c.fillText(String(v), px(kx + Math.cos(a) * 0.0305), py(ky + Math.sin(a) * 0.0305)); }
     c.font = 'bold 27px Arial'; c.fillText('VOLTS', px(kx), py(ky - 0.029)); c.fillText('ON', px(W * 0.405), py(0.036)); c.fillText('OFF', px(W * 0.405), py(-0.002));
-    c.fillStyle = '#b3201a'; c.font = 'bold 46px Arial'; c.fillText('+', px(-W * 0.12), py(-0.0125)); c.fillStyle = '#141414'; c.fillText('−', px(-W * 0.33), py(-0.0125));
+    c.fillStyle = '#b3201a'; c.font = 'bold 84px Arial'; c.fillText('+', px(-W * 0.12), py(-0.0115)); c.fillStyle = '#141414'; c.fillText('−', px(-W * 0.33), py(-0.0115));
   }); panel.position.z = 0.0028; f.add(panel);
   const d = lcd(W * 0.36, 0.034, 'SET'); d.mesh.position.set(-W * 0.225, 0.03, 0.0044); f.add(d.mesh); f.add(mesh(rbox(W * 0.36 + 0.007, 0.041, 0.004, 0.0015, 2), plastic(0x14181b, 0.35), [-W * 0.225, 0.03, 0.002]));
   const kn = knob(0.0175, 0.017); kn.position.set(kx, ky, 0.003); f.add(kn);

@@ -22,6 +22,7 @@ import { buildLabRoom, physicsFloor, type LabRoom } from '../../science/stage/ro
 import { overhangs, visibleBox, Walker } from '../../science/stage/walker';
 import { fillStore, type Stored } from '../../science/stage/stock';
 import { clearTextureCache } from '../../science/stage/textures';
+import { socketName } from '../engine/circuit';
 import type { InteractiveStage, StageAction, StageObjectInfo, StageUi } from '../../science/stage/Stage';
 
 export const BENCH = 0.9;
@@ -45,8 +46,9 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   private lastT = 0; private stocked = false; private ro: ResizeObserver | null = null;
   protected readonly profile: StageProfile; protected readonly lib: MaterialLibrary; private roomGroup: THREE.Object3D;
   private down = false; private press: { x: number; y: number; moved: boolean } | null = null;
-  private onMove = (e: MouseEvent) => { if (this.controls.held && this.look.id < 0) this.work(e.clientX, e.clientY); };
-  private onUp = (e?: MouseEvent) => { if (this.controls?.held && e) { this.letGo(e.clientX, e.clientY); return; } this.down = false; const p = this.press; this.press = null; if (p && e && !p.moved && e.target === this.renderer.domElement) this.tap(e.clientX, e.clientY); };
+  private leading = false; // a lead is being pulled from a socket
+  private onMove = (e: MouseEvent) => { if (this.busy && this.look.id < 0) this.work(e.clientX, e.clientY); };
+  private onUp = (e?: MouseEvent) => { if (this.controls && this.busy && e) { this.letGo(e.clientX, e.clientY); return; } this.down = false; const p = this.press; this.press = null; if (p && e && !p.moved && e.target === this.renderer.domElement) this.tap(e.clientX, e.clientY); };
   private parts: Apparatus3d[] = []; protected ui: StageUi | null = null; private picture: LabPicture; private room: LabRoom; private store: Stored[] = [];
   /** Knobs, sliders and buttons on the apparatus. */
   protected readonly walker: Walker;
@@ -136,7 +138,7 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   inspect(id: string) {
     const a = this.find(id); if (!a) return; this.select(id);
     const box = new THREE.Box3(); for (const o of a.parts) if (o.visible) box.expandByObject(o);
-    if (box.isEmpty()) return; this.leave(true); this.yaw = 0; this.pitch = -0.12;
+    if (box.isEmpty()) return; this.tint(a, null); this.leave(true); // seen closely in its true colours: a resistor's bands are read by them this.yaw = 0; this.pitch = -0.12;
     const size = box.getSize(new THREE.Vector3()); const home = this.view(this.camera.aspect < 0.8);
     this.focusOn = { target: box.getCenter(new THREE.Vector3()), dist: THREE.MathUtils.clamp(Math.max(size.x, size.y, size.z) * 1.9, 0.28, home.dist), az: this.store.some((i) => i.key === id) ? -Math.PI / 2 : 0 };
     this.zoomK = 1; this.wake(900);
@@ -180,23 +182,35 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
     const a = this.pick(x, y); this.select(a?.id ?? null);
     if (a && this.parts.includes(a) && !this.focusOn) { const b = new THREE.Box3(); for (const o of a.parts) if (o.visible) b.expandByObject(o); if (b.isEmpty()) return; const p = this.raycaster.ray.intersectBox(b, new THREE.Vector3()) ?? b.getCenter(new THREE.Vector3()); if (this.walker.near(p)) this.hands.reach(p, 'pinch', 650); }
   }
+  // --- Leads (benches the learner wires override these) ---
+  /** The socket under a page point. */
+  protected lead(_x: number, _y: number, _touch: boolean): { d: number; id: string } | null { return null; }
+  protected leadDown(_id: string, _x: number, _y: number): boolean { return false; }
+  protected leadMove(_x: number, _y: number, _touch: boolean) { /* no leads here */ }
+  protected leadUp(_x: number, _y: number, _touch: boolean) { /* no leads here */ }
+  protected get leadHeld() { return false; }
+  protected rayAt(x: number, y: number) { const r = this.renderer.domElement.getBoundingClientRect(); this.raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera); return this.raycaster.ray; }
+  private get busy() { return this.leading || this.controls.held !== null; }
   // --- Working a control by hand (mouse, finger or pen) ---
-  private grab(x: number, y: number, touch: boolean) { const c = this.controls.under(x, y, touch); if (!c) return false; if (!this.walker.near(c.at())) { this.ui?.say('Walk closer to work this by hand.'); return false; } this.controls.grab(c, x, y); this.hands.reach(c.at()); this.ui?.hover(null); this.wake(900); return true; }
-  private work(x: number, y: number) { const c = this.controls.held; if (!c) return; const r = this.renderer.domElement.getBoundingClientRect(); this.controls.drag(x, y, () => { this.raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera); return this.raycaster.ray; }); this.hands.reach(c.at()); this.hands.turn(this.controls.twist); this.wake(900); }
+  private grab(x: number, y: number, touch: boolean) {
+    const c = this.controls.under(x, y, touch), k = this.lead(x, y, touch), cs = c && this.controls.screen(c); if (k && (!cs || k.d <= Math.hypot(x - cs.x, y - cs.y))) { this.leading = this.leadDown(k.id, x, y); this.touching = touch; this.ui?.hover(null); return this.leading; }
+    if (!c) return false; if (!this.walker.near(c.at())) { this.ui?.say('Walk closer to work this by hand.'); return false; } this.controls.grab(c, x, y); this.hands.reach(c.at()); this.ui?.hover(null); this.wake(900); return true; }
+  private touching = false;
+  private work(x: number, y: number) { if (this.leading) { this.leadMove(x, y, this.touching); return; } const c = this.controls.held; if (!c) return; this.controls.drag(x, y, () => this.rayAt(x, y)); this.hands.reach(c.at()); this.hands.turn(this.controls.twist); this.wake(900); }
   /** Lets go; a tap that moved nothing selects the item instead, and a press also shows what was pressed. */
-  private letGo(x: number, y: number) { const pressed = this.controls.held?.kind === 'press', used = this.controls.drop(); this.hands.release(); this.wake(900); if (!used || pressed) this.tap(x, y); }
+  private letGo(x: number, y: number) { if (this.leading) { this.leading = false; this.leadUp(x, y, this.touching); return; } const pressed = this.controls.held?.kind === 'press', used = this.controls.drop(); this.hands.release(); this.wake(900); if (!used || pressed) this.tap(x, y); }
   /** Where a control is on the page (used by the browser tests). */
   controlPoint(id: string) { this.camera.updateMatrixWorld(); const c = this.controls.get(id); return c ? this.controls.screen(c) : null; }
   look3d() { return { ...this.picture.look(), store: this.store.map((i) => ({ key: i.key, shelf: i.shelf })), resting: this.cameraAtRest() }; }
   private hoverAt(x: number, y: number) {
-    const k = this.controls.under(x, y, false), a = this.pick(x, y);
+    if (this.leadHeld) this.leadMove(x, y, false); const k = this.lead(x, y, false) ? null : this.controls.under(x, y, false), plug = k ? null : this.lead(x, y, false), a = this.pick(x, y);
     if (a !== this.hovered) {
       if (this.hovered && this.hovered !== this.selected) this.tint(this.hovered, null);
       this.hovered = a; if (a && a !== this.selected) this.tint(a, 'hover'); this.wake();
     }
-    this.renderer.domElement.style.cursor = k ? (k.kind === 'press' ? 'pointer' : 'grab') : a ? 'pointer' : 'default';
+    this.renderer.domElement.style.cursor = plug ? 'crosshair' : k ? (k.kind === 'press' ? 'pointer' : 'grab') : a ? 'pointer' : 'default';
     const r = this.renderer.domElement.getBoundingClientRect();
-    this.ui?.hover(k ? { name: k.label, hint: k.kind === 'turn' ? 'Drag right to turn it up, left to turn it down' : k.kind === 'slide' ? 'Drag to slide it' : 'Click to press', x: x - r.left, y: y - r.top } : a ? { name: a.name, hint: 'Click to select · double-click to look closely', x: x - r.left, y: y - r.top } : null);
+    this.ui?.hover(plug ? { name: socketName(plug.id), hint: this.leadHeld ? 'Click to plug the other end in here' : 'Click, or drag to another socket, to plug in a lead', x: x - r.left, y: y - r.top } : k ? { name: k.label, hint: k.kind === 'turn' ? 'Drag right to turn it up, left to turn it down' : k.kind === 'slide' ? 'Drag to slide it' : 'Click to press', x: x - r.left, y: y - r.top } : a ? { name: a.name, hint: 'Click to select · double-click to look closely', x: x - r.left, y: y - r.top } : null);
   }
 
   /** Where the camera looks and how far back it stands (a portrait phone stands further back). */
@@ -244,19 +258,19 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
     el.addEventListener('mousedown', (e) => { if (e.button === 0 && this.grab(e.clientX, e.clientY, false)) return; this.down = true; this.press = { x: e.clientX, y: e.clientY, moved: false }; });
     window.addEventListener('mouseup', this.onUp); window.addEventListener('mousemove', this.onMove);
     el.addEventListener('mousemove', (e) => {
-      if (this.controls.held) return;
+      if (this.busy) return;
       if (!this.down) { this.hoverAt(e.clientX, e.clientY); return; }
       if (this.press && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) > 6) this.press.moved = true;
       this.turn(e.movementX, e.movementY);
     });
     el.addEventListener('mouseleave', () => { if (this.hovered && this.hovered !== this.selected) this.tint(this.hovered, null); this.hovered = null; this.ui?.hover(null); this.wake(); });
-    el.addEventListener('dblclick', (e) => { if (this.controls.under(e.clientX, e.clientY, false)) return; const a = this.pick(e.clientX, e.clientY); if (a) this.inspect(a.id); });
+    el.addEventListener('dblclick', (e) => { if (this.controls.under(e.clientX, e.clientY, false) || this.lead(e.clientX, e.clientY, false)) return; const a = this.pick(e.clientX, e.clientY); if (a) this.inspect(a.id); });
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
     let tapAt: { x: number; y: number; moved: boolean } | null = null;
-    el.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; if (this.look.id >= 0) { this.controls.cancel(); this.hands.release(); e.preventDefault(); return; } this.look = { id: t.identifier, x: t.clientX, y: t.clientY }; tapAt = null; if (this.grab(t.clientX, t.clientY, true)) { e.preventDefault(); return; } tapAt = { x: t.clientX, y: t.clientY, moved: false }; e.preventDefault(); }, { passive: false });
-    el.addEventListener('touchmove', (e) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === this.look.id) { if (this.controls.held) { this.work(t.clientX, t.clientY); continue; } if (tapAt && Math.hypot(t.clientX - tapAt.x, t.clientY - tapAt.y) > 10) tapAt.moved = true; this.turn((t.clientX - this.look.x) * 1.5, (t.clientY - this.look.y) * 1.5); this.look.x = t.clientX; this.look.y = t.clientY; } e.preventDefault(); }, { passive: false });
-    el.addEventListener('touchcancel', () => { this.controls.cancel(); this.hands.release(); this.look.id = -1; tapAt = null; });
-    el.addEventListener('touchend', (e) => { const mine = Array.from(e.changedTouches).find((t) => t.identifier === this.look.id); if (!mine) return; this.look.id = -1; if (this.controls.held) { this.letGo(mine.clientX, mine.clientY); e.preventDefault(); return; } if (tapAt && !tapAt.moved) this.tap(tapAt.x, tapAt.y); tapAt = null; e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; if (this.look.id >= 0) { this.controls.cancel(); this.leading = false; this.hands.release(); e.preventDefault(); return; } this.look = { id: t.identifier, x: t.clientX, y: t.clientY }; tapAt = null; if (this.grab(t.clientX, t.clientY, true)) { e.preventDefault(); return; } tapAt = { x: t.clientX, y: t.clientY, moved: false }; e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchmove', (e) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === this.look.id) { if (this.busy) { this.work(t.clientX, t.clientY); continue; } if (tapAt && Math.hypot(t.clientX - tapAt.x, t.clientY - tapAt.y) > 10) tapAt.moved = true; this.turn((t.clientX - this.look.x) * 1.5, (t.clientY - this.look.y) * 1.5); this.look.x = t.clientX; this.look.y = t.clientY; } e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchcancel', () => { this.controls.cancel(); this.leading = false; this.hands.release(); this.look.id = -1; tapAt = null; });
+    el.addEventListener('touchend', (e) => { const mine = Array.from(e.changedTouches).find((t) => t.identifier === this.look.id); if (!mine) return; this.look.id = -1; if (this.busy) { this.letGo(mine.clientX, mine.clientY); e.preventDefault(); return; } if (tapAt && !tapAt.moved) this.tap(tapAt.x, tapAt.y); tapAt = null; e.preventDefault(); }, { passive: false });
   }
   private turn(dx: number, dy: number) { if (this.walker.on) { this.walker.look(dx * 0.004, dy * 0.004); this.wake(); return; } this.yaw = Math.max(-0.7, Math.min(0.7, this.yaw - dx * 0.003)); this.pitch = Math.max(-0.6, Math.min(0.3, this.pitch - dy * 0.003)); this.wake(); }
 

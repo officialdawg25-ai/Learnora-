@@ -9,6 +9,8 @@ import { latestOf } from '../engine/common';
 import { replayWith, type AnyLinearExperiment, type LAct, type PhysicsSceneLike, type QuickRecord } from '../learning/experiment';
 import { savePAttempt, type PAttempt } from '../learning/store';
 import { CHALLENGE_RULES, challengeOutcome } from '../learning/challenge';
+import { socketName, type Socket } from '../engine/circuit';
+import { CircuitView, SocketBoard } from './CircuitPanel';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
@@ -80,6 +82,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
         else { readings.push(e.measurement); said.push(exp.describe(e.measurement)); }
       }
     }
+    if (exp.wiring && !exp.wiring.off(s) && heldEnd.current) hold(null);
     actionsRef.current = [...actionsRef.current, ...actions]; stateRef.current = s; setState(s); persist(actionsRef.current);
     const show = () => { said.forEach((t) => toast(t, 'ok')); setQuick(readings.length ? exp.quick(s, readings) : null); };
     // On the 3D stage the reading appears on the data logger once the car has passed the second gate;
@@ -87,10 +90,19 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     flushHeld(); if (readings.length && stageRef.current?.holdsReadings?.()) heldRef.current = show; else show();
   }, [exp, persist, toast]);
 
+  // A lead being plugged in: its first end, chosen on the bench or in the panel.
+  const [held, setHeld] = useState<Socket | null>(null); const heldEnd = useRef<Socket | null>(null);
+  const hold = (k: Socket | null) => { heldEnd.current = k; setHeld(k); (sceneRef.current as { hold?: (k: Socket | null) => void } | null)?.hold?.(k); };
+  const tapSocket = (k: Socket) => {
+    const w = exp.wiring; if (!w) return; if (!w.off(stateRef.current)) { toast('Switch off before you change the wiring.', 'warn'); return; }
+    const from = heldEnd.current; if (!from) { hold(k); return; } hold(null); if (from !== k) dispatch([{ type: 'plug', a: from, b: k }]);
+  };
   const list = useMemo(() => exp.actions(state) as LAct<unknown>[], [exp, state]);
   const choose = (a: LAct<unknown>) => { if (a.amount) { setAmountFor(a); setAmount(a.amount.initial); } else dispatch([a.build(0)]); };
   // An object's action on the 3D stage runs the same experiment action as the panel button.
   actByIdRef.current = (id, v) => {
+    if (id.startsWith('socket:')) { tapSocket(id.slice(7)); return; } if (id === 'drop-lead') { hold(null); return; }
+    if (id.startsWith('unplug:')) { hold(null); dispatch([{ type: 'unplug', id: Number(id.slice(7)) }]); return; }
     const a = (exp.actions(stateRef.current) as LAct<unknown>[]).find((x) => x.id === id);
     if (!a) { toast('That cannot be done right now.', 'warn'); return; }
     if (a.amount && v === undefined) choose(a); else dispatch([a.build(v ?? 0)]);
@@ -99,6 +111,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [role=dialog]') || amountFor || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape' && heldEnd.current) { hold(null); return; }
       const n = Number(e.key);
       if (n >= 1 && n <= 9 && list[n - 1]) { e.preventDefault(); choose(list[n - 1]); }
       else if (e.key === 'n' || e.key === 'N') setPanel((p) => (p === 'notebook' ? 'actions' : 'notebook'));
@@ -107,7 +120,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   });
   const stepDone = exp.steps.map((s) => s.done(state)); const current = stepDone.indexOf(false);
-  const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; actionsRef.current = []; const s = exp.create(attempt.seed); stateRef.current = s; setState(s); setQuick(null); persist([]); };
+  const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; const first = [...(exp.opening ?? [])]; actionsRef.current = first; const s = replayWith(exp, attempt.seed, first); hold(null); stateRef.current = s; setState(s); setQuick(null); persist(first); };
   const st = exp.status(state);
 
   return <div className="cl-lab pl-lab">
@@ -119,7 +132,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
       {stage && <StageHud stage={stage} hud={hud} onAct={(id) => actByIdRef.current(id)} busyReason="Wait for the run to finish, or return the car" />}
       {loadError && <div className="cl-fallback"><h2>3D view unavailable</h2><p>{loadError}</p><p>You can still work through the experiment with the action panel.</p></div>}
       <div className="cl-topbar"><button className="cl-chip" onClick={onExit}><ArrowLeft size={14} /> Exit</button><span className="cl-exp-title">{exp.title}</span></div>
-      <div className="cl-aim" role="status"><b>{st.name}</b><span>{st.text}</span></div>
+      <div className="cl-aim" role="status">{held ? <><b>Lead from {socketName(held)}</b><span> · now choose the socket for the other end</span></> : <><b>{st.name}</b><span>{st.text}</span></>}</div>
       <div className="cl-toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`cl-toast ${t.tone}`}>{t.text}</div>)}</div>
     </div>
     <aside className="cl-panel" aria-label="Laboratory controls">
@@ -133,7 +146,9 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
           <p><b>{quick.summary}</b></p>
           <div className="cl-actions-row"><button className="button button-dark small" onClick={() => { dispatch(quick.records.map((r) => exp.recordAction(r.key, r.value))); toast('Recorded in your notebook.', 'ok'); }}>{quick.label}</button><button className="text-button" onClick={() => setQuick(null)}>Not now</button></div>
         </div>}
+        {exp.wiring && <CircuitView wiring={exp.wiring} state={state} challenge={challenge} />}
         <ol className="cl-actions">{list.map((a, i) => <li key={a.id}><button className={a.primary ? 'primary' : ''} onClick={() => choose(a)}><kbd>{i + 1}</kbd>{a.label}{a.amount ? '…' : ''}</button></li>)}</ol>
+        {exp.wiring && <SocketBoard wiring={exp.wiring} state={state} held={held} onSocket={tapSocket} onUnplug={(id) => { hold(null); dispatch([{ type: 'unplug', id }]); }} onClear={() => { hold(null); dispatch([{ type: 'clear-leads' }]); }} />}
         <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button><button style={{ marginLeft: 'auto' }} className="button button-dark small" onClick={() => onReport(persist(actionsRef.current))}>Write up results</button></div>
       </div>}
       {panel === 'guide' && challenge && <div className="cl-panel-body">

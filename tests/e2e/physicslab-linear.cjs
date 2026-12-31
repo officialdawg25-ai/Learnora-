@@ -122,7 +122,7 @@ async function ohm(b, phone) {
   expect(`${tag}: 3D circuit rendered or honest fallback`, (await h.p.locator('.cl-viewport canvas').count()) > 0 || (await h.p.locator('.cl-fallback').count()) > 0);
   const pairs = [];
   const take = async () => { const s = await h.quick(); const m = s.match(/Voltmeter ([\d.]+) V · ammeter ([\d.]+) mA/); pairs.push({ V: Number(m[1]), mA: Number(m[2]) }); };
-  await h.act(/Connect the ammeter in series/); await h.act(/Connect the voltmeter in parallel/);
+  await h.wire('supply.+>switch.a, switch.b>ammeter.+, ammeter.->R.a, R.b>supply.-, voltmeter.+>R.a, voltmeter.->R.b');
   await h.act(/Set the supply voltage/); await h.amount(1); await h.act(/Switch on/);
   await h.act(/Read both meters/); await take();
   for (const v of [2, 3, 4, 5, 6]) { await h.act(/Set the supply voltage/); await h.amount(v); await h.act(/Read both meters/); await take(); }
@@ -132,9 +132,10 @@ async function ohm(b, phone) {
   const R = fit(pairs.map((q) => ({ x: q.mA / 1000, y: q.V })));
   expect(`${tag}: R from the data is within the resistor's 100 Ω ±5 % band, allowing meter error (${R.toFixed(1)} Ω)`, R > 93.5 && R < 106.5);
   // A deliberate mistake: an ammeter wired across the resistor blows its fuse.
-  await h.act(/Connect the ammeter in parallel/); await h.act(/Switch on/);
+  await h.unwire('Switch, right end', 'Ammeter + (red)'); await h.unwire('Ammeter − (black)', 'Resistor, left end'); await h.wire('switch.b>R.a, ammeter.+>R.a, ammeter.->R.b'); await h.act(/Switch on/);
   expect(`${tag}: an ammeter across the resistor blows its fuse`, /fuse blew/.test(await h.toasts()) && /fuse blown/.test(await h.p.locator('.cl-aim').innerText()));
-  await h.act(/Switch off/); await h.act(/Replace the ammeter fuse/); await h.act(/Connect the ammeter in series/);
+  await h.act(/Switch off/); await h.act(/Replace the ammeter fuse/); 
+  await h.unwire('Switch, right end', 'Resistor, left end'); await h.unwire('Ammeter + (red)', 'Resistor, left end'); await h.unwire('Ammeter − (black)', 'Resistor, right end'); await h.wire('switch.b>ammeter.+, ammeter.->R.a');
   expect(`${tag}: fuse replaced and circuit restored`, !/fuse blown/.test(await h.p.locator('.cl-aim').innerText()) && /ammeter in series, voltmeter in parallel/.test(await h.p.locator('.cl-aim').innerText()));
   await h.tab(/Notebook/);
   expect(`${tag}: graph plots the 6 recorded pairs`, (await h.panel.locator('.cl-graph circle').count()) === 6);

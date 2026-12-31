@@ -44,7 +44,7 @@ export default function PhysicsLabWorkspace({ userId, openId }: { userId: string
   const myChallenge = challenges[active] ?? null;
   const start = async (resume: boolean, challenge = false) => {
     const now = new Date().toISOString();
-    const fresh: PAttempt<unknown> = { experimentId: active, seed: newPSeed(), actions: [], engineVersion: meta.engineVersion, g: null, conclusion: '', hints: {}, startedAt: now, savedAt: now, ...(challenge ? { mode: 'challenge' as const, slot: challengeSlot(active) } : {}) };
+    const fresh: PAttempt<unknown> = { experimentId: active, seed: newPSeed(), actions: [...(LINEAR[active]?.opening ?? [])], engineVersion: meta.engineVersion, g: null, conclusion: '', hints: {}, startedAt: now, savedAt: now, ...(challenge ? { mode: 'challenge' as const, slot: challengeSlot(active) } : {}) };
     const prev = challenge ? myChallenge : mine;
     const a: PAttempt<unknown> = resume && prev && !prev.submittedAt ? prev : fresh;
     await savePAttempt(userId, a); setAttempt(a); setPhase('lab');

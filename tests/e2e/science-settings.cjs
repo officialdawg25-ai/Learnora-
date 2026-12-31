@@ -42,10 +42,15 @@ const session = { access_token: 'x.' + Buffer.from(JSON.stringify({ sub: UID, ex
   expect('Simplified mode says so, and that everything still works', /Simplified laboratory/.test(await p.locator('.cl-viewport').innerText()));
   const aim = () => p.locator('.cl-aim').innerText();
   await p.locator('body').click({ position: { x: 600, y: 300 } });
-  await p.keyboard.press('2'); await p.waitForTimeout(150); // Connect the ammeter in series
-  expect('key 2 runs the second action (ammeter in series)', /ammeter in series/.test(await aim()));
-  await p.keyboard.press('4'); await p.waitForTimeout(150);
-  expect('key 4 connected the voltmeter as listed', /voltmeter (in series|in parallel)/.test(await aim()));
+  await p.keyboard.press('2'); await p.waitForTimeout(150); // Switch on
+  expect('key 2 runs the second action (switch on)', /switched on/.test(await aim()));
+  await p.keyboard.press('3'); await p.waitForTimeout(150); if (/switched on/.test(await aim())) { await p.keyboard.press('2'); await p.waitForTimeout(150); }
+  expect('a number key switches off again', /switched off/.test(await aim()));
+  // A whole circuit without the 3D view or a pointer: each socket is a button, reached and pressed by key.
+  const press = async (k) => { await p.locator(`[data-socket="${k}"]`).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(60); };
+  for (const [a, c] of [['supply.+', 'switch.a'], ['switch.b', 'ammeter.+'], ['ammeter.-', 'R.a'], ['R.b', 'supply.-'], ['voltmeter.+', 'R.a'], ['voltmeter.-', 'R.b']]) { await press(a); await press(c); }
+  expect('the circuit is wired by keyboard alone', /ammeter in series, voltmeter in parallel/.test(await aim()));
+  expect('and its diagram says so', /switch, then ammeter, then \(resistor in parallel with voltmeter\)/.test(await p.locator('.ck-diagram').getAttribute('aria-label')));
   await p.keyboard.press('n'); await p.waitForTimeout(150);
   expect('N opens the Notebook', (await p.getByRole('tab', { name: /Notebook/ }).getAttribute('aria-selected')) === 'true');
   await p.keyboard.press('g'); await p.waitForTimeout(150);

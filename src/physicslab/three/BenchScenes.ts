@@ -3,13 +3,13 @@
 
 import * as THREE from 'three';
 import { BLOCK_R_MM, exitDeg, OFFSET_MM, refractedDeg, type RState } from '../engine/refraction';
-import { MARKED, SUPPLY_MAX_V, currentRow, networkName, type NWState } from '../engine/networks';
+import { MARKED, SUPPLY_MAX_V, builtNetwork, networkName, nwDisplays, type NWState } from '../engine/networks';
 import { mesh, rbox } from '../../science/stage/geometry';
 import { dress } from '../../science/stage/look';
-import { multimeter, resistor, socket, supply } from '../../science/stage/objects/instruments';
-import { disposeTree, lead, printed } from '../../science/stage/objects/parts';
+import { multimeter, supply } from '../../science/stage/objects/instruments';
 import { lampCase } from '../../science/stage/objects/stands';
 import { BENCH, PhysicsRoomScene } from './room';
+import { WiredScene } from './WiredScene';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -68,52 +68,36 @@ export class RefractionScene extends PhysicsRoomScene {
   }
 }
 
-// PL-11: a resistor board with three resistors, links drawn for the chosen network, the supply and two
-// meters.
-const RED = 0xc62a20, BLACK = 0x17191b;
-export class NetworksScene extends PhysicsRoomScene {
-  private links = new THREE.Group(); private resistors: THREE.Group[] = []; private psu = supply(SUPPLY_MAX_V, { width: 0.22 }); private A = multimeter('A'); private V = multimeter('V'); private Y = BENCH + 0.028; private key = ''; private s: NWState | null = null; private B = new THREE.Vector3(0.0, BENCH, -0.24);
+// PL-11: three resistors on their own boards, a supply and two meters, which the learner wires.
+export class NetworksScene extends WiredScene {
+  private psu = supply(SUPPLY_MAX_V, { width: 0.22 }); private A = multimeter('A'); private V = multimeter('V'); private s: NWState | null = null;
   constructor(host: HTMLElement, lost: () => void) {
     super(host, lost, ['Series: R = R1 + R2 + …', 'Parallel: 1/R = 1/R1 + 1/R2 + …', 'P = V² / R']);
-    const s = this.scene; s.add(this.links); const board = new THREE.Group(); board.position.copy(this.B); s.add(board);
-    board.add(mesh(rbox(0.34, 0.012, 0.23, 0.004, 3), this.lib.get('plywood'), [0, 0.006, 0])); for (const [x, c] of [[-0.15, RED], [0.15, BLACK]] as const) { const t = socket(c, 0.0078); t.position.set(x, 0.012, 0); board.add(t); board.add(mesh(new THREE.CylinderGeometry(0.0019, 0.0019, 0.015, 10), this.lib.get('brass'), [x, 0.022, 0])); }
-    this.apparatus({ id: 'board', name: 'Resistor board', category: 'Electrical', purpose: 'Holds the three resistors and the links between them.', summary: () => 'Links are drawn for the network you choose.', parts: [board] });
-    MARKED.forEach((m, i) => {
-      const g = new THREE.Group(); g.add(resistor(m, 1.35, 0.1)); for (const x of [-0.05, 0.05]) g.add(mesh(new THREE.CylinderGeometry(0.0024, 0.003, 0.018, 12), this.lib.get('brass'), [x, -0.0075, 0]));
-      const tag = printed(0.078, 0.0165, 512, (c, W, H) => { c.fillStyle = '#f7f5ec'; c.fillRect(0, 0, W, H); c.fillStyle = '#1b2430'; c.font = 'bold 74px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`R${i + 1}   ${m} Ω`, W / 2, H * 0.54); }); tag.rotation.x = -Math.PI / 2; tag.position.set(0, -0.0153, 0.0265); g.add(tag);
-      g.position.set(this.B.x, this.Y, this.zOf(i)); s.add(g); this.resistors.push(g);
+    const s = this.scene, V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), front = V3(0, 0, 1), up = V3(0, 1, 0);
+    const boards = MARKED.map((ohms, i) => {
+      const id = `R${i + 1}`, b = this.resistorBoard(ohms, `${id}   ${ohms} Ω`); b.position.set(0.035, BENCH, -0.36 + i * 0.115); s.add(b);
+      this.apparatus({ id, name: `Resistor ${id}`, category: 'Component', purpose: `Marked ${ohms} Ω, within 5 %, rated 0.25 W. Join it to the others in series or in parallel.`, summary: () => { const n = (this.s?.leads ?? []).filter((l) => l.a.startsWith(id) || l.b.startsWith(id)).length; return n ? `${n} lead${n > 1 ? 's' : ''} plugged in.` : 'Not connected yet.'; }, actions: () => this.ends(`${id}.a`, `${id}.b`), parts: [b] }); return b;
     });
-    this.apparatus({ id: 'resistors', name: 'Resistors R1, R2 and R3', category: 'Component', purpose: 'The resistors you connect in series or in parallel. Each is labelled with its marked value.', summary: () => 'Chosen resistors are raised and linked.', parts: [...this.resistors] });
-    this.psu.group.position.set(-0.33, BENCH, -0.27); this.psu.group.rotation.y = 0.1; s.add(this.psu.group);
-    this.apparatus({ id: 'supply', name: 'Power supply', category: 'Electrical', purpose: 'Provides the d.c. voltage.', summary: () => `Set to ${(this.s?.dialV ?? 0).toFixed(1)} V, ${this.s?.on ? 'switched on' : 'switched off'}.`, actions: () => [{ id: 'volts', label: 'Set the voltage…' }, this.s?.on ? { id: 'off', label: 'Switch off' } : { id: 'on', label: 'Switch on', primary: true }], gesture: 'Drag the VOLTS knob right for more, left for less; click the green switch', parts: [this.psu.group] });
-    this.A.group.position.set(0.27, BENCH, -0.18); this.V.group.position.set(0.38, BENCH, -0.18); this.V.group.rotation.y = this.A.group.rotation.y = -0.12; s.add(this.A.group, this.V.group);
-    this.apparatus({ id: 'ammeter', name: 'Ammeter', category: 'Measuring', purpose: 'Measures the total current from the supply.', summary: () => 'In series with the whole network.', parts: [this.A.group] });
-    this.apparatus({ id: 'voltmeter', name: 'Voltmeter', category: 'Measuring', purpose: 'Measures the voltage across the network.', summary: () => 'In parallel with the network.', parts: [this.V.group] });
+    this.psu.group.position.set(-0.43, BENCH, -0.33); this.psu.group.rotation.y = 0.1; s.add(this.psu.group);
+    this.apparatus({ id: 'supply', name: 'Power supply', category: 'Electrical', purpose: 'Provides the d.c. voltage. Current leaves at + and returns at −.', summary: () => `Set to ${(this.s?.dialV ?? 0).toFixed(1)} V, ${this.s?.on ? 'switched on' : 'switched off'}${this.s?.tripped ? '. Its cut-out has opened' : ''}.`, actions: () => [{ id: 'volts', label: 'Set the voltage…' }, this.s?.on ? { id: 'off', label: 'Switch off' } : { id: 'on', label: 'Switch on', primary: true }, ...this.ends('supply.+', 'supply.-')], gesture: 'Drag the VOLTS knob right for more, left for less; click the green switch', parts: [this.psu.group] });
+    this.A.group.position.set(-0.2, BENCH, -0.27); this.A.group.rotation.y = 0.06; this.V.group.position.set(0.285, BENCH, -0.24); this.V.group.rotation.y = -0.12; s.add(this.A.group, this.V.group);
+    this.apparatus({ id: 'ammeter', name: 'Ammeter', category: 'Measuring', purpose: 'Measures the current through it. It goes in series with the whole network.', summary: () => (this.s?.fuseOk === false ? 'Its fuse has blown.' : 'Current should go in at + and come out at − (COM).'), actions: () => [...(this.s?.fuseOk === false && !this.s.on ? [{ id: 'fuse', label: 'Replace the fuse' }] : []), ...this.ends('ammeter.+', 'ammeter.-')], parts: [this.A.group] });
+    this.apparatus({ id: 'voltmeter', name: 'Voltmeter', category: 'Measuring', purpose: 'Measures the voltage between its two leads. It goes in parallel with the whole network.', summary: () => 'Its + goes to the side nearer the supply’s +.', actions: () => this.ends('voltmeter.+', 'voltmeter.-'), parts: [this.V.group] });
+    const m = (id: string, q: typeof this.A) => [{ id: `${id}.+`, on: q.group, at: q.sockets.red, dir: q.out, side: front }, { id: `${id}.-`, on: q.group, at: q.sockets.black, dir: q.out, side: front }];
+    this.socketsAt([this.psu.group, this.A.group, this.V.group, ...boards], [{ id: 'supply.+', on: this.psu.group, at: this.psu.plus, dir: front, side: front }, { id: 'supply.-', on: this.psu.group, at: this.psu.minus, dir: front, side: front }, ...m('ammeter', this.A), ...m('voltmeter', this.V),
+      ...boards.flatMap((b, i) => [{ id: `R${i + 1}.a`, on: b, at: V3(-0.065, 0.0175, -0.006), dir: up, side: V3(-1, 0, 0) }, { id: `R${i + 1}.b`, on: b, at: V3(0.065, 0.0175, -0.006), dir: up, side: V3(1, 0, 0) }])]);
     this.controls.add(
       { id: 'volts', kind: 'turn', label: 'Supply', size: 0.022, min: 0, max: SUPPLY_MAX_V, step: 0.1, at: () => this.psu.knob.localToWorld(new THREE.Vector3(0, 0, 0.017)), value: () => this.s?.dialV ?? 0, show: (v) => this.psu.turn(v), format: (v) => `${v.toFixed(1)} V`, commit: (v) => this.ui?.act('volts', v) },
       { id: 'switch', kind: 'press', label: 'On/off switch', size: 0.014, min: 0, max: 1, step: 1, at: () => this.psu.rocker.getWorldPosition(new THREE.Vector3()), value: () => (this.s?.on ? 1 : 0), commit: () => this.ui?.act(this.s?.on ? 'off' : 'on') },
     );
     this.start();
   }
-  protected view(portrait: boolean) { return { target: new THREE.Vector3(0.0, BENCH + 0.03, -0.26), dist: portrait ? 1.12 : 0.98, fov: portrait ? 64 : 46, lift: portrait ? 0.78 : 0.52 }; }
-  protected footprints(): [number, number, number, number][] { return [[-0.33, -0.36, 0.3, 0.26], [0, -0.24, 0.42, 0.3], [0.28, -0.25, 0.14, 0.22], [0.39, -0.25, 0.14, 0.22]]; }
-  private zOf(i: number) { return this.B.z - 0.075 + i * 0.068; }
+  protected view(portrait: boolean) { return { target: new THREE.Vector3(-0.07, BENCH + 0.03, -0.24), dist: portrait ? 1.06 : 0.98, fov: portrait ? 64 : 46, lift: portrait ? 0.74 : 0.52 }; }
+  protected footprints(): [number, number, number, number][] { return [[-0.43, -0.42, 0.3, 0.26], [-0.2, -0.34, 0.14, 0.22], [0.29, -0.31, 0.14, 0.22], ...[0, 1, 2].map((i) => [0.035, -0.36 + i * 0.115, 0.24, 0.11] as [number, number, number, number])]; }
   setState(s: NWState) {
-    this.s = s; const key = `${s.chosen.join()}|${s.mode}`; if (key !== this.key) { this.key = key; this.drawLinks(s); }
-    const last = (inst: string) => [...s.measurements].reverse().find((m) => m.instrument === inst);
-    const a = s.on ? last('ammeter') : undefined, v = s.on ? last('voltmeter') : undefined;
-    this.A.lcd.show(a ? `${a.displayedValue < 20 ? a.displayedValue.toFixed(2) : a.displayedValue.toFixed(1)} mA` : s.on ? '- - -' : 'OFF'); this.V.lcd.show(v ? `${v.displayedValue.toFixed(2)} V` : s.on ? '- - -' : 'OFF');
-    const row = currentRow(s); this.psu.set(s.dialV, s.on, row ? networkName(row) : 'no network');
-    this.resistors.forEach((r, i) => { r.position.y = this.Y + (s.chosen[i] ? 0.004 : 0); });
+    this.s = s; this.showLeads(s.leads, !s.on);
+    const d = nwDisplays(s); this.A.lcd.show(d.mA === null ? '- - -' : `${d.mA.toFixed(Math.abs(d.mA) < 20 ? 2 : 1)} mA`, s.fuseOk ? '' : 'FUSE'); this.V.lcd.show(d.V === null ? '- - -' : `${d.V.toFixed(2)} V`);
+    const b = builtNetwork(s); this.psu.set(s.dialV, s.on && !s.tripped, s.tripped ? 'CUT-OUT OPEN' : b ? networkName(b.row) : '');
     this.refreshSelection(); this.wake();
-  }
-  private drawLinks(s: NWState) {
-    for (const c of [...this.links.children]) disposeTree(c); this.scene.updateMatrixWorld(true);
-    const { x, z } = this.B, inT = new THREE.Vector3(x - 0.15, this.Y, z), outT = new THREE.Vector3(x + 0.15, this.Y, z), at = (i: number, side: 1 | -1) => new THREE.Vector3(x + side * 0.05, this.Y + 0.004, this.zOf(i));
-    const seg = (a: THREE.Vector3, b: THREE.Vector3, c: number, sag = 0.006) => { this.links.add(lead(a, b, c, { sag })); }, w = (m: typeof this.A, k: 'red' | 'black') => m.group.localToWorld(m.sockets[k].clone()), up = new THREE.Vector3(0, 0.005, 0);
-    const set = s.chosen.flatMap((c, i) => (c ? [i] : [])); if (!set.length) return;
-    if (set.length === 1 || s.mode === 'parallel') for (const i of set) { seg(inT, at(i, -1), RED); seg(at(i, 1), outT, BLACK); }
-    else { seg(inT, at(set[0], -1), RED); for (let k = 0; k < set.length - 1; k++) seg(at(set[k], 1), at(set[k + 1], -1), 0x2f63ad, 0.02); seg(at(set[set.length - 1], 1), outT, BLACK); }
-    seg(this.psu.group.localToWorld(this.psu.plus.clone()).add(up), inT, RED, 0.02); seg(outT, w(this.A, 'red'), BLACK, 0.02); seg(w(this.A, 'black'), this.psu.group.localToWorld(this.psu.minus.clone()).add(up), BLACK, 0.06); seg(inT, w(this.V, 'red'), RED, 0.05); seg(outT, w(this.V, 'black'), BLACK, 0.03);
   }
 }

@@ -21,3 +21,22 @@
 .pl-challenge.met { border-color: #3c8a5e; background: #edf7f0; }
 .pl-challenge ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
 .pl-card-challenge { display: block; font-size: 12px; color: #6b5a2e; margin-top: 4px; }
+
+/* Wiring panel: live circuit diagram, circuit check, socket board. */
+.ck { margin-bottom: 12px; } .ck .pl-sub { display: flex; align-items: center; gap: 8px; }
+.ck-state { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #e8ebee; color: #47515b; } .ck-state.on { background: #14524f; color: #fff; }
+.ck-diagram { display: block; width: 100%; margin: 4px auto; background: #fff; border: 1px solid #dfe3e6; border-radius: 8px; font-family: Arial, Helvetica, sans-serif; }
+.ck-wire { fill: none; stroke: #1d2830; stroke-width: 2; } .ck-diagram.live .ck-wire { stroke: #14695f; } .ck-body { fill: #fff; stroke: #1d2830; stroke-width: 2; }
+.ck-long { stroke: #1d2830; stroke-width: 2.2; } .ck-short { stroke: #1d2830; stroke-width: 4.5; } .ck-dot { fill: #1d2830; }
+.ck-diagram text { text-anchor: middle; font-size: 13px; font-weight: 700; fill: #1d2830; } .ck-diagram .ck-plus { fill: #b3201a; font-size: 15px; } .ck-diagram .ck-minus { font-size: 15px; }
+@media (max-width: 700px) { .ck-diagram { max-height: 200px; } }
+.ck-gap circle { fill: #fff; stroke: #a04a00; stroke-width: 2; } .ck-current path { fill: #14695f; } .ck-diagram .ck-current text { fill: #14695f; font-style: italic; font-family: Georgia, serif; }
+.ck-check p { display: flex; gap: 6px; margin: 6px 0; padding: 7px 9px; font-size: 13px; line-height: 1.4; border-radius: 8px; background: #fbf3df; color: #5c3d05; } .ck-check p svg { flex: none; margin-top: 2px; }
+.ck-check p.danger { background: #fdecea; color: #8c1c13; } .ck-check p.ok { background: #edf7f0; color: #1d5b36; }
+.ck-board { display: grid; gap: 5px; } .ck-board > div { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 6px; align-items: center; font-size: 13px; }
+.ck-board button { position: relative; min-height: 44px; border: 1.5px solid #9aa5ae; border-radius: 8px; background: #fff; color: #1d2830; font: 700 14px Arial, Helvetica, sans-serif; cursor: pointer; }
+.ck-board button.plus { border-color: #b3201a; color: #b3201a; font-size: 20px; } .ck-board button.minus { border-color: #1d2830; font-size: 20px; }
+.ck-board button[aria-pressed='true'] { background: #14524f; border-color: #14524f; color: #fff; } .ck-board button:disabled { opacity: 0.5; cursor: default; }
+.ck-board button i { position: absolute; top: 3px; right: 5px; font: 700 11px Arial, Helvetica, sans-serif; color: #47515b; } .ck-board button[aria-pressed='true'] i { color: #fff; }
+.ck-leads { list-style: none; margin: 0; padding: 0; } .ck-leads li { display: flex; align-items: center; gap: 8px; font-size: 13px; border-bottom: 1px solid #e6e9ec; padding: 3px 0; } .ck-leads li span { flex: 1; } .ck-leads .text-button { min-height: 36px; }
+.ck-leads i { width: 14px; height: 5px; border-radius: 3px; flex: none; background: #2f63ad; } .ck-leads i.red { background: #c62a20; } .ck-leads i.black { background: #17191b; }
