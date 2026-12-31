@@ -22,6 +22,8 @@ jobs:
       - name: Check bundle budget
         run: npm run check:bundle
       - run: npm test --if-present
+      - name: The server copy of the practicals matches the app
+        run: node scripts/science/bundle.mjs --check
 
   database:
     runs-on: ubuntu-latest
@@ -115,11 +117,11 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.8.0 # pinned: "latest" asks the GitHub API, whose rate limit failed the deploy on 29 Dec
-      - name: Deploy chemlab-attempt and learnora-ai
+      - name: Deploy chemlab-attempt, science-attempt and learnora-ai
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "SUPABASE_ACCESS_TOKEN not set: skipping deployment."; exit 0; fi
           node scripts/chemlab/sync-shared.mjs --check
-          for f in chemlab-attempt learnora-ai; do supabase functions deploy "$f" --project-ref gkloowmlfxfrwcxggnzl --use-api --yes; done  # --yes: the CLI now asks before a hosted change, and CI cannot answer
+          for f in chemlab-attempt science-attempt learnora-ai; do supabase functions deploy "$f" --project-ref gkloowmlfxfrwcxggnzl --use-api --yes; done  # --yes: the CLI now asks before a hosted change, and CI cannot answer
   android:
     runs-on: ubuntu-latest
     permissions:

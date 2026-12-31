@@ -1,7 +1,8 @@
 // PL-11 resistors in series and in parallel: experiment definition and analysis. Each notebook row is
 // one network; the formula predictions use the learner's own measurements of each resistor alone.
 
-import { NETWORKS, NETWORKS_ENGINE_VERSION, NETWORK_ROWS, RATING_W, SUPPLY_MAX_V, builtNetwork, createNetworksLab, currentRow, networkName, nwFaults, nwParts, solveNet, stepNetworks, type NWAction, type NWState } from '../engine/networks';
+import { NETWORKS, NETWORKS_ENGINE_VERSION, NETWORK_ROWS, RATING_W, SUPPLY_MAX_V, builtNetwork, createNetworksLab, currentRow, networkName, nwFaults, nwParts, presetLeads, solveNet, stepNetworks, type NWAction, type NWState } from '../engine/networks';
+import { latestOf } from '../engine/common';
 import { fitThroughOrigin, type PCheck, type PRubric } from './analysis';
 import type { LAct, LinearExperiment } from './experiment';
 import { fmt, matchesReading, tableRows, within1 } from './table';
@@ -57,6 +58,7 @@ export const NETWORKS_EXP: LinearExperiment<NWState, NWAction> = {
   wiring: {
     items: [{ id: 'supply', name: 'Power supply', sockets: [{ id: 'supply.+', label: '+' }, { id: 'supply.-', label: '−' }] }, { id: 'ammeter', name: 'Ammeter', sockets: [{ id: 'ammeter.+', label: '+' }, { id: 'ammeter.-', label: '−' }] },
       ...[1, 2, 3].map((i) => ({ id: `R${i}`, name: `Resistor R${i}`, sockets: [{ id: `R${i}.a`, label: 'Left' }, { id: `R${i}.b`, label: 'Right' }] })), { id: 'voltmeter', name: 'Voltmeter', sockets: [{ id: 'voltmeter.+', label: '+' }, { id: 'voltmeter.-', label: '−' }] }],
+    target: (s) => { const have = latestOf(s), next = NETWORKS.findIndex((_, i) => !have.has(`V-${i + 1}`) || !have.has(`I-${i + 1}`)); return next < 0 ? null : presetLeads(NETWORKS[next].set, NETWORKS[next].mode).map((l) => [l.a, l.b]); },
     leads: (s) => s.leads, parts: (s) => nwParts(s, true), faults: nwFaults, off: (s) => !s.on, live: (s) => s.on && !s.tripped && Math.abs(solveNet(s).I) > 1e-5,
   },
   actions(s) {

@@ -1,5 +1,5 @@
 // PhysicsLab attempts are stored on this device in IndexedDB, as seed + action list (the state is rebuilt
-// by replaying the engine). They are practice attempts: not sent to a server or to a teacher.
+// by replaying the engine). Only work a teacher has set is sent on (see science/school/tasks.ts).
 
 import type { Plan } from './investigate';
 import type { PAction } from '../engine/pendulum';
@@ -10,12 +10,16 @@ export interface PAttempt<A = PAction> {
   g: number | null; conclusion: string; hints: Record<string, number>;
   startedAt: string; savedAt: string; submittedAt?: string;
   /** A challenge attempt: no Guide, no hints and no one-tap record; met only with a correct result and every technique check. */
-  mode?: 'challenge' | 'investigate';
+  mode?: 'challenge' | 'investigate' | 'assess';
   /** An investigation's plan and evaluation, in the learner's words. */ plan?: Plan;
   /** Set by a teacher. */ assignmentId?: string;
+  /** The attempt's own id, made on this device, so sending it twice stores it once. */ clientId?: string;
+  /** Work for a teacher: what the server found, once it has been handed in. Until then it waits on this device. */ sent?: Sent;
   /** Where the attempt is stored, when not under its experiment id (challenges use `challenge:PL-05`, so a practice attempt is never overwritten). */
   slot?: string;
 }
+
+export interface Sent { status: 'verified' | 'unverified'; reason: string | null; rubric: { id: string; description: string; marks: number; awarded: number; evidence: string }[] | null; awarded: number | null; max: number | null; answerOk: boolean | null; at: string }
 
 const DB = 'learnora-physicslab'; const STORE = 'attempts';
 

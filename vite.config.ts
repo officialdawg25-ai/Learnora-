@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 // worker can save them on install (public/sw.js). Heavy, online-only screens
 // such as the live classroom are left out to keep the first download small.
 const OFFLINE_SCREENS = ['MemoryForgeWorkspace', 'LearningPlayer', 'LearnerPortal', 'LearnerUtilityWorkspace', 'StartingPointWorkspace']
+const SCIENCE_SCREENS = ['ScienceLabsHome', 'PhysicsLabWorkspace', 'ChemLabWorkspace']
 function offlineManifest(): Plugin {
   return {
     name: 'learnora-offline-manifest',
@@ -26,6 +27,20 @@ function offlineManifest(): Plugin {
         if (c.type === 'chunk' && (c.isEntry || OFFLINE_SCREENS.includes(c.name))) add(name)
       }
       this.emitFile({ type: 'asset', fileName: 'offline-manifest.json', source: JSON.stringify({ files: [...files].map(f => '/' + f).sort() }) })
+      // Everything the laboratories may open, for "Save the laboratory on this device" (src/science/school/offlineLab.ts).
+      const lab = new Set<string>()
+      const reach = (name: string) => {
+        const c = bundle[name]
+        if (!c || lab.has(name) || files.has(name)) return
+        lab.add(name)
+        if (c.type !== 'chunk') return
+        c.imports.forEach(reach); c.dynamicImports.forEach(reach)
+        const meta = (c as unknown as { viteMetadata?: { importedCss?: Set<string>; importedAssets?: Set<string> } }).viteMetadata
+        meta?.importedCss?.forEach(f => lab.add(f)); meta?.importedAssets?.forEach(f => lab.add(f))
+      }
+      for (const [name, c] of Object.entries(bundle)) if (c.type === 'chunk' && SCIENCE_SCREENS.includes(c.name)) reach(name)
+      const size = (f: string) => { const c = bundle[f]; return !c ? 0 : c.type === 'chunk' ? Buffer.byteLength(c.code) : Buffer.byteLength(c.source) }
+      this.emitFile({ type: 'asset', fileName: 'science-manifest.json', source: JSON.stringify({ files: [...lab].map(f => '/' + f).sort(), bytes: [...lab].reduce((n, f) => n + size(f), 0) }) })
     },
   }
 }

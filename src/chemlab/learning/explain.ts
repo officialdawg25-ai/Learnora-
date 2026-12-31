@@ -59,15 +59,16 @@ export function factSheet(s: LabState, checks: CalcCheck[], submitted: boolean):
   return text;
 }
 
-export function explainMessage(sheet: string, question: string): string {
-  return `CHEMLAB FACT SHEET (produced by the simulation engine)\n${sheet}\nEND OF FACT SHEET\n\nLearner's question: ${question.trim().slice(0, QUESTION_LIMIT)}`;
+export type ExplainMode = 'chemlab' | 'science';
+export function explainMessage(sheet: string, question: string, mode: ExplainMode = 'chemlab'): string {
+  return `${mode === 'science' ? 'FACT SHEET' : 'CHEMLAB FACT SHEET'} (produced by the simulation engine)\n${sheet}\nEND OF FACT SHEET\n\nLearner's question: ${question.trim().slice(0, QUESTION_LIMIT)}`;
 }
 
 export type ExplainOutcome = { ok: true; answer: string; disclaimer: string } | { ok: false; message: string };
 
-export async function askExplain(sheet: string, question: string): Promise<ExplainOutcome> {
+export async function askExplain(sheet: string, question: string, mode: ExplainMode = 'chemlab'): Promise<ExplainOutcome> {
   if (!supabase) return { ok: false, message: 'AI explanations need an internet connection.' };
-  const { data, error } = await supabase.functions.invoke('learnora-ai', { body: { mode: 'chemlab', message: explainMessage(sheet, question) } });
+  const { data, error } = await supabase.functions.invoke('learnora-ai', { body: { mode, message: explainMessage(sheet, question, mode) } });
   if (error) {
     let message = 'The AI explanation is not available right now. Your results and feedback above do not depend on it.';
     const ctx = (error as { context?: Response }).context;

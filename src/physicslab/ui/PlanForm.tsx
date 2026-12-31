@@ -5,6 +5,7 @@ import type { FullDef } from '../learning/definitions';
 import { RELATIONSHIPS, equipmentChoices, planGaps, reviewPlan, variableChoices, type Plan, type Relationship } from '../learning/investigate';
 import { rich } from './rich';
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 export default function PlanForm({ title, aim, def, start, onBack, onReady }: { title: string; aim: string; def: FullDef; start: Plan; onBack: () => void; onReady: (p: Plan) => void }) {
   const [p, setP] = useState(start), [seen, setSeen] = useState(false); const set = (q: Partial<Plan>) => { setP({ ...p, ...q }); setSeen(false); };
@@ -16,9 +17,9 @@ export default function PlanForm({ title, aim, def, start, onBack, onReady }: { 
     <p className="tiny">You decide what to do. There is no guide on the bench, and you type in every reading yourself. Your plan stays with your results.</p>
     {area('question', 'My question', 'What do you want to find out? For example: “How does … affect …?”', 2)}
     {area('hypothesis', 'My hypothesis', 'What do you think will happen, and why?', 2)}
-    <fieldset><legend>The variable I will change</legend>{vars.map((v) => <label key={v} className="pf-pick"><input type="radio" name="iv" checked={p.independent === v} onChange={() => set({ independent: v })} /> {rich(v)}</label>)}</fieldset>
-    <fieldset><legend>The variable I will measure</legend>{vars.map((v) => <label key={v} className="pf-pick"><input type="radio" name="dv" checked={p.dependent === v} onChange={() => set({ dependent: v })} /> {rich(v)}</label>)}</fieldset>
-    <fieldset><legend>What I will keep the same</legend>{vars.map((v) => <label key={v} className="pf-pick"><input type="checkbox" checked={p.controlled.includes(v)} onChange={() => set({ controlled: flip(p.controlled, v) })} /> {rich(v)}</label>)}</fieldset>
+    <fieldset><legend>The variable I will change</legend>{vars.map((v) => <label key={v} className="pf-pick"><input type="radio" name="iv" checked={p.independent === v} onChange={() => set({ independent: v })} /> {rich(cap(v))}</label>)}</fieldset>
+    <fieldset><legend>The variable I will measure</legend>{vars.map((v) => <label key={v} className="pf-pick"><input type="radio" name="dv" checked={p.dependent === v} onChange={() => set({ dependent: v })} /> {rich(cap(v))}</label>)}</fieldset>
+    <fieldset><legend>What I will keep the same</legend>{vars.map((v) => <label key={v} className="pf-pick"><input type="checkbox" checked={p.controlled.includes(v)} onChange={() => set({ controlled: flip(p.controlled, v) })} /> {rich(cap(v))}</label>)}</fieldset>
     <fieldset><legend>Instruments I need</legend>{equipmentChoices(def).map((v) => <label key={v} className="pf-pick"><input type="checkbox" checked={p.equipment.includes(v)} onChange={() => set({ equipment: flip(p.equipment, v) })} /> {v}</label>)}</fieldset>
     {area('method', 'My method', 'How many readings, over what range, and will you repeat any?', 4)}
     {notes.length > 0 && <ul className="pf-notes" aria-label="Comments on your plan">{notes.map((n) => <li key={n.text} className={n.ok ? 'ok' : 'think'}><b>{n.ok ? 'Good' : 'Think again'}</b> {n.text}</li>)}</ul>}

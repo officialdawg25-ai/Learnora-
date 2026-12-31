@@ -67,5 +67,5 @@ describe('applied and junior models against independent values', () => {
   it('cooling and evaporation go the right way and stay physical', () => { const h = { R: 1.9 }; expect(cooled({ n: 0, t: 20 }, h)).toBeLessThan(cooled({ n: 3, t: 20 }, h)); expect(cooled({ n: 6, t: 40 }, h)).toBeLessThan(80); expect(gone({ T: 40, f: 2 })).toBeGreaterThan(gone({ T: 40, f: 0 })); expect(gone({ T: 40, f: 2 })).toBeLessThan(200); expect(gone({ T: 25, f: 0 })).toBeGreaterThan(25); expect(gone({ T: 25, f: 0 })).toBeLessThan(35); });
 });
 describe('catalogue', () => {
-  it('lists every practical with the title it carries', async () => { const { PHYSICS_ROWS } = await import('../../science/ScienceCatalogue'); for (const e of LINEAR_LIST) { const r = PHYSICS_ROWS.find((q) => q.id === e.id); expect(r?.title, e.id).toBe(e.title); if (e.level) expect(r?.level).toBe(e.level); } expect(PHYSICS_ROWS).toHaveLength(LINEAR_LIST.length + 1); });
+  it('lists every practical with the title it carries', async () => { const { PHYSICS_ROWS } = await import('../../science/ScienceCatalogue'); for (const e of LINEAR_LIST) { const r = PHYSICS_ROWS.find((q) => q.id === e.id); expect(r?.title, e.id).toBe(e.title); if (e.level) expect(r?.level).toBe(e.level); } expect(PHYSICS_ROWS).toHaveLength(LINEAR_LIST.length); });
 });

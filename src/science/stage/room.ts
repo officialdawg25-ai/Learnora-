@@ -42,11 +42,13 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
   const g = new THREE.Group(); g.name = 'lab-room'; scene.add(g);
   const W = ROOM.x1 - ROOM.x0, D = ROOM.z1 - ROOM.z0, cx = (ROOM.x0 + ROOM.x1) / 2, cz = (ROOM.z0 + ROOM.z1) / 2;
 
-  // Floor, walls, skirting, ceiling.
-  const floor = mesh(new THREE.PlaneGeometry(W, D), lib.get('floor'), [cx, 0, cz], { cast: false }); floor.rotation.x = -Math.PI / 2;
+  // Floor, walls, skirting, ceiling. Large surfaces are cut into tiles of about 0.4 m: some renderers (SwiftShader, seen
+  // on PL-10) draw one huge triangle that passes behind a steeply tilted eye in front of everything else.
+  const sheet = (w: number, h: number) => new THREE.PlaneGeometry(w, h, Math.ceil(w / 0.4), Math.ceil(h / 0.4));
+  const floor = mesh(sheet(W, D), lib.get('floor'), [cx, 0, cz], { cast: false }); floor.rotation.x = -Math.PI / 2;
   const fm = lib.get('floor') as THREE.MeshStandardMaterial; for (const t of [fm.map, fm.normalMap, fm.roughnessMap]) t?.repeat.set(W / 1.2, D / 1.2);
   g.add(floor);
-  const wall = (w: number, at: [number, number, number], ry: number, mat: 'wall' | 'wallDado' = 'wall', h = ROOM.h) => { const m = mesh(new THREE.PlaneGeometry(w, h), lib.get(mat), at, { cast: false }); m.rotation.y = ry; g.add(m); return m; };
+  const wall = (w: number, at: [number, number, number], ry: number, mat: 'wall' | 'wallDado' = 'wall', h = ROOM.h) => { const m = mesh(sheet(w, h), lib.get(mat), at, { cast: false }); m.rotation.y = ry; g.add(m); return m; };
   // Dado: a painted band to 1.0 m with a rail, as in most school laboratories.
   const DADO = 1.0;
   for (const [w, x, z, ry] of [[W, cx, ROOM.z0, 0], [D, ROOM.x0, cz, Math.PI / 2], [D, ROOM.x1, cz, -Math.PI / 2], [W, cx, ROOM.z1, Math.PI]] as [number, number, number, number][]) {
@@ -56,7 +58,7 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
     const rail = mesh(rbox(w, 0.03, 0.02, 0.006, 2), lib.get('skirting'), [x, DADO, z], { cast: false }); rail.rotation.y = ry; rail.position.add(n.clone().multiplyScalar(10)); g.add(rail);
     const sk = mesh(rbox(w, 0.1, 0.018, 0.004, 1), lib.get('skirting'), [x, 0.05, z], { cast: false }); sk.rotation.y = ry; sk.position.add(n.clone().multiplyScalar(9)); g.add(sk);
   }
-  const ceil = mesh(new THREE.PlaneGeometry(W, D), lib.get('ceiling'), [cx, ROOM.h, cz], { cast: false }); ceil.rotation.x = Math.PI / 2; g.add(ceil);
+  const ceil = mesh(sheet(W, D), lib.get('ceiling'), [cx, ROOM.h, cz], { cast: false }); ceil.rotation.x = Math.PI / 2; g.add(ceil);
   // Recessed LED panels (0.6 × 1.2 m) in a regular grid.
   const panel = lib.own(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfbfcff, emissiveIntensity: 1.6, roughness: 0.6 })); panel.name = 'led-panel';
   const trim = lib.get('plasticWhite');

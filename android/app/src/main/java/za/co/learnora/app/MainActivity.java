@@ -11,5 +11,6 @@ public class MainActivity extends BridgeActivity {
         // mark (older versions), then hands over to the web intro.
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+        getBridge().getWebView().addJavascriptInterface(new PdfSaver(this), "LearnoraFiles");
     }
 }

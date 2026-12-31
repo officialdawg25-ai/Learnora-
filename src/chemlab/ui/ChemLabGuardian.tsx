@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { EXPERIMENTS } from '../content/catalogue';
 import './chemlab.css';
+
+const GuardianScience = lazy(() => import('../../science/school/GuardianScience'));
 
 interface SummaryRow { experiment_id: string; status: string; submitted_at: string | null; safety_incidents: number; auto_marks: { awarded: number | null; max: number | null } | null; educator_marks: { awarded: number | null; max: number | null } | null }
 
@@ -24,8 +26,8 @@ export default function ChemLabGuardian({ userId }: { userId: string }) {
     })();
   }, [userId]);
   return <section className="cl-page">
-    <p className="eyebrow"><span className="eyebrow-line" />CHEMLAB</p>
-    <h1 className="cl-title">Virtual chemistry practicals</h1>
+    <p className="eyebrow"><span className="eyebrow-line" />SCIENCE PRACTICALS</p>
+    <h1 className="cl-title">Virtual science practicals</h1>
     <p className="cl-lede">A summary of the practicals your child has submitted. You see results and marks only with your child's consent to share assessment reports.</p>
     {learners.length === 0 && <p className="muted">No linked learners yet.</p>}
     {learners.map((l) => <div key={l.id}><h2 className="cl-subhead">{l.name}</h2>
@@ -34,6 +36,7 @@ export default function ChemLabGuardian({ userId }: { userId: string }) {
           <tbody>{l.rows.map((r, i) => <tr key={i}><td>{EXPERIMENTS[r.experiment_id]?.title ?? r.experiment_id}</td><td>{r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : '–'}</td>
             <td>{r.status === 'verified' ? 'Yes' : 'Could not be checked'}</td><td>{r.safety_incidents}</td>
             <td>{r.educator_marks?.max ? `${r.educator_marks.awarded}/${r.educator_marks.max} (teacher)` : ''}{r.auto_marks?.max ? ` ${r.auto_marks.awarded}/${r.auto_marks.max} (automatic)` : ''}</td></tr>)}</tbody></table>}
+      {!l.error && <Suspense fallback={null}><GuardianScience learnerId={l.id} /></Suspense>}
     </div>)}
   </section>;
 }

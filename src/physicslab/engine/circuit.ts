@@ -120,6 +120,12 @@ export function findFaults(parts: Part[], leads: Lead[], s: Pick<Wired, 'fuseOk'
 }
 
 /** Sockets are named for people the same way everywhere: "Ammeter +", "Resistor R1, left end". */
+/** The next thing to do on the way to a known correct circuit: take out a lead that joins what must stay apart, or plug in one that is still missing. Null when it is complete. */
+export function nextLead(target: [Socket, Socket][], leads: Lead[]): { do: 'plug' | 'unplug'; a: Socket; b: Socket } | null {
+  const nets = (pairs: [Socket, Socket][]) => { const up = new Map<string, string>(), root = (x: string): string => { const p = up.get(x) ?? x; return p === x ? x : root(p); }; for (const [a, b] of pairs) up.set(root(a), root(b)); return root; };
+  const want = nets(target), wrong = leads.find((l) => want(l.a) !== want(l.b)); if (wrong) return { do: 'unplug', a: wrong.a, b: wrong.b };
+  const have = nets(leads.map((l) => [l.a, l.b])), miss = target.find(([a, b]) => have(a) !== have(b)); return miss ? { do: 'plug', a: miss[0], b: miss[1] } : null;
+}
 export function socketName(s: Socket): string {
   const [part, end] = s.split('.'); const who = part === 'R' ? 'Resistor' : /^R\d$/.test(part) ? `Resistor ${part}` : part === 'supply' ? 'Power supply' : part[0].toUpperCase() + part.slice(1);
   return end === '+' ? `${who} + (red)` : end === '-' ? `${who} − (black)` : `${who}, ${end === 'a' ? 'left' : 'right'} end`;

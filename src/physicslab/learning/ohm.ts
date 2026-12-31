@@ -63,6 +63,7 @@ export const OHM: LinearExperiment<OState, OAction> = {
   wiring: {
     items: [{ id: 'supply', name: 'Power supply', sockets: [{ id: 'supply.+', label: '+' }, { id: 'supply.-', label: '−' }] }, { id: 'switch', name: 'Switch', sockets: [{ id: 'switch.a', label: 'Left' }, { id: 'switch.b', label: 'Right' }] }, { id: 'ammeter', name: 'Ammeter', sockets: [{ id: 'ammeter.+', label: '+' }, { id: 'ammeter.-', label: '−' }] },
       { id: 'resistor', name: 'Resistor', sockets: [{ id: 'R.a', label: 'Left' }, { id: 'R.b', label: 'Right' }] }, { id: 'voltmeter', name: 'Voltmeter', sockets: [{ id: 'voltmeter.+', label: '+' }, { id: 'voltmeter.-', label: '−' }] }],
+    target: () => [['supply.+', 'switch.a'], ['switch.b', 'ammeter.+'], ['ammeter.-', 'R.a'], ['R.b', 'supply.-'], ['voltmeter.+', 'R.a'], ['voltmeter.-', 'R.b']],
     leads: (s) => s.leads, parts: (s) => ohmParts(s, 'closed'), faults: ohmFaults, off: (s) => !s.on, live,
   },
   actions(s) {

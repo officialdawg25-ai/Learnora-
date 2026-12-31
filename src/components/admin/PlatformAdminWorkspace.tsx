@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { ShieldCheck, FileSearch, Building2, GraduationCap, AlertTriangle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import AccessAndAiPanels from './AccessAndAiPanels'
@@ -8,6 +8,7 @@ import GlossaryPanel from './GlossaryPanel'
 import ExamAuthoringPanel from './ExamAuthoringPanel'
 import ModerationPanel from './ModerationPanel'
 import OpportunityCurationPanel from './OpportunityCurationPanel'
+const RegionAccess=lazy(()=>import('../../science/school/RegionScience').then(m=>({default:m.RegionAccess})))
 type QueueItem=Record<string,any>
 type Dashboard={educator_verifications:QueueItem[];publication_reviews:QueueItem[];guardian_requests:QueueItem[];institutions:QueueItem[];refunds:QueueItem[];safeguarding_cases:QueueItem[];competency_evidence:QueueItem[];opportunities:QueueItem[];knowledge_sources:QueueItem[]}
 const empty:Dashboard={educator_verifications:[],publication_reviews:[],guardian_requests:[],institutions:[],refunds:[],safeguarding_cases:[],competency_evidence:[],opportunities:[],knowledge_sources:[]}
@@ -72,6 +73,7 @@ export default function PlatformAdminWorkspace({onNotice}:{onNotice:(s:string)=>
     {dashboard.safeguarding_cases.length===0?<p className="form-hint">No open safeguarding cases are assigned to this permission set.</p>:dashboard.safeguarding_cases.map(x=><article className="admin-row" key={x.id}><div><strong>{x.category.replace('_',' ')} · {x.severity}</strong><small>{x.description}</small></div><div className="admin-actions"><Action label="Triage" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'triage'})}/><Action label="Investigate" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'investigating'})}/><Action label="Resolve" action={()=>void act(x.id,{action:'safeguarding_case',case_id:x.id,status:'resolved',notes:'Resolved by authorised safeguarding reviewer.'})}/></div></article>)}
    </section>
   </>}
+  <Suspense fallback={null}><RegionAccess onNotice={onNotice}/></Suspense>
  </section>
 }
 function UsersIcon(){return <ShieldCheck size={22}/>}

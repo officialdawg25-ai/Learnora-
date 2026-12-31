@@ -9,7 +9,7 @@ const UID = '11111111-1111-4111-8111-111111111111';
 const session = { access_token: 'x.' + Buffer.from(JSON.stringify({ sub: UID, exp: 4102444800, role: 'authenticated' })).toString('base64url') + '.y', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'r', user: { id: UID, email: 'learner@test.invalid', user_metadata: { display_name: 'Test Learner', onboarding: { version: 1, completed_at: '2026-01-01T00:00:00Z' } }, app_metadata: {}, aud: 'authenticated', created_at: '2026-01-01T00:00:00Z' } };
 const fit = (pts) => pts.reduce((a, p) => a + p.x * p.y, 0) / pts.reduce((a, p) => a + p.x * p.x, 0);
 
-async function open(b, phone, nav = 'PhysicsLab', extra = {}) {
+async function open(b, phone, nav = 'PhysicsLab', extra = {}, mock = {}) {
   const ctx = await b.newContext({ ...(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } }), ...extra });
   const p = await ctx.newPage(); const errors = [];
   // E2E_SLOW_FRAMES=800 makes every animation frame take about that many milliseconds, to reproduce
@@ -21,8 +21,9 @@ async function open(b, phone, nav = 'PhysicsLab', extra = {}) {
   await p.route('**/*.supabase.co/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const j = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    if (mock.reply) { const m = await mock.reply(path, route.request(), j); if (m === 'abort') return route.abort('internetdisconnected'); if (m !== undefined) return j(m); }
     if (path.includes('/auth/v1/user')) return j(session.user);
-    if (path.endsWith('/user_roles')) return j([{ role: 'learner', status: 'active' }]);
+    if (path.endsWith('/user_roles')) return j([{ role: mock.role ?? 'learner', status: 'active' }]);
     if (path.endsWith('/rpc/my_entitlements')) return j({ plans: ['learner_free'], features: {} });
     return j(route.request().headers()['accept']?.includes('vnd.pgrst.object') ? null : []);
   });

@@ -65,7 +65,10 @@ export abstract class WiredScene extends PhysicsRoomScene {
 
   // --- A lead with one end plugged in ---
   hold(id: Socket | null) { this.from = id; this.loose(null); this.rings(); this.refreshSelection(); if (id) { const m = this.mouth(id); if (this.walker.near(m.at)) this.hands?.reach(m.at, 'pinch', 700); } this.wake(900); }
-  private rings() { for (const m of this.mouths) { const ok = !!this.from && this.canMove && (m.id === this.from || !plugProblem(this.leads, this.mouths.map((q) => q.id), this.from, m.id)); m.ring.visible = ok; if (ok) (m.ring.material as THREE.MeshBasicMaterial).color.set(m.id === this.from ? 0xffb020 : 0x18c29c); } this.wake(); }
+  /** Rings the two sockets the next lead joins (the tutor's "show me where"). */
+  point(pair: [Socket, Socket] | null) { this.shown = pair; this.rings(); this.wake(900); }
+  private shown: [Socket, Socket] | null = null;
+  private rings() { for (const m of this.mouths) { const told = !!this.shown?.includes(m.id), ok = told || !!this.from && this.canMove && (m.id === this.from || !plugProblem(this.leads, this.mouths.map((q) => q.id), this.from, m.id)); m.ring.visible = ok; if (ok) (m.ring.material as THREE.MeshBasicMaterial).color.set(told || m.id === this.from ? 0xffb020 : 0x18c29c); } this.wake(); }
   /** The free end lies in front of the socket until the pointer takes it somewhere. */
   private loose(p: THREE.Vector3 | null) {
     for (const c of [...this.inHand.children]) disposeTree(c); if (!this.from) return; const e = this.end(this.from, this.leads.reduce((n, l) => n + Number(l.a === this.from) + Number(l.b === this.from), 0)), pvc = plastic(HEX[leadColour({ a: this.from, b: this.from })], 0.42);

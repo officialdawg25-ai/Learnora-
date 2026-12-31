@@ -1,6 +1,7 @@
-// Every PhysicsLab experiment analysed with a straight-line graph, in catalogue order.
+// Every practical that runs in the shared laboratory, in catalogue order.
 
 import type { AnyLinearExperiment } from './experiment';
+import { PENDULUM } from './pendulumlab';
 import { HOOKE } from './hooke';
 import { OHM } from './ohm';
 import { LENS } from './lens';
@@ -24,5 +25,5 @@ import { CHEMISTRY } from '../practicals/chemistry';
 import { APPLIED } from '../practicals/applied';
 import { JUNIOR } from '../practicals/junior';
 
-export const LINEAR_LIST: AnyLinearExperiment[] = [HOOKE, OHM, LENS, NEWTON, FRICTION, MOMENTUM, ENERGY, POWER, REFRACTION, NETWORKS_EXP, PROJECTILE, VERTICAL, FIRSTLAW, THIRDLAW, COLLISION, DOPPLER, LAMP, CELLS, SCOPE, ...CHEMISTRY, ...APPLIED, ...JUNIOR];
+export const LINEAR_LIST: AnyLinearExperiment[] = [PENDULUM, HOOKE, OHM, LENS, NEWTON, FRICTION, MOMENTUM, ENERGY, POWER, REFRACTION, NETWORKS_EXP, PROJECTILE, VERTICAL, FIRSTLAW, THIRDLAW, COLLISION, DOPPLER, LAMP, CELLS, SCOPE, ...CHEMISTRY, ...APPLIED, ...JUNIOR];
 export const LINEAR: Record<string, AnyLinearExperiment> = Object.fromEntries(LINEAR_LIST.map((e) => [e.id, e]));

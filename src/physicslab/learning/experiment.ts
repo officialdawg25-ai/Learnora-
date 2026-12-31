@@ -23,6 +23,7 @@ export interface LWiring<S> {
   leads(s: S): Lead[];
   /** The bench as parts, with the switch closed: what the diagram draws. */ parts(s: S): Part[];
   faults(s: S): Fault[];
+  /** One correct set of leads, for the tutor's "show me where". */ target?(s: S): [Socket, Socket][] | null;
   /** Whether leads may be moved now. */ off(s: S): boolean;
   /** Whether current is flowing. */ live(s: S): boolean;
 }

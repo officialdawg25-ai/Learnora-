@@ -50,7 +50,7 @@ export function createNetworksLab(seed: number): NWState {
 
 export const NW_SOCKETS: Socket[] = ['supply.+', 'supply.-', 'ammeter.+', 'ammeter.-', 'R1.a', 'R1.b', 'R2.a', 'R2.b', 'R3.a', 'R3.b', 'voltmeter.+', 'voltmeter.-'];
 /** The circuit older attempts chose by name, as leads: the network, the ammeter on its − side, the voltmeter across it. */
-function presetLeads(set: number[], mode: Mode): Lead[] {
+export function presetLeads(set: number[], mode: Mode): Lead[] {
   if (!set.length) return []; const l: [Socket, Socket][] = [], a = (i: number) => `R${i + 1}.a`, b = (i: number) => `R${i + 1}.b`, first = set[0], last = set[set.length - 1];
   for (let k = 1; k < set.length; k++) if (mode === 'series') l.push([b(set[k - 1]), a(set[k])]); else l.push([a(set[k - 1]), a(set[k])], [b(set[k - 1]), b(set[k])]);
   return leadsOf([['supply.+', a(first)], ...l, [b(last), 'ammeter.+'], ['ammeter.-', 'supply.-'], ['voltmeter.+', a(first)], ['voltmeter.-', b(last)]]);

@@ -22,6 +22,7 @@ const fmt = (v: number) => (Math.abs(v) >= 100 || Number.isInteger(v) ? String(M
 /** Tick labels keep every significant decimal of the tick (a tick at 1.25 is labelled 1.25, never 1.3). */
 const tickFmt = (v: number) => String(Number(v.toFixed(6)));
 
+const named = (a: { label: string; unit: string }) => (a.unit ? `${a.label} (${a.unit})` : a.label);
 export function DataGraph({ spec }: { spec: GraphSpec }) {
   const all = spec.series.flatMap((s) => s.points);
   const count = all.length;
@@ -38,8 +39,8 @@ export function DataGraph({ spec }: { spec: GraphSpec }) {
       {ya.ticks.map((t) => <g key={'y' + t}><line x1={L} x2={W - R} y1={sy(t)} y2={sy(t)} className="grid" /><text x={L - 6} y={sy(t)} className="tick" textAnchor="end" dominantBaseline="middle">{tickFmt(t)}</text></g>)}
       {xa.ticks.map((t) => <g key={'x' + t}><line y1={T} y2={H - B} x1={sx(t)} x2={sx(t)} className="grid" /><text x={sx(t)} y={H - B + 14} className="tick" textAnchor="middle">{tickFmt(t)}</text></g>)}
       <line x1={L} x2={W - R} y1={H - B} y2={H - B} className="axis" /><line x1={L} x2={L} y1={T} y2={H - B} className="axis" />
-      <text x={(L + W - R) / 2} y={H - 6} className="label" textAnchor="middle">{richSvg(`${spec.x.label} (${spec.x.unit})`)}</text>
-      <text transform={`translate(12 ${(T + H - B) / 2}) rotate(-90)`} className="label" textAnchor="middle">{richSvg(`${spec.y.label} (${spec.y.unit})`)}</text>
+      <text x={(L + W - R) / 2} y={H - 6} className="label" textAnchor="middle">{richSvg(named(spec.x))}</text>
+      <text transform={`translate(12 ${(T + H - B) / 2}) rotate(-90)`} className="label" textAnchor="middle">{richSvg(named(spec.y))}</text>
       {spec.series.map((s, i) => <g key={s.name} style={{ color: COLOURS[i % COLOURS.length] }}>
         {s.points.length > 1 && !spec.scatter && <polyline points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} className="line" />}
         {s.points.map((p) => <circle key={p.key} cx={sx(p.x)} cy={sy(p.y)} r={3.2} className={p.corrected ? 'pt corrected' : 'pt'}><title>{`${fmt(p.x)} ${spec.x.unit}: ${p.y} ${spec.y.unit}${p.corrected ? ' (corrected)' : ''}`}</title></circle>)}

@@ -3,16 +3,19 @@
 // definition (see learning/experiment.ts); the layout and behaviour match the pendulum's screens.
 
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, HelpCircle, Hand, Lightbulb, RotateCcw } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, GraduationCap, HelpCircle, Hand, Lightbulb, RotateCcw } from 'lucide-react';
 import type { LMeasurement } from '../engine/common';
 import { latestOf } from '../engine/common';
 import { replayWith, type AnyLinearExperiment, type LAct, type PhysicsSceneLike, type QuickRecord } from '../learning/experiment';
-import { savePAttempt, type PAttempt } from '../learning/store';
-import { CHALLENGE_RULES, challengeOutcome } from '../learning/challenge';
-import { socketName, type Socket } from '../engine/circuit';
+import { savePAttempt, type PAttempt, type Sent } from '../learning/store';
+import { ASSESS_RULES, CHALLENGE_RULES, challengeOutcome } from '../learning/challenge';
+import { nextLead, socketName, type Socket } from '../engine/circuit';
 import { CircuitView, SocketBoard } from './CircuitPanel';
 import { FreeBodies, MotionView, PredictForm } from './MotionPanel';
 import { rich } from './rich';
+import { definitionOf } from '../learning/definitions';
+import { patternOf } from '../learning/investigate';
+import { coach, scienceSheet, seriesPoints } from '../learning/tutor';
 import { MotionClock } from './motionClock';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { SimplifiedNotice } from '../../science/notices';
@@ -20,16 +23,18 @@ import { effectiveQuality } from '../../science/quality';
 import { isInteractiveStage, type InteractiveStage } from '../../science/stage/Stage';
 import { emptyHud, StageHud, stageKeys, type HudState } from '../../science/stage/StageHud';
 
-const LevelsPanel = lazy(() => import('./LevelsPanel'));
+const LevelsPanel = lazy(() => import('./LevelsPanel')), SciencePanel = lazy(() => import('../../science/SciencePanel')), PlanView = lazy(() => import('./PlanForm').then((m) => ({ default: m.PlanView }))), Evaluate = lazy(() => import('./PlanForm').then((m) => ({ default: m.Evaluate }))), FullNotebook = lazy(() => import('../../science/FullNotebook'));
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 type Props = { exp: AnyLinearExperiment; userId: string; attempt: PAttempt<unknown> };
 
-export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { onExit: () => void; onReport: (a: PAttempt<unknown>) => void }) {
+/** What a practical set by a teacher adds to the bench: asking for help, and saying how far the learner is. */
+export interface SchoolLink { help: boolean; ask: (on: boolean) => void; progress: (p: { steps: number; readings: number; hints: number }) => void }
+export function LinearLab({ exp, userId, attempt, tries, school, demo, onExit, onReport }: Props & { school?: SchoolLink; /** Shown to a whole class: larger, and nothing is kept. */ demo?: boolean; /** Which attempt at this practical this is. */ tries?: number; onExit: () => void; onReport: (a: PAttempt<unknown>) => void }) {
   const [state, setState] = useState(() => replayWith(exp, attempt.seed, attempt.actions));
   const stateRef = useRef(state); stateRef.current = state;
   const actionsRef = useRef<unknown[]>(attempt.actions);
-  const challenge = attempt.mode === 'challenge';
-  const [panel, setPanel] = useState<'actions' | 'guide' | 'notebook'>('actions');
+  const assess = attempt.mode === 'assess', challenge = attempt.mode === 'challenge' || assess, study = attempt.mode === 'investigate', alone = challenge || study, def = definitionOf(exp);
+  const [panel, setPanel] = useState<'actions' | 'guide' | 'notebook' | 'learn'>('actions');
   const [toasts, setToasts] = useState<Toast[]>([]); const toastId = useRef(0);
   const [amountFor, setAmountFor] = useState<LAct<unknown> | null>(null); const [amount, setAmount] = useState(0);
   const [quick, setQuick] = useState<QuickRecord | null>(null);
@@ -77,8 +82,8 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
 
   const persist = useCallback((actions: unknown[], h = hints) => {
     const a: PAttempt<unknown> = { ...attempt, actions, hints: h, savedAt: new Date().toISOString() };
-    void savePAttempt(userId, a).then((ok) => setSaveFailed(!ok)); return a;
-  }, [attempt, userId, hints]);
+    if (!demo) void savePAttempt(userId, a).then((ok) => setSaveFailed(!ok)); return a;
+  }, [attempt, userId, hints, demo]);
 
   const stageRef = useRef<InteractiveStage | null>(null); const heldRef = useRef<(() => void) | null>(null);
   const flushHeld = () => { const f = heldRef.current; heldRef.current = null; f?.(); };
@@ -132,10 +137,17 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   });
   const stepDone = exp.steps.map((s) => s.done(state)); const current = stepDone.indexOf(false);
+  const far = { steps: stepDone.filter(Boolean).length, readings: (state.measurements as unknown[]).length, hints: Object.values(hints).reduce((n, v) => n + v, 0) }, farKey = Object.values(far).join();
+  const tell = useRef(school?.progress); tell.current = school?.progress; useEffect(() => { tell.current?.(far); }, [farKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const restart = () => { if (!window.confirm('Start this experiment again? Your current attempt will be cleared.')) return; const first = [...(exp.opening ?? [])]; actionsRef.current = first; const s = replayWith(exp, attempt.seed, first); hold(null); stateRef.current = s; setState(s); setQuick(null); persist(first); };
   const st = exp.status(state);
+  // The tutor can show where the next lead goes: worked out from the leads on the bench and one correct circuit.
+  const aim = exp.wiring?.target?.(state), lead = !alone && aim && exp.wiring!.off(state) ? nextLead(aim, exp.wiring!.leads(state)) : null, leadKey = lead ? `${lead.do}${lead.a}${lead.b}` : '';
+  const [pointed, setPointed] = useState(''); const pointer = () => sceneRef.current as { point?: (p: [Socket, Socket] | null) => void } | null;
+  useEffect(() => { if (pointed && pointed !== leadKey) { setPointed(''); pointer()?.point?.(null); } }, [pointed, leadKey]);
+  const where = lead ? { text: pointed === leadKey ? `${lead.do === 'plug' ? 'Join' : 'Take out the lead between'} ${socketName(lead.a)} and ${socketName(lead.b)}. Both sockets are ringed on the bench.` : lead.do === 'plug' ? 'The tutor can ring the next two sockets to join.' : 'One lead joins two points that should stay apart.', show: () => { setPointed(leadKey); pointer()?.point?.([lead.a, lead.b]); } } : null;
 
-  return <div className="cl-lab pl-lab">
+  return <div className={`cl-lab pl-lab${demo ? ' pl-demo' : ''}`}>
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open; the next step will try again.</p>}
     <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${exp.title}: 3D laboratory. W, A, S and D walk about the room and 0 goes back to the bench. Arrow keys look around, plus and minus zoom, square brackets move between apparatus, Enter looks closely, Escape clears the selection.` : undefined}
       onKeyDown={stage ? (e) => { if (e.target === e.currentTarget) stageKeys(stage, e, hud.selected?.id ?? null); } : undefined}>
@@ -150,11 +162,12 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     <aside className="cl-panel" aria-label="Laboratory controls">
       <div className="cl-tabs" role="tablist">
         <button role="tab" aria-selected={panel === 'actions'} className={panel === 'actions' ? 'active' : ''} onClick={() => setPanel('actions')}><Hand size={14} /> Actions</button>
-        <button role="tab" aria-selected={panel === 'guide'} className={panel === 'guide' ? 'active' : ''} onClick={() => setPanel('guide')}><Lightbulb size={14} /> {challenge ? 'Challenge' : 'Guide'}</button>
+        <button role="tab" aria-selected={panel === 'guide'} className={panel === 'guide' ? 'active' : ''} onClick={() => setPanel('guide')}><Lightbulb size={14} /> {assess ? 'Rules' : challenge ? 'Challenge' : study ? 'Plan' : 'Guide'}</button>
         <button role="tab" aria-selected={panel === 'notebook'} className={panel === 'notebook' ? 'active' : ''} onClick={() => setPanel('notebook')}><BookOpen size={14} /> Notebook</button>
+        {!challenge && def && <button role="tab" aria-selected={panel === 'learn'} className={panel === 'learn' ? 'active' : ''} onClick={() => setPanel('learn')}><GraduationCap size={14} /> Tutor</button>}
       </div>
       {panel === 'actions' && <div className="cl-panel-body">
-        {quick && !challenge && <div className="cl-quick" role="region" aria-label="Record this reading">
+        {quick && !alone && <div className="cl-quick" role="region" aria-label="Record this reading">
           <p><b>{quick.summary}</b></p>
           <div className="cl-actions-row"><button className="button button-dark small" onClick={() => { dispatch(quick.records.map((r) => exp.recordAction(r.key, r.value))); toast('Recorded in your notebook.', 'ok'); }}>{quick.label}</button><button className="text-button" onClick={() => setQuick(null)}>Not now</button></div>
         </div>}
@@ -166,18 +179,22 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
         {exp.wiring && <SocketBoard wiring={exp.wiring} state={state} held={held} onSocket={tapSocket} onUnplug={(id) => { hold(null); dispatch([{ type: 'unplug', id }]); }} onClear={() => { hold(null); dispatch([{ type: 'clear-leads' }]); }} />}
         {levels && !challenge && <Suspense fallback={null}><LevelsPanel view={levels} /></Suspense>}
         {exp.bodies && !challenge && <FreeBodies bodies={exp.bodies(state)} />}
-        <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button><button style={{ marginLeft: 'auto' }} className="button button-dark small" onClick={() => onReport(persist(actionsRef.current))}>Write up results</button></div>
+        {school && <button className={`text-button pl-help${school.help ? ' on' : ''}`} aria-pressed={school.help} onClick={() => school.ask(!school.help)}><Hand size={14} /> {school.help ? 'Your teacher can see that you need help. Tap to lower your hand.' : 'Ask my teacher for help'}</button>}
+        <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button>{!demo && <button style={{ marginLeft: 'auto' }} className="button button-dark small" onClick={() => onReport(persist(actionsRef.current))}>Write up results</button>}</div>
       </div>}
       {panel === 'guide' && challenge && <div className="cl-panel-body">
-        <h3 className="pl-sub">Challenge rules</h3><ul className="pl-rules">{CHALLENGE_RULES.map((r) => <li key={r}>{r}</li>)}</ul>
+        <h3 className="pl-sub">{assess ? 'Assessment rules' : 'Challenge rules'}</h3><ul className="pl-rules">{(assess ? ASSESS_RULES : CHALLENGE_RULES).map((r) => <li key={r}>{r}</li>)}</ul>
         <p className="tiny">Aim: {exp.aim}</p>
       </div>}
-      {panel === 'guide' && !challenge && <div className="cl-panel-body">
+      {panel === 'guide' && study && attempt.plan && <div className="cl-panel-body"><h3 className="pl-sub">My plan</h3><Suspense fallback={null}><PlanView plan={attempt.plan} /></Suspense></div>}
+      {panel === 'guide' && !alone && <div className="cl-panel-body">
         <ol className="cl-steps">{exp.steps.map((s, i) => { const lvl = hints[s.id] ?? 0; return <li key={s.id} className={stepDone[i] ? 'done' : i === current ? 'current' : ''}>
           <span className="cl-step-mark">{stepDone[i] ? <Check size={13} /> : i + 1}</span>
           <div><strong>{s.title}</strong>{i === current && <>{s.hints.slice(0, lvl).map((h, k) => <p key={k} className="cl-hint"><Lightbulb size={12} /> {h}</p>)}
             {lvl < 4 && <button className="text-button" onClick={() => { const h = { ...hints, [s.id]: lvl + 1 }; setHints(h); persist(actionsRef.current, h); }}><HelpCircle size={13} /> {lvl === 0 ? 'I need a hint' : lvl === 3 ? 'Show me exactly what to do' : 'More help'}</button>}</>}</div></li>; })}</ol>
       </div>}
+      {panel === 'learn' && def && <Suspense fallback={<p className="tiny cl-panel-body" role="status">Opening the tutor…</p>}><SciencePanel id={exp.id} def={def} level={exp.level} cards={coach({ exp, id: exp.id, def, state, value: attempt.g, hintsUsed: Object.values(hints).reduce((n, v) => n + v, 0), quiet: study, tries })} where={where}
+        sheet={demo ? null : () => scienceSheet({ id: exp.id, title: exp.title, aim: exp.aim, level: exp.level ?? 'Grades 10–12', def, exp, state, value: attempt.g, submitted: false })} /></Suspense>}
       {panel === 'notebook' && <Notebook exp={exp} state={state} onRecord={(key, value, corrects) => dispatch([exp.recordAction(key, value, corrects)])} />}
     </aside>
     {amountFor?.amount && <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={amountFor.label}>
@@ -215,7 +232,7 @@ function Notebook({ exp, state, onRecord }: { exp: AnyLinearExperiment; state: a
   </div>;
 }
 
-export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & { onBack: () => void; onDone: () => void }) {
+export function LinearReport({ exp, userId, attempt, handIn, onBack, onDone }: Props & { /** For work set by a teacher: sends it. A sentence says why it must wait. */ handIn?: (a: PAttempt<unknown>) => Promise<Sent | string>; onBack: () => void; onDone: () => void }) {
   const state = useMemo(() => replayWith(exp, attempt.seed, attempt.actions), [exp, attempt]);
   const [value, setValue] = useState(attempt.g === null ? '' : String(attempt.g));
   const [conclusion, setConclusion] = useState(attempt.conclusion);
@@ -225,9 +242,13 @@ export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & {
   const check = exp.check(state, learner); const rubric = exp.rubric(state, learner);
   const rec = latestOf(state);
   const rows = Array.from({ length: exp.rows }, (_, i) => i + 1).filter((row) => exp.columns.every((c) => rec.has(`${c.key}-${row}`)));
-  const submit = async () => { const a: PAttempt<unknown> = { ...attempt, g: learner, conclusion, savedAt: new Date().toISOString(), submittedAt: new Date().toISOString() }; const ok = await savePAttempt(userId, a); setSaveError(!ok); setSubmitted(ok); };
+  const [plan, setPlan] = useState(attempt.plan); const def = definitionOf(exp), study = attempt.mode === 'investigate' && plan && def;
+  const done: PAttempt<unknown> = { ...attempt, g: learner, conclusion, ...(plan ? { plan } : {}), ...(submitted ? { submittedAt: attempt.submittedAt ?? new Date().toISOString() } : {}) };
+  const [sent, setSent] = useState<Sent | undefined>(attempt.sent), [sending, setSending] = useState(false), [wait, setWait] = useState(''), hidden = attempt.mode === 'assess' && !sent;
+  const send = async (a: PAttempt<unknown>) => { if (!handIn) return; setSending(true); const r = await handIn(a); setSending(false); if (typeof r === 'string') setWait(r); else { setWait(''); setSent(r); } };
+  const submit = async () => { if (handIn && !window.confirm(attempt.mode === 'assess' ? 'Hand in your assessment? You can hand in once.' : 'Hand in this work to your teacher?')) return; const a: PAttempt<unknown> = { ...done, savedAt: new Date().toISOString(), submittedAt: new Date().toISOString() }; const ok = await savePAttempt(userId, a); setSaveError(!ok); setSubmitted(ok); if (ok) await send(a); };
   return <section className="cl-page cl-report pl-page">
-    <button className="text-button" onClick={onBack}><ArrowLeft size={14} /> Back to the laboratory</button>
+    {!(handIn && submitted) && <button className="text-button" onClick={onBack}><ArrowLeft size={14} /> Back to the laboratory</button>}
     <h1 className="cl-title">Report: {exp.title}</h1>
     <DataGraph spec={exp.graph(state)} />
     <h2>Results</h2>
@@ -235,16 +256,20 @@ export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & {
       <tbody>{rows.map((row) => <tr key={row}><td>{exp.rowLabel?.(row) ?? row}</td>{exp.columns.map((c) => <td key={c.key}>{rec.get(`${c.key}-${row}`)!.value}</td>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
     <h2>Calculation</h2>
     <label className="cl-field">{exp.result.label} ({exp.result.unit})<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} disabled={submitted} /></label>
-    {check.ok === true && <p className="ok">Correct from your data.</p>}{check.ok === false && <p className="warn">Not what your data gives. {exp.checkHint ?? 'Check the gradient of your best-fit line through the origin.'}</p>}
+    {!hidden && <>{check.ok === true && <p className="ok">Correct from your data.</p>}{check.ok === false && <p className="warn">Not what your data gives. {exp.checkHint ?? 'Check the gradient of your best-fit line through the origin.'}</p>}
     {(check.ok !== null || check.expected === null) && <p className="tiny">{rich(check.working)}</p>}
     <h2>Technique (checked automatically from your attempt)</h2>
-    <ul className="pl-rubric">{rubric.map((r) => <li key={r.id}><b>{r.awarded}/{r.marks}</b> {r.description}<span className="tiny"> · {rich(r.evidence)}</span></li>)}</ul>
+    <ul className="pl-rubric">{rubric.map((r) => <li key={r.id}><b>{r.awarded}/{r.marks}</b> {r.description}<span className="tiny"> · {rich(r.evidence)}</span></li>)}</ul></>}{hidden && <p className="tiny">Your marks appear here after your work has been handed in and checked.</p>}
     <h2>Conclusion and sources of error</h2>
     <textarea className="cl-conclusion" value={conclusion} disabled={submitted} onChange={(e) => setConclusion(e.target.value)} aria-label="Conclusion and sources of error" />
+    {study && <Suspense fallback={null}><Evaluate plan={plan} onChange={setPlan} locked={submitted} def={def} pattern={seriesPoints(exp, state).map(patternOf).find((q) => !!q) ?? null} /></Suspense>}
     {saveError && <p className="cl-draft" role="alert">This device could not save your report (storage may be full). Keep this page open and try again.</p>}
     {attempt.mode === 'challenge' && submitted && <ChallengeResult exp={exp} attempt={{ ...attempt, g: learner }} />}
-    {submitted ? <p className="cl-sync verified">Saved on this device. Reports here are practice: they are not yet sent to a teacher or verified by the server.</p>
-      : <div className="cl-actions-row"><button className="button button-dark" onClick={() => void submit()}>Save report</button></div>}
+    {handIn && submitted ? <div role="status">{sent ? <p className={`cl-sync ${sent.status}`}>{sent.status === 'verified' ? `Handed in and checked by the server: ${sent.awarded} of ${sent.max} technique marks. Your teacher can see this notebook.` : `Handed in, but the server could not check it: ${sent.reason} Your teacher can still see it.`}</p>
+        : <><p className="cl-draft">{sending ? 'Handing in…' : wait || 'Saved on this device. Not handed in yet.'}</p>{!sending && <button className="button button-dark" onClick={() => void send({ ...done, submittedAt: done.submittedAt ?? new Date().toISOString() })}>Hand in now</button>}</>}</div>
+      : submitted ? <p className="cl-sync verified">Saved on this device. Reports here are practice: they are not yet sent to a teacher or verified by the server.</p>
+      : <div className="cl-actions-row"><button className="button button-dark" onClick={() => void submit()}>{handIn ? 'Hand in to my teacher' : 'Save report'}</button></div>}
+    {submitted && !hidden && <Suspense fallback={<p className="tiny" role="status">Opening your notebook…</p>}><FullNotebook attempt={done} /></Suspense>}
     {submitted && <button className="button" onClick={onDone}>Back to the practicals</button>}
   </section>;
 }

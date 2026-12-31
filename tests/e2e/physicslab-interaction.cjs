@@ -7,14 +7,17 @@ const LABS = [['PL-01', /simple pendulum/], ['PL-02', /Hooke’s law/], ['PL-03'
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const only = process.env.E2E_ONLY?.split(',');
   for (const phone of [false, true]) {
     for (const [id, card] of phone ? LABS.filter(([i]) => ['PL-01', 'PL-07'].includes(i)) : LABS) {
-      const tag = `${phone ? 'phone' : 'desktop'} ${id}`;
+      if (only && !only.includes(id)) continue; const tag = `${phone ? 'phone' : 'desktop'} ${id}`;
       // PL-01 keeps the gliding camera; the others use reduced motion (the camera jumps), which is far quicker in software WebGL.
       const h = await open(b, phone, 'PhysicsLab', id === 'PL-01' ? {} : { reducedMotion: 'reduce' }); await h.p.evaluate(() => { window.__LEARNORA_E2E__ = true; });
       await enter(h, card);
       const view = h.p.locator('.cl-viewport');
       if (!(await view.locator('canvas').count())) { expect(`${tag}: 3D view or honest fallback`, (await h.p.locator('.cl-fallback').count()) > 0); await h.ctx.close(); continue; }
+      // Seen looking steeply down, the floor was once drawn over the whole bench: the bench top must show as wood.
+      if (id === 'PL-10') { const shot = await h.p.screenshot({ clip: { x: 60, y: 300, width: 30, height: 30 } }); const rb = await h.p.evaluate(async (u) => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 30; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 30, 30); const d = g.getImageData(0, 0, 30, 30).data; let v = 0; for (let k = 0; k < d.length; k += 4) v += d[k] - d[k + 2]; return v / 900; }, 'data:image/png;base64,' + shot.toString('base64')); expect(`${tag}: the bench is in the picture`, rb > 30); }
       await h.p.getByRole('button', { name: 'Apparatus list' }).click();
       const items = h.p.locator('.stage-list li button'); const n = await items.count();
       expect(`${tag}: apparatus list offers at least two pieces`, n >= 2);

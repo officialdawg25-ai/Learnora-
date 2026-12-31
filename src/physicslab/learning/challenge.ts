@@ -21,3 +21,10 @@ export const CHALLENGE_RULES = [
   'No one-tap record: type each reading into the notebook yourself.',
   'Met only if your result is correct from your own data and every technique check is fully met.',
 ] as const;
+
+export const ASSESS_RULES = [
+  'No Guide, no hints and no tutor.',
+  'You type each reading into the notebook yourself.',
+  'You see your marks after you hand in. You can hand in once.',
+  'Your values are your own: they are not the same as your neighbour’s.',
+] as const;

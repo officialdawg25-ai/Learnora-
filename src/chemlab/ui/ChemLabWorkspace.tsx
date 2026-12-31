@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, ChevronRight, Hand, HelpCircle, Lightbulb, RotateCcw, ShieldAlert, X } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, ChevronRight, GraduationCap, Hand, HelpCircle, Lightbulb, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import { PACK } from '../content/pack';
 import { EXPERIMENTS, REVIEW_STATUS } from '../content/catalogue';
 import { ENGINE_VERSION, buretteLevel, createLab, idealResults, replay, stepLab, vesselView } from '../engine/lab';
 import type { EngineEvent, HazardEvent, LabAction, LabState, Measurement } from '../engine/types';
 import { CALC_FIELDS, PROCEDURES, autoRubric, checkCalculations, titresFromRecords, type CalcCheck } from '../learning/guide';
+import { DefinitionView } from '../../science/DefinitionView';
+import { definitionOf } from '../../physicslab/learning/definitions';
+import { chemCoach } from '../learning/coach';
 import { QUESTION_LIMIT, askExplain, factSheet, type ExplainOutcome } from '../learning/explain';
 import { clearAttempt, loadAttempt, newSeed, saveAttempt, type SavedAttempt } from '../learning/store';
 import { startRemote, submitForVerification } from '../learning/sync';
@@ -23,7 +26,10 @@ import { chemReport } from '../../science/chemReports';
 import { RealWorldNotice, SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
 import './chemlab.css';
+import '../../physicslab/ui/physicslab.css';
+import '../../science/science.css';
 
+const SciencePanel = lazy(() => import('../../science/SciencePanel')), FullNotebook = lazy(() => import('../../science/FullNotebook'));
 type Phase = 'choose' | 'brief' | 'lab' | 'report';
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 
@@ -125,6 +131,7 @@ function Brief({ expId, saved, assignment, error, onBack, onStart }: { expId: st
         <p className="tiny">Curriculum: {e.curriculum.note}</p>
       </div>
     </div>
+    {definitionOf({ id: expId }) && <details className="sd-box"><summary>The science of this practical: variables, limits and errors</summary><DefinitionView def={definitionOf({ id: expId })!} /></details>}
     <RealWorldNotice />
     {assignment && <p className="cl-draft">Set by your teacher for {assignment.class_name}. {assignment.assessed ? 'This is an assessed practical: the unknown values are issued by the server and your attempt is verified when you submit.' : ''} {assignment.hint_policy === 'none' ? 'Hints are switched off.' : assignment.hint_policy === 'limited' ? 'Only the first hint levels are available.' : ''} You need to be online to start.</p>}
     {error && <p className="cl-draft" role="alert">{error}</p>}
@@ -154,7 +161,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
   const [amount, setAmount] = useState(0);
   const [closeUp, setCloseUp] = useState<string | null>(null);
   const [inspecting, setInspecting] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'actions' | 'notebook' | 'guide'>('actions');
+  const [panel, setPanel] = useState<'actions' | 'notebook' | 'guide' | 'learn'>('actions'); const def = attempt.assignmentId ? null : definitionOf({ id: attempt.experimentId });
   const [hintLevel, setHintLevelState] = useState<Record<string, number>>(() => attempt.hints ?? {});
   const hintsRef = useRef(hintLevel);
   const setHintLevel = (f: (m: Record<string, number>) => Record<string, number>) => { const next = f(hintsRef.current); hintsRef.current = next; setHintLevelState(next); persist(actionsRef.current); };
@@ -302,6 +309,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
         <button role="tab" aria-selected={panel === 'actions'} className={panel === 'actions' ? 'active' : ''} onClick={() => setPanel('actions')}><Hand size={14} /> Actions</button>
         {steps.length > 0 && <button role="tab" aria-selected={panel === 'guide'} className={panel === 'guide' ? 'active' : ''} onClick={() => setPanel('guide')}><Lightbulb size={14} /> Guide</button>}
         <button role="tab" aria-selected={panel === 'notebook'} className={panel === 'notebook' ? 'active' : ''} onClick={() => setPanel('notebook')}><BookOpen size={14} /> Notebook</button>
+        {def && <button role="tab" aria-selected={panel === 'learn'} className={panel === 'learn' ? 'active' : ''} onClick={() => setPanel('learn')}><GraduationCap size={14} /> Tutor</button>}
       </div>
 
       {panel === 'actions' && <div className="cl-panel-body">
@@ -336,6 +344,7 @@ function LabView({ userId, attempt, onExit, onReport }: { userId: string; attemp
         <p className="tiny">Hints are recorded with your attempt so your educator can see where you needed help.</p>
       </div>}
 
+      {panel === 'learn' && def && <Suspense fallback={<p className="tiny cl-panel-body" role="status">Opening the tutor…</p>}><SciencePanel id={attempt.experimentId} def={def} cards={chemCoach(attempt.experimentId, state)} sheet={() => factSheet(state, [], false)} /></Suspense>}
       {panel === 'notebook' && <Notebook state={state} expId={attempt.experimentId} onRecord={(key, value, corrects) => dispatch({ type: 'record', key, value, corrects })} onObserve={(text) => dispatch({ type: 'observe', text })} />}
     </aside>
 
@@ -475,6 +484,7 @@ function Report({ userId, attempt, onBack, onDone, onChange }: { userId: string;
         <table className="cl-table"><tbody>{Object.entries(ideal.values).map(([k, v]) => <tr key={k}><td>{k}</td><td>{Number(v.toPrecision(5))}</td></tr>)}</tbody></table>
         {ideal.notes.map((n) => <p key={n} className="tiny">{n}</p>)}
         {Object.keys(state.hidden).length > 0 && <p className="tiny">The hidden values were set randomly for this attempt within a realistic range, so they cannot be copied from another learner.</p>}
+        <Suspense fallback={<p className="tiny" role="status">Opening your notebook…</p>}><FullNotebook attempt={attempt} /></Suspense>
         <ExplainBox state={state} checks={checks} />
         <div className="cl-actions-row"><button className="button button-dark" onClick={onDone}>Finish</button></div>
       </>}
