@@ -4,11 +4,11 @@
 // experiment's own actions; it holds no science of its own.
 
 import { useEffect, useRef, useState } from 'react';
-import { Archive, Crosshair, Eye, List, Minus, Pause, Play, Plus, RotateCcw, Undo2, X } from 'lucide-react';
+import { Archive, ArrowLeft, Crosshair, Eye, List, Minus, Pause, Play, Plus, RotateCcw, Undo2, X } from 'lucide-react';
 import type { InteractiveStage, RunPhase, StageObjectInfo } from './Stage';
 import './stage.css';
 
-export interface HudState { selected: StageObjectInfo | null; hover: { name: string; hint: string; x: number; y: number } | null; run: RunPhase }
+export interface HudState { selected: StageObjectInfo | null; hover: { name: string; hint: string; x: number; y: number } | null; run: RunPhase; walking?: boolean }
 export const emptyHud: HudState = { selected: null, hover: null, run: 'idle' };
 
 export function StageHud({ stage, hud, onAct, busyReason }: { stage: InteractiveStage; hud: HudState; onAct: (actionId: string) => void; busyReason?: string }) {
@@ -31,6 +31,8 @@ export function StageHud({ stage, hud, onAct, busyReason }: { stage: Interactive
       {stage.showStore && <button onClick={() => { setListOpen(false); stage.showStore!(); }} title="Storage cupboard" aria-label="Storage cupboard"><Archive size={16} /></button>}
       <button onClick={() => setListOpen((o) => !o)} aria-expanded={listOpen} title="Apparatus" aria-label="Apparatus list"><List size={16} /></button>
     </div>
+
+    {stage.walk && <WalkPad stage={stage} walking={!!hud.walking} />}
 
     {listOpen && <nav className="stage-list" aria-label="Apparatus on the bench">
       <h3>Apparatus</h3>
@@ -66,10 +68,28 @@ export function StageHud({ stage, hud, onAct, busyReason }: { stage: Interactive
   </>;
 }
 
+/** The walking pad: push it the way to walk, let go to stop. With a keyboard, W A S D do the same. */
+function WalkPad({ stage, walking }: { stage: InteractiveStage; walking: boolean }) {
+  const [knob, setKnob] = useState({ x: 0, y: 0 }); const held = useRef<number | null>(null);
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * 0.72), y = (e.clientY - r.top - R) / (R * 0.72); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    setKnob({ x, y }); if (l < 0.15) stage.walk!(0, 0); else stage.walk!(x, -y);
+  };
+  const stop = () => { if (held.current === null) return; held.current = null; setKnob({ x: 0, y: 0 }); stage.walk!(0, 0); };
+  return <div className="stage-walk">
+    {walking && <button className="stage-back" onClick={() => stage.resetView()}><ArrowLeft size={14} /> Back to the bench</button>}
+    <div className="stage-pad" aria-hidden title="Walk: push the pad, or use W A S D" onPointerDown={(e) => { e.preventDefault(); held.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
+      onPointerMove={(e) => { if (held.current === e.pointerId) move(e); }} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+      <i /><i /><i /><i /><b style={{ transform: `translate(${knob.x * 26}px, ${knob.y * 26}px)` }}>Walk</b>
+    </div>
+  </div>;
+}
+
 /** Keyboard control of the stage, active while focus is inside the 3D view. */
 export function stageKeys(stage: InteractiveStage, e: React.KeyboardEvent, selectedId: string | null) {
   const list = stage.objectList(); const i = list.findIndex((o) => o.id === selectedId);
   const k = e.key; let used = true;
+  if (stage.walking && k.startsWith('Arrow')) { e.preventDefault(); return; } // the walker follows held keys itself
   if (k === 'ArrowLeft') stage.orbit(0.12, 0); else if (k === 'ArrowRight') stage.orbit(-0.12, 0);
   else if (k === 'ArrowUp') stage.orbit(0, 0.08); else if (k === 'ArrowDown') stage.orbit(0, -0.08);
   else if (k === '+' || k === '=') stage.zoom(0.85); else if (k === '-' || k === '_') stage.zoom(1.18);

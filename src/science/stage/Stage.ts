@@ -19,7 +19,8 @@ import { cloneLook } from './look';
 import { MaterialLibrary } from './materials';
 import { LabPicture } from './picture';
 import { CameraRig, type RigLimits, type View } from './rig';
-import { buildLabRoom, type LabRoom, type LabRoomOptions } from './room';
+import { buildLabRoom, physicsFloor, type LabRoom, type LabRoomOptions } from './room';
+import { overhangs, visibleBox, Walker } from './walker';
 import { fillStore, type Stored } from './stock';
 import { clearTextureCache } from './textures';
 
@@ -46,6 +47,8 @@ export interface StageUi {
   say(text: string): void;
   /** The instrument on the bench now shows the latest reading (the screen may then announce it). */
   revealed?(): void;
+  /** The learner has stepped away from the bench view to walk about, or is back at it. */
+  walk?(on: boolean): void;
 }
 /** What the lab screen needs from an interactive stage scene. */
 export interface InteractiveStage {
@@ -57,6 +60,8 @@ export interface InteractiveStage {
   storeList?(): { id: string; name: string }[]; showStore?(): void;
   resetView(): void; zoom(f: number): void; orbit(dAz: number, dEl: number): void;
   pause(): void; resume(): void; resetRun(): void;
+  /** Walks: x to the right, y forwards, each −1 to 1; (0, 0) stops. */
+  walk?(x: number, y: number): void; readonly walking?: boolean;
   /** True when a new reading is first shown on the bench instrument at the right moment of an animated
    *  run, so the screen should hold its own announcement of the reading until revealed() is called. */
   holdsReadings?(): boolean;
@@ -85,7 +90,7 @@ export abstract class Stage {
   protected profile: StageProfile;
   protected lib: MaterialLibrary;
   protected room: LabRoom; private roomGroup: THREE.Object3D;
-  protected rig: CameraRig;
+  protected rig: CameraRig; protected walker: Walker;
   protected ui: StageUi | null = null;
   readonly reducedMotion: boolean;
   private pickables: Pickable[] = [];
@@ -94,7 +99,7 @@ export abstract class Stage {
   private marker: THREE.Mesh;
   private raf = 0; private last = 0; private activeUntil = 0; private disposed = false;
   private ro: ResizeObserver | null = null; private picture: LabPicture; protected hands!: HandRig; private store: Stored[] = []; private stocked = false;
-  private ptr = new Map<number, { x: number; y: number }>(); private press: { x: number; y: number; t: number; pick: Pickable | null; dragging: boolean; orbiting: boolean } | null = null;
+  private ptr = new Map<number, { x: number; y: number }>(); private press: { x: number; y: number; t: number; pick: Pickable | null; dragging: boolean; orbiting: boolean; far?: boolean } | null = null;
   private pinch = 0; private raycaster = new THREE.Raycaster(); private portrait = false;
 
   constructor(protected host: HTMLElement, private onContextLost: () => void, private opts: StageOptions) {
@@ -111,6 +116,7 @@ export abstract class Stage {
     this.room = buildLabRoom(this.scene, this.lib, this.profile, opts);
     this.room.lights.key.color.set(0xe9f0ff); this.room.lights.key.shadow.radius = this.profile.softShadows ? 3 : 1.8; this.roomGroup = this.scene.getObjectByName('lab-room')!; this.picture.capture();
     this.rig = new CameraRig(this.camera, opts.view(false), opts.limits, this.reducedMotion);
+    this.walker = new Walker(this.camera, () => physicsFloor(this.room.bench, this.overhang()), this.reducedMotion, (on) => { this.ui?.walk?.(on); this.wake(); });
     this.marker = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color: 0x3d8bfd, transparent: true, opacity: 0.6, depthWrite: false }));
     this.marker.rotation.x = -Math.PI / 2; this.marker.visible = false; this.marker.renderOrder = 2; this.scene.add(this.marker);
   }
@@ -153,20 +159,27 @@ export abstract class Stage {
   }
   /** Refreshes the selected object's card after the engine state changes. */
   protected refreshSelection() { if (this.selected) this.ui?.select(this.selected.info()); this.placeMarker(); }
-  inspect(id: string) { const p = this.find(id); if (!p) return; this.select(id); const f = p.focus(); this.reach(this.store.some((i) => i.key === id)); this.rig.focus(f.target, f.dist, this.store.some((i) => i.key === id) ? { az: -Math.PI / 2, el: 0.12 } : undefined); this.wake(); }
+  inspect(id: string) { const p = this.find(id); if (!p) return; this.select(id); this.leave(true); const f = p.focus(); this.reach(this.store.some((i) => i.key === id)); this.rig.focus(f.target, f.dist, this.store.some((i) => i.key === id) ? { az: -Math.PI / 2, el: 0.12 } : undefined); this.wake(); }
   /** The camera may turn to the side wall only while the store is being looked at. */
   private reach(store: boolean) { this.rig.limits = store ? { ...this.opts.limits, minAz: -Math.PI / 2, minEl: 0.04 } : this.opts.limits; }
   storeList() { return this.store.filter((i) => !i.spare).map((i) => ({ id: i.key, name: i.name })); }
-  showStore() { const u = this.room.store; if (!u) return; this.select(null); this.reach(true); this.rig.focus(new THREE.Vector3(u.x, 1.08, this.portrait ? -0.55 : (u.bays[0].z0 + u.bays[u.bays.length - 1].z1) / 2), this.portrait ? 2.6 : 3.0, { az: -Math.PI / 2, el: 0.1 }); this.wake(900); }
+  showStore() { const u = this.room.store; if (!u) return; this.select(null); this.leave(true); this.reach(true); this.rig.focus(new THREE.Vector3(u.x, 1.08, this.portrait ? -0.55 : (u.bays[0].z0 + u.bays[u.bays.length - 1].z1) / 2), this.portrait ? 2.6 : 3.0, { az: -Math.PI / 2, el: 0.1 }); this.wake(900); }
   private find(id: string): Pickable | null {
     const p = this.pickables.find((x) => x.id === id); if (p) return p; const i = this.store.find((x) => x.key === id); if (!i) return null; const of = this.pickables.find((x) => x.id === i.id);
     return { id: i.key, root: i.object, focus: () => { const b = new THREE.Box3().setFromObject(i.object), s = b.getSize(new THREE.Vector3()); return { target: b.getCenter(new THREE.Vector3()), dist: Math.max(0.35, Math.max(s.x, s.y, s.z) * 1.9) }; },
       info: () => ({ id: i.key, name: i.name, category: 'Storage cupboard', purpose: of?.info().purpose ?? 'Kept in the same store. It is not needed for this practical.', summary: `Shelf: ${i.shelf}. A set is already out on the bench.`, actions: of ? [{ id: `stage:${of.id}`, label: 'Show it on the bench', primary: true }] : [] }) };
   }
-  resetView() { this.reach(false); this.rig.setHome(this.opts.view(this.portrait)); this.rig.reset(); this.wake(); }
-  zoom(f: number) { this.rig.zoom(f); this.wake(); }
-  look3d() { return { ...this.picture.look(), store: this.store.map((i) => ({ key: i.key, shelf: i.shelf })), resting: this.rig.atRest() }; }
-  orbit(dAz: number, dEl: number) { this.rig.orbit(dAz, dEl); this.wake(); }
+  // --- Walking about ---
+  get walking() { return this.walker.on; }
+  walk(x: number, y: number) { this.walker.push(x, y); this.wake(); }
+  /** What hangs over the end of the bench has to be walked round. */
+  private overhang() { return overhangs(this.pickables.filter((p) => p.root.visible).map((p) => visibleBox(p.root)), this.room.bench); }
+  private leave(keep: boolean) { if (this.walker.on) this.rig.jump = true; this.walker.end(keep); }
+  spot() { return { ...this.walker.at, yaw: this.walker.yaw, on: this.walker.on }; }
+  resetView() { this.leave(false); this.reach(false); this.rig.setHome(this.opts.view(this.portrait)); this.rig.reset(); this.wake(); }
+  zoom(f: number) { if (this.walker.on) this.walker.steps(-Math.log(f) * 1.4); else this.rig.zoom(f); this.wake(); }
+  look3d() { return { ...this.picture.look(), store: this.store.map((i) => ({ key: i.key, shelf: i.shelf })), resting: this.rig.atRest() && !this.walker.busy }; }
+  orbit(dAz: number, dEl: number) { if (this.walker.on) this.walker.look(dAz, -dEl); else this.rig.orbit(dAz, dEl); this.wake(); }
   pause() { /* subclasses with timed runs override */ }
   resume() { /* subclasses with timed runs override */ }
   resetRun() { /* subclasses with timed runs override */ }
@@ -213,20 +226,21 @@ export abstract class Stage {
       if (this.ptr.size === 2) { const [a, b] = [...this.ptr.values()]; this.pinch = Math.hypot(a.x - b.x, a.y - b.y); this.press = null; return; }
       const hit = this.pick(e.clientX, e.clientY);
       this.press = { x: e.clientX, y: e.clientY, t: performance.now(), pick: hit?.p ?? null, dragging: false, orbiting: false };
-      if (hit?.p.drag && (hit.p.enabled?.() ?? true) && hit.p.drag.begin(hit.hit)) { this.press.dragging = true; this.hands.reach(hit.hit.point); this.select(hit.p.id); }
+      if (hit?.p.drag && (hit.p.enabled?.() ?? true) && !this.walker.near(hit.hit.point)) this.press.far = true;
+      else if (hit?.p.drag && (hit.p.enabled?.() ?? true) && hit.p.drag.begin(hit.hit)) { this.press.dragging = true; this.hands.reach(hit.hit.point); this.select(hit.p.id); }
     });
     el.addEventListener('pointermove', (e) => {
       const prev = this.ptr.get(e.pointerId);
       if (prev && this.ptr.size === 2) {
         this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); const [a, b] = [...this.ptr.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (this.pinch > 0) this.rig.zoom(this.pinch / d); this.pinch = d; this.wake(); return;
+        if (this.pinch > 0) this.zoom(this.pinch / d); this.pinch = d; this.wake(); return;
       }
       if (prev && this.press) {
         this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this.press.dragging && this.press.pick?.drag) { this.press.pick.drag.move(this.ray(e.clientX, e.clientY)); this.hands.reach(new THREE.Box3().setFromObject(this.press.pick.root).getCenter(new THREE.Vector3())); this.wake(); return; }
         const moved = Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y);
         if (moved > 6) this.press.orbiting = true;
-        if (this.press.orbiting) { this.rig.orbit(-(e.clientX - prev.x) * 0.006, (e.clientY - prev.y) * 0.004); this.wake(); }
+        if (this.press.orbiting) { if (this.walker.on) this.walker.look((e.clientX - prev.x) * 0.004, (e.clientY - prev.y) * 0.004); else this.rig.orbit(-(e.clientX - prev.x) * 0.006, (e.clientY - prev.y) * 0.004); this.wake(); }
         return;
       }
       if (e.pointerType === 'mouse') this.hoverAt(e.clientX, e.clientY);
@@ -237,13 +251,13 @@ export abstract class Stage {
       if (pr.dragging) { this.hands.release(); pr.pick?.drag?.end(); this.wake(); return; }
       if (!pr.orbiting) {
         const hit = this.pick(e.clientX, e.clientY);
-        if (hit) { if (this.selected?.id === hit.p.id && performance.now() - pr.t < 400) this.inspect(hit.p.id); else { this.select(hit.p.id); if (this.pickables.includes(hit.p)) this.hands.reach(hit.hit.point, 'pinch', 650); } }
+        if (hit) { if (this.selected?.id === hit.p.id && performance.now() - pr.t < 400) this.inspect(hit.p.id); else { this.select(hit.p.id); if (pr.far) this.ui?.say('Walk closer to work this by hand.'); if (this.pickables.includes(hit.p) && this.walker.near(hit.hit.point)) this.hands.reach(hit.hit.point, 'pinch', 650); } }
         else this.select(null);
       }
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     el.addEventListener('pointerleave', () => { if (this.hovered) { if (this.hovered !== this.selected) this.tint(this.hovered, null); this.hovered = null; this.ui?.hover(null); this.wake(); } });
-    el.addEventListener('wheel', (e) => { e.preventDefault(); this.rig.zoom(Math.exp(e.deltaY * 0.0012)); this.wake(); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
     el.addEventListener('dblclick', (e) => { const hit = this.pick(e.clientX, e.clientY); if (hit) this.inspect(hit.p.id); });
   }
   private hoverAt(x: number, y: number) {
@@ -277,18 +291,18 @@ export abstract class Stage {
     const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
     if (!this.stocked) { this.stocked = true; if (this.room.store) this.store = fillStore(this.room.store, this.roomGroup, this.pickables.filter((p) => p.stored !== null).map((p) => ({ id: p.id, name: p.info().name, category: p.info().category, make: p.stored ?? (() => p.root.clone()) }))); }
     const moving = this.animate(now, dt) || (this.hands.busy && !this.hands.hidden);
-    const cam = this.rig.update(dt);
+    const cam = this.rig.update(dt) || this.walker.busy; this.walker.update(dt);
     if (moving || cam || now < this.activeUntil) {
       if (this.selected && (moving)) this.placeMarker();
       if (this.picture.pace(dt)) this.resize();
-      this.hands.hidden = !this.rig.home && !this.hands.busy; this.hands.update(now, Math.min(dt, 0.05));
+      this.hands.hidden = !this.walker.on && !this.rig.home && !this.hands.busy; this.hands.room = this.walker.room; this.hands.update(now, Math.min(dt, 0.05));
       this.picture.render(this.camera, dt, this.reducedMotion || !!this.press?.dragging);
     }
     this.raf = requestAnimationFrame(this.loop);
   };
 
   dispose() {
-    this.disposed = true; cancelAnimationFrame(this.raf); this.ro?.disconnect();
+    this.disposed = true; cancelAnimationFrame(this.raf); this.ro?.disconnect(); this.walker.dispose();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry?.dispose(); });
     disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache(); disposeHandCache(); this.picture.dispose();
     this.renderer.dispose(); this.renderer.domElement.remove();

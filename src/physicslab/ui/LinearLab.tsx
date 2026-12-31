@@ -51,7 +51,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
         scene = new Scene(hostRef.current, () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the action panel.')); sceneRef.current = scene;
         if (isInteractiveStage(scene)) {
           const st = scene; setStage(st);
-          st.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), run: (r) => { setHud((h) => ({ ...h, run: r })); if (r === 'idle') flushHeld(); }, act: (id, v) => actByIdRef.current(id, v), say: (t) => toast(t, 'warn'), revealed: () => flushHeld() });
+          st.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), walk: (on) => setHud((h) => h.walking === on ? h : { ...h, walking: on }), run: (r) => { setHud((h) => ({ ...h, run: r })); if (r === 'idle') flushHeld(); }, act: (id, v) => actByIdRef.current(id, v), say: (t) => toast(t, 'warn'), revealed: () => flushHeld() });
           stageRef.current = st;
         }
         scene.setState(stateRef.current); setSceneReady(true);
@@ -112,7 +112,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
 
   return <div className="cl-lab pl-lab">
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open; the next step will try again.</p>}
-    <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${exp.title}: 3D laboratory. Arrow keys look around, plus and minus zoom, square brackets move between apparatus, Enter looks closely, Escape clears the selection.` : undefined}
+    <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${exp.title}: 3D laboratory. W, A, S and D walk about the room and 0 goes back to the bench. Arrow keys look around, plus and minus zoom, square brackets move between apparatus, Enter looks closely, Escape clears the selection.` : undefined}
       onKeyDown={stage ? (e) => { if (e.target === e.currentTarget) stageKeys(stage, e, hud.selected?.id ?? null); } : undefined}>
       {simple && <SimplifiedNotice />}
       {!simple && !sceneReady && !loadError && <div className="stage-loading" role="status"><span />Setting up the bench…</div>}

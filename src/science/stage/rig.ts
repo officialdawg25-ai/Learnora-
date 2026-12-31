@@ -9,6 +9,8 @@ export interface RigLimits { minDist: number; maxDist: number; minEl: number; ma
 
 export class CameraRig {
   readonly goal: View; private now: View;
+  /** Set to go straight to the next goal (the view was elsewhere, and changes over by itself). */
+  jump = false;
   private homeView: View;
   /** True while the camera looks at the whole bench, not closely at one thing. */
   get home() { return this.goal.target.distanceTo(this.homeView.target) < 0.02; }
@@ -30,7 +32,7 @@ export class CameraRig {
   /** True once the camera has reached where it was asked to go. */
   atRest() { const n = this.now, g = this.goal; return n.target.distanceTo(g.target) <= 1e-4 && Math.abs(g.dist - n.dist) <= 1e-4 && Math.abs(g.az - n.az) <= 1e-4 && Math.abs(g.el - n.el) <= 1e-4; }
   update(dt: number): boolean {
-    const k = 1 - Math.exp(-dt * 7.5);
+    const k = this.jump ? 1 : 1 - Math.exp(-dt * 7.5); this.jump = false;
     const n = this.now, g = this.goal;
     n.target.lerp(g.target, k); n.dist += (g.dist - n.dist) * k; n.az += (g.az - n.az) * k; n.el += (g.el - n.el) * k;
     this.apply();

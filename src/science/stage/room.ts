@@ -17,6 +17,7 @@ import type { MaterialLibrary } from './materials';
 import { printed } from './objects/parts';
 import { dress } from './look';
 import { fbm } from './textures';
+import { Floor, type Block } from './floor';
 import { crate, shelfUnit, type ShelfUnit } from './store';
 
 export const BENCH_Y = 0.9;
@@ -100,7 +101,7 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
     if (!chem) { whiteboard(g, lib, o.board); noticeBoard(g, lib); }
     if (chem) storage(g, lib);
     clock(g, lib);
-    if (!chem) for (const x of [-1.0, -0.35]) stool(g, lib, x, 0.32); // chemistry practicals are done standing
+    if (!chem) for (const x of [0.86, 1.46]) stool(g, lib, b.x0 + x, -0.24); // pushed in under the bench, out of the way; chemistry practicals are done standing
   }
 
   // Light: daylight-balanced key from the ceiling panels (shadowed), soft sky fill, window rim light.
@@ -114,6 +115,17 @@ export function buildLabRoom(scene: THREE.Scene, lib: MaterialLibrary, p: StageP
   }
   const rim = new THREE.DirectionalLight(0xe8f1ff, 0.7); rim.position.set(0.6, 2.4, -3.5); rim.target.position.set(0, BENCH_Y, -0.3); scene.add(rim, rim.target);
   return { bench: b, lights: { key }, store };
+}
+
+/** The physics room as something to walk about in: the same furniture as above, with `extra` for what stands
+ *  out past the bench. Move furniture above and this must change with it. */
+export function physicsFloor(b: BenchBox, extra: Block[] = []): Floor {
+  return new Floor({ x0: ROOM.x0, x1: ROOM.x1, z0: ROOM.z0, z1: ROOM.z1, keep: 0.4 }, [
+    { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, keep: 0.18, tall: false },
+    { x0: ROOM.x1 - 0.42, x1: ROOM.x1, z0: -1.96, z1: 0.11, keep: 0.4, tall: true }, // storage cupboard
+    { x0: -2.15, x1: 2.45, z0: ROOM.z0, z1: ROOM.z0 + 0.63, keep: 0.18, tall: false }, // side bench under the windows
+    ...extra,
+  ]);
 }
 
 /**

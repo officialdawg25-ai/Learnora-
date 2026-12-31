@@ -48,12 +48,28 @@
 .stage-run-dot{width:8px;height:8px;border-radius:50%;background:#e2483d}
 .stage-run-dot[data-phase=paused]{background:#e0a325}
 
-@media (pointer:coarse){.stage-tools button{width:44px;height:44px}.stage-acts button{min-height:44px}}
+/* Walking: a pad at the learner's left thumb, clear of the object card. */
+.stage-walk{position:absolute;left:12px;bottom:12px;z-index:4;display:grid;gap:8px;justify-items:start}
+.stage-view:has(.stage-card) .stage-walk{left:384px}
+.stage-pad{position:relative;width:96px;height:96px;border-radius:50%;background:rgba(16,20,23,.62);border:1px solid rgba(255,255,255,.35);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.stage-pad:active{cursor:grabbing}
+.stage-pad b{position:absolute;left:24px;top:24px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#e9edf0;color:#101417;font:700 12px/1 Arial,Helvetica,sans-serif}
+.stage-pad i{position:absolute;width:0;height:0;border:5px solid transparent}
+.stage-pad i:nth-child(1){left:42px;top:4px;border-bottom-color:#e9edf0;border-top:0}
+.stage-pad i:nth-child(2){left:42px;bottom:4px;border-top-color:#e9edf0;border-bottom:0}
+.stage-pad i:nth-child(3){left:4px;top:42px;border-right-color:#e9edf0;border-left:0}
+.stage-pad i:nth-child(4){right:4px;top:42px;border-left-color:#e9edf0;border-right:0}
+.stage-back{display:inline-flex;gap:6px;align-items:center;min-height:38px;padding:0 12px;border:0;border-radius:6px;background:#101417;color:#f2f4f6;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.stage-back:hover{background:#2a3238}
+.stage-back:focus-visible{outline:2px solid #3d8bfd;outline-offset:2px}
+
+@media (pointer:coarse){.stage-back{min-height:44px}.stage-tools button{width:44px;height:44px}.stage-acts button{min-height:44px}}
 @media (max-width:900px){
   .stage-card{left:8px;right:58px;bottom:8px;width:auto;padding:12px 12px 8px;max-height:calc(100% - 64px);overflow:auto}
   .stage-purpose,.stage-gesture{display:none}
   .stage-run{bottom:auto;top:54px}
   .stage-view .cl-aim{display:none}
+  .stage-view:has(.stage-card) .stage-walk{display:none}
 }
 
 /* While an object card is open (bottom left), the status line moves clear of it. */

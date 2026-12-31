@@ -18,7 +18,8 @@ import { cell, lampHolder } from '../../science/stage/objects/instruments';
 import { lcd, plastic, type Lcd } from '../../science/stage/objects/parts';
 import { stand } from '../../science/stage/objects/stands';
 import { LabPicture } from '../../science/stage/picture';
-import { buildLabRoom, type LabRoom } from '../../science/stage/room';
+import { buildLabRoom, physicsFloor, type LabRoom } from '../../science/stage/room';
+import { overhangs, visibleBox, Walker } from '../../science/stage/walker';
 import { fillStore, type Stored } from '../../science/stage/stock';
 import { clearTextureCache } from '../../science/stage/textures';
 import type { InteractiveStage, StageAction, StageObjectInfo, StageUi } from '../../science/stage/Stage';
@@ -48,6 +49,7 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   private onUp = (e?: MouseEvent) => { if (this.controls?.held && e) { this.letGo(e.clientX, e.clientY); return; } this.down = false; const p = this.press; this.press = null; if (p && e && !p.moved && e.target === this.renderer.domElement) this.tap(e.clientX, e.clientY); };
   private parts: Apparatus3d[] = []; protected ui: StageUi | null = null; private picture: LabPicture; private room: LabRoom; private store: Stored[] = [];
   /** Knobs, sliders and buttons on the apparatus. */
+  protected readonly walker: Walker;
   protected readonly controls: Controls; protected hands!: HandRig; private selected: Apparatus3d | null = null; private hovered: Apparatus3d | null = null;
   private zoomK = 1; private focusOn: { target: THREE.Vector3; dist: number; az?: number } | null = null; private cam: { target: THREE.Vector3; dist: number; lift: number; az: number } | null = null;
   private tinted = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; intensity: number }>(); private raycaster = new THREE.Raycaster();
@@ -69,6 +71,7 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
     this.room.lights.key.color.set(0xe9f0ff); this.room.lights.key.shadow.radius = this.profile.softShadows ? 3 : 1.8; // as in ChemLab: white must look white
     this.roomGroup = this.scene.getObjectByName('lab-room')!;
     this.picture.capture();
+    this.walker = new Walker(this.camera, () => physicsFloor(this.room.bench, this.overhang()), this.reducedMotion, (on) => { if (on) this.focusOn = null; this.ui?.walk?.(on); this.wake(); });
   }
 
   /** Call at the end of the subclass constructor, once its apparatus exists. */
@@ -117,7 +120,7 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   objectList() { return this.parts.map((a) => ({ id: a.id, name: a.name })); }
   storeList() { return this.store.filter((i) => !i.spare).map((i) => ({ id: i.key, name: i.name })); }
   /** Turns to the storage cupboard. */
-  showStore() { const u = this.room.store; if (!u) return; this.select(null); this.yaw = 0; this.pitch = -0.12; this.zoomK = 1; const tall = this.camera.aspect < 0.8; this.focusOn = { target: new THREE.Vector3(u.x, 1.08, tall ? -0.55 : (u.bays[0].z0 + u.bays[u.bays.length - 1].z1) / 2), dist: tall ? 2.5 : 2.75, az: -Math.PI / 2 }; this.wake(900); }
+  showStore() { const u = this.room.store; if (!u) return; this.select(null); this.leave(true); this.yaw = 0; this.pitch = -0.12; this.zoomK = 1; const tall = this.camera.aspect < 0.8; this.focusOn = { target: new THREE.Vector3(u.x, 1.08, tall ? -0.55 : (u.bays[0].z0 + u.bays[u.bays.length - 1].z1) / 2), dist: tall ? 2.5 : 2.75, az: -Math.PI / 2 }; this.wake(900); }
   private find(id: string): Apparatus3d | null {
     const a = this.parts.find((x) => x.id === id); if (a) return a; const i = this.store.find((x) => x.key === id); if (!i) return null;
     const of = this.parts.find((x) => x.id === i.id);
@@ -133,14 +136,21 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   inspect(id: string) {
     const a = this.find(id); if (!a) return; this.select(id);
     const box = new THREE.Box3(); for (const o of a.parts) if (o.visible) box.expandByObject(o);
-    if (box.isEmpty()) return;
+    if (box.isEmpty()) return; this.leave(true); this.yaw = 0; this.pitch = -0.12;
     const size = box.getSize(new THREE.Vector3()); const home = this.view(this.camera.aspect < 0.8);
     this.focusOn = { target: box.getCenter(new THREE.Vector3()), dist: THREE.MathUtils.clamp(Math.max(size.x, size.y, size.z) * 1.9, 0.28, home.dist), az: this.store.some((i) => i.key === id) ? -Math.PI / 2 : 0 };
     this.zoomK = 1; this.wake(900);
   }
-  resetView() { this.yaw = 0; this.pitch = -0.12; this.zoomK = 1; this.focusOn = null; this.wake(900); }
-  zoom(f: number) { this.zoomK = THREE.MathUtils.clamp(this.zoomK * f, 0.45, 1.6); this.wake(900); }
-  orbit(dAz: number, dEl: number) { this.yaw = THREE.MathUtils.clamp(this.yaw + dAz, -0.7, 0.7); this.pitch = THREE.MathUtils.clamp(this.pitch - dEl, -0.6, 0.3); this.wake(); }
+  // --- Walking about ---
+  get walking() { return this.walker.on; }
+  walk(x: number, y: number) { this.walker.push(x, y); this.wake(); }
+  /** What hangs over the end of the bench has to be walked round. */
+  private overhang() { return overhangs(this.parts.flatMap((a) => a.parts.filter((o) => o.visible).map((o) => visibleBox(o))), this.room.bench); }
+  private leave(keep: boolean) { if (this.walker.on) this.cam = null; this.walker.end(keep); }
+  spot() { return { ...this.walker.at, yaw: this.walker.yaw, on: this.walker.on }; }
+  resetView() { this.leave(false); this.yaw = 0; this.pitch = -0.12; this.zoomK = 1; this.focusOn = null; this.wake(900); }
+  zoom(f: number) { if (this.walker.on) { this.walker.steps(-Math.log(f) * 1.4); this.wake(); return; } this.zoomK = THREE.MathUtils.clamp(this.zoomK * f, 0.45, 1.6); this.wake(900); }
+  orbit(dAz: number, dEl: number) { if (this.walker.on) { this.walker.look(dAz, -dEl); this.wake(); return; } this.yaw = THREE.MathUtils.clamp(this.yaw + dAz, -0.7, 0.7); this.pitch = THREE.MathUtils.clamp(this.pitch - dEl, -0.6, 0.3); this.wake(); }
   pause() { /* these scenes have no timed runs */ }
   resume() { /* these scenes have no timed runs */ }
   resetRun() { /* these scenes have no timed runs */ }
@@ -168,10 +178,10 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   }
   private tap(x: number, y: number) {
     const a = this.pick(x, y); this.select(a?.id ?? null);
-    if (a && this.parts.includes(a) && !this.focusOn) { const b = new THREE.Box3(); for (const o of a.parts) if (o.visible) b.expandByObject(o); if (!b.isEmpty()) this.hands.reach(this.raycaster.ray.intersectBox(b, new THREE.Vector3()) ?? b.getCenter(new THREE.Vector3()), 'pinch', 650); }
+    if (a && this.parts.includes(a) && !this.focusOn) { const b = new THREE.Box3(); for (const o of a.parts) if (o.visible) b.expandByObject(o); if (b.isEmpty()) return; const p = this.raycaster.ray.intersectBox(b, new THREE.Vector3()) ?? b.getCenter(new THREE.Vector3()); if (this.walker.near(p)) this.hands.reach(p, 'pinch', 650); }
   }
   // --- Working a control by hand (mouse, finger or pen) ---
-  private grab(x: number, y: number, touch: boolean) { const c = this.controls.under(x, y, touch); if (!c) return false; this.controls.grab(c, x, y); this.hands.reach(c.at()); this.ui?.hover(null); this.wake(900); return true; }
+  private grab(x: number, y: number, touch: boolean) { const c = this.controls.under(x, y, touch); if (!c) return false; if (!this.walker.near(c.at())) { this.ui?.say('Walk closer to work this by hand.'); return false; } this.controls.grab(c, x, y); this.hands.reach(c.at()); this.ui?.hover(null); this.wake(900); return true; }
   private work(x: number, y: number) { const c = this.controls.held; if (!c) return; const r = this.renderer.domElement.getBoundingClientRect(); this.controls.drag(x, y, () => { this.raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera); return this.raycaster.ray; }); this.hands.reach(c.at()); this.hands.turn(this.controls.twist); this.wake(900); }
   /** Lets go; a tap that moved nothing selects the item instead, and a press also shows what was pressed. */
   private letGo(x: number, y: number) { const pressed = this.controls.held?.kind === 'press', used = this.controls.drop(); this.hands.release(); this.wake(900); if (!used || pressed) this.tap(x, y); }
@@ -248,7 +258,7 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
     el.addEventListener('touchcancel', () => { this.controls.cancel(); this.hands.release(); this.look.id = -1; tapAt = null; });
     el.addEventListener('touchend', (e) => { const mine = Array.from(e.changedTouches).find((t) => t.identifier === this.look.id); if (!mine) return; this.look.id = -1; if (this.controls.held) { this.letGo(mine.clientX, mine.clientY); e.preventDefault(); return; } if (tapAt && !tapAt.moved) this.tap(tapAt.x, tapAt.y); tapAt = null; e.preventDefault(); }, { passive: false });
   }
-  private turn(dx: number, dy: number) { this.yaw = Math.max(-0.7, Math.min(0.7, this.yaw - dx * 0.003)); this.pitch = Math.max(-0.6, Math.min(0.3, this.pitch - dy * 0.003)); this.wake(); }
+  private turn(dx: number, dy: number) { if (this.walker.on) { this.walker.look(dx * 0.004, dy * 0.004); this.wake(); return; } this.yaw = Math.max(-0.7, Math.min(0.7, this.yaw - dx * 0.003)); this.pitch = Math.max(-0.6, Math.min(0.3, this.pitch - dy * 0.003)); this.wake(); }
 
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
@@ -258,7 +268,7 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   protected wake(ms = 400) { this.activeUntil = Math.max(this.activeUntil, performance.now() + ms); }
 
   private cameraAtRest() {
-    if (!this.cam) return true;
+    if (this.walker.busy) return false; if (!this.cam || this.walker.on) return true;
     const home = this.view(this.camera.aspect < 0.8);
     const target = this.focusOn?.target ?? home.target; const dist = (this.focusOn?.dist ?? home.dist) * this.zoomK;
     return this.cam.target.distanceTo(target) < 1e-4 && Math.abs(this.cam.dist - dist) < 1e-4 && Math.abs(this.cam.az - (this.focusOn?.az ?? 0)) < 1e-4;
@@ -281,15 +291,15 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
       if (Math.abs(want.az - this.cam.az) < 1e-4) this.cam.az = want.az;
       const { target, dist, lift } = this.cam, az = this.cam.az + this.yaw;
       this.camera.position.set(target.x + Math.sin(az) * dist, target.y + 0.05 + lift - Math.sin(this.pitch) * dist * 0.6, target.z + Math.cos(az) * dist);
-      this.camera.lookAt(target);
-      this.hands.hidden = !!this.focusOn && !this.hands.busy; this.hands.update(now, dt);
+      this.camera.lookAt(target); this.walker.update(raw);
+      this.hands.hidden = !this.walker.on && !!this.focusOn && !this.hands.busy; this.hands.room = this.walker.room; this.hands.update(now, dt);
       this.picture.render(this.camera, raw, this.reducedMotion || this.controls.held !== null);
     }
     this.raf = requestAnimationFrame(this.loop);
   };
 
   dispose() {
-    this.disposed = true; cancelAnimationFrame(this.raf); this.ro?.disconnect(); window.removeEventListener('mouseup', this.onUp); window.removeEventListener('mousemove', this.onMove); this.controls.dispose();
+    this.disposed = true; cancelAnimationFrame(this.raf); this.ro?.disconnect(); window.removeEventListener('mouseup', this.onUp); window.removeEventListener('mousemove', this.onMove); this.controls.dispose(); this.walker.dispose();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); }); else { (mat as THREE.MeshStandardMaterial | undefined)?.map?.dispose(); mat?.dispose(); } });
     disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache(); disposeHandCache(); this.picture.dispose();
     this.renderer.dispose(); this.renderer.domElement.remove();

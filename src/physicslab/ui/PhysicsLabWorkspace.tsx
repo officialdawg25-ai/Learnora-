@@ -150,7 +150,7 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
     import('../three/PendulumScene').then(({ PendulumScene }) => {
       if (!alive || !hostRef.current) return;
       try { scene = new PendulumScene(hostRef.current, () => setLoadError('Your device paused the 3D view to free memory. Your work is safe: carry on with the action panel.')); sceneRef.current = scene;
-        scene.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), run: () => {}, act: (id, v) => actById.current(id, v), say: () => {} });
+        scene.bindUi({ select: (i) => setHud((h) => ({ ...h, selected: i })), hover: (x) => setHud((h) => ({ ...h, hover: x })), walk: (on) => setHud((h) => h.walking === on ? h : { ...h, walking: on }), run: () => {}, act: (id, v) => actById.current(id, v), say: () => {} });
         setStage(scene); scene.setState(stateRef.current); }
       catch (e) { setLoadError(e instanceof Error ? e.message : 'WebGL is not available on this device.'); }
     }).catch(() => setLoadError('The 3D laboratory could not be loaded. Check your connection and try again.'));
@@ -202,7 +202,7 @@ function PendulumLab({ userId, attempt, onExit, onReport }: { userId: string; at
 
   return <div className="cl-lab pl-lab">
     {saveFailed && <p className="cl-save-warning" role="alert">This device could not save your lab progress (storage may be full). Keep this page open; the next step will try again.</p>}
-    <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${PL01.title}: 3D laboratory. Arrow keys look around, plus and minus zoom, square brackets move between apparatus.` : undefined}
+    <div className={`cl-viewport${stage ? ' stage-view' : ''}`} ref={hostRef} tabIndex={stage ? 0 : undefined} aria-label={stage ? `${PL01.title}: 3D laboratory. W, A, S and D walk about the room and 0 goes back to the bench. Arrow keys look around, plus and minus zoom, square brackets move between apparatus.` : undefined}
       onKeyDown={stage ? (e) => { if (e.target === e.currentTarget) stageKeys(stage, e, hud.selected?.id ?? null); } : undefined}>
       {simple && <SimplifiedNotice />}
       {stage && <StageHud stage={stage} hud={hud} onAct={(id) => actById.current(id)} />}
