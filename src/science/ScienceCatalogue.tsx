@@ -1,8 +1,8 @@
-// The Science Labs catalogue: every experiment in ChemLab and PhysicsLab, with its curriculum status.
+// The Science Labs catalogue: every experiment in ChemLab, PhysicsLab and the Discovery practicals, with its curriculum status.
 // Grades and topics are shown exactly as drafted in the content files and are all awaiting review by a
 // subject educator; nothing here asserts an official CAPS reference.
 
-export interface CatalogueRow { id: string; lab: 'ChemLab' | 'PhysicsLab'; discipline: string; title: string; grade: number | null; topic: string | null; status: 'awaiting_verification' | 'not_mapped' }
+export interface CatalogueRow { id: string; lab: 'ChemLab' | 'PhysicsLab' | 'Discovery'; /** Who the wording suits (Learnora's own judgement). */ level?: string; discipline: string; title: string; grade: number | null; topic: string | null; status: 'awaiting_verification' | 'not_mapped' }
 
 /** PhysicsLab entries (kept here, small, so ChemLab can list them without loading PhysicsLab). */
 export const PHYSICS_ROWS: CatalogueRow[] = [
@@ -23,9 +23,36 @@ export const PHYSICS_ROWS: CatalogueRow[] = [
   { id: 'PL-15', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Newton’s third law: forces in pairs', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-16', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Collisions: elastic and inelastic', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-17', lab: 'PhysicsLab', discipline: 'Physics: waves and sound', title: 'The Doppler effect: a passing siren', grade: null, topic: null, status: 'not_mapped' },
-  { id: 'PL-18', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'Breadboard circuits: does a lamp obey Ohm’s law?', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-18', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'Breadboard circuits: a lamp and a resistor compared', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-19', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'The internal resistance of a battery', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-20', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'The oscilloscope: period, frequency and peak voltage', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'CH-01', lab: 'Discovery', discipline: 'Chemistry', title: 'Rate and concentration: the vanishing cross', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-02', lab: 'Discovery', discipline: 'Chemistry', title: 'Rate and temperature: activation energy', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-03', lab: 'Discovery', discipline: 'Chemistry', title: 'The limiting reagent: magnesium and acid', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-04', lab: 'Discovery', discipline: 'Chemistry', title: 'Gas pressure and temperature: finding absolute zero', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-05', lab: 'Discovery', discipline: 'Chemistry', title: 'Gas volume and temperature: Charles’s law', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-06', lab: 'Discovery', discipline: 'Chemistry', title: 'Distillation: separating ethanol and water', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-07', lab: 'Discovery', discipline: 'Chemistry', title: 'Paper chromatography: which dye is it?', grade: null, level: 'Grades 7–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-08', lab: 'Discovery', discipline: 'Chemistry', title: 'pH curves: strong and weak acids', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-09', lab: 'Discovery', discipline: 'Chemistry', title: 'Strength and concentration are not the same', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'CH-10', lab: 'Discovery', discipline: 'Chemistry', title: 'Organic molecules: structure and boiling point', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'EN-01', lab: 'Discovery', discipline: 'Environmental and applied', title: 'Water quality along a river', grade: null, level: 'Grades 7–12', topic: null, status: 'not_mapped' },
+  { id: 'EN-02', lab: 'Discovery', discipline: 'Environmental and applied', title: 'A solar panel: angle, load and power', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'EN-03', lab: 'Discovery', discipline: 'Environmental and applied', title: 'Soil: which one holds the most water?', grade: null, level: 'Grades 6–10', topic: null, status: 'not_mapped' },
+  { id: 'EN-04', lab: 'Discovery', discipline: 'Environmental and applied', title: 'Bridges: how thickness changes stiffness', grade: null, level: 'Grades 9–12', topic: null, status: 'not_mapped' },
+  { id: 'EN-05', lab: 'Discovery', discipline: 'Environmental and applied', title: 'The electric motor: speed, load and efficiency', grade: null, level: 'Grades 10–12', topic: null, status: 'not_mapped' },
+  { id: 'JR-01', lab: 'Discovery', discipline: 'Physics: electricity', title: 'Magnets: does card stop the pull?', grade: null, level: 'Grades 4–6', topic: null, status: 'not_mapped' },
+  { id: 'JR-02', lab: 'Discovery', discipline: 'Chemistry', title: 'Ice, water, steam: heating ice', grade: null, level: 'Grades 4–6', topic: null, status: 'not_mapped' },
+  { id: 'JR-03', lab: 'Discovery', discipline: 'Physics: waves and light', title: 'Light and shadows: how big is the shadow?', grade: null, level: 'Grades 4–6', topic: null, status: 'not_mapped' },
+  { id: 'JR-04', lab: 'Discovery', discipline: 'Physics: electricity', title: 'Simple circuits: how bright are the lamps?', grade: null, level: 'Grades 4–6', topic: null, status: 'not_mapped' },
+  { id: 'JR-05', lab: 'Discovery', discipline: 'Environmental and applied', title: 'Growing beans: how much water is best?', grade: null, level: 'Grades 4–6', topic: null, status: 'not_mapped' },
+  { id: 'JR-06', lab: 'Discovery', discipline: 'Environmental and applied', title: 'Where does the puddle go? Evaporation', grade: null, level: 'Grades 4–6', topic: null, status: 'not_mapped' },
+  { id: 'JR-07', lab: 'Discovery', discipline: 'Physics: mechanics', title: 'Mass and weight: Earth, Moon and Mars', grade: null, level: 'Grades 7–9', topic: null, status: 'not_mapped' },
+  { id: 'JR-08', lab: 'Discovery', discipline: 'Environmental and applied', title: 'Keeping warm: insulation and energy', grade: null, level: 'Grades 7–9', topic: null, status: 'not_mapped' },
+  { id: 'JR-09', lab: 'Discovery', discipline: 'Environmental and applied', title: 'Cells under the microscope: how long is a cell?', grade: null, level: 'Grades 7–9', topic: null, status: 'not_mapped' },
+  { id: 'JR-10', lab: 'Discovery', discipline: 'Chemistry', title: 'Hot or cold? Energy in chemical reactions', grade: null, level: 'Grades 7–9', topic: null, status: 'not_mapped' },
+  { id: 'JR-11', lab: 'Discovery', discipline: 'Physics: electricity', title: 'Make an electromagnet stronger', grade: null, level: 'Grades 7–9', topic: null, status: 'not_mapped' },
+  { id: 'JR-12', lab: 'Discovery', discipline: 'Physics: mechanics', title: 'Plan your own test: the best parachute', grade: null, level: 'Grades 7–9', topic: null, status: 'not_mapped' },
 ];
 
 export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {
@@ -35,7 +62,7 @@ export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {
     <p className="tiny">Grades and topics are draft links from Learnora's content team. None has yet been verified against the official CAPS documents by a subject educator, so treat them as a guide, not a curriculum reference.</p>
     <div className="sci-scroll" tabIndex={0} role="region" aria-label="Catalogue table (scrolls sideways)"><table className="sci-table">
       <thead><tr><th>Experiment</th><th>Lab</th><th>Discipline</th><th>Draft grade</th><th>Draft topic</th><th>Curriculum link</th></tr></thead>
-      <tbody>{sorted.map((r) => <tr key={r.id}><td><b>{r.id}</b> {r.title}</td><td>{r.lab}</td><td>{r.discipline}</td><td>{r.grade ?? '–'}</td><td>{r.topic ?? '–'}</td>
+      <tbody>{sorted.map((r) => <tr key={r.id}><td><b>{r.id}</b> {r.title}</td><td>{r.lab}</td><td>{r.discipline}</td><td>{r.grade ?? r.level?.replace('Grades ', '') ?? '–'}</td><td>{r.topic ?? '–'}</td>
         <td>{r.status === 'awaiting_verification' ? 'Awaiting verification' : 'Not yet mapped'}</td></tr>)}</tbody>
     </table></div>
   </section>;

@@ -1,15 +1,18 @@
 // PhysicsLab attempts are stored on this device in IndexedDB, as seed + action list (the state is rebuilt
 // by replaying the engine). They are practice attempts: not sent to a server or to a teacher.
 
+import type { Plan } from './investigate';
 import type { PAction } from '../engine/pendulum';
 
 export interface PAttempt<A = PAction> {
-  experimentId: `PL-${string}`; seed: number; actions: A[]; engineVersion: string;
+  experimentId: `${'PL' | 'CH' | 'EN' | 'JR'}-${string}`; seed: number; actions: A[]; engineVersion: string;
   /** The learner's answer from the graph: g for PL-01, k for PL-02, R for PL-03, f for PL-04 (field kept as g for stored PL-01 attempts). */
   g: number | null; conclusion: string; hints: Record<string, number>;
   startedAt: string; savedAt: string; submittedAt?: string;
   /** A challenge attempt: no Guide, no hints and no one-tap record; met only with a correct result and every technique check. */
-  mode?: 'challenge';
+  mode?: 'challenge' | 'investigate';
+  /** An investigation's plan and evaluation, in the learner's words. */ plan?: Plan;
+  /** Set by a teacher. */ assignmentId?: string;
   /** Where the attempt is stored, when not under its experiment id (challenges use `challenge:PL-05`, so a practice attempt is never overwritten). */
   slot?: string;
 }

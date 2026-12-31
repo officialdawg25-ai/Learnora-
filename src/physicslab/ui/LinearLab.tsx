@@ -20,6 +20,7 @@ import { effectiveQuality } from '../../science/quality';
 import { isInteractiveStage, type InteractiveStage } from '../../science/stage/Stage';
 import { emptyHud, StageHud, stageKeys, type HudState } from '../../science/stage/StageHud';
 
+const LevelsPanel = lazy(() => import('./LevelsPanel'));
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 type Props = { exp: AnyLinearExperiment; userId: string; attempt: PAttempt<unknown> };
 
@@ -46,7 +47,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4500);
   }, []);
 
-  const [Panel] = useState(() => (exp.panel ? lazy(exp.panel) : null));
+  const levels = exp.levels?.(state); const [Panel] = useState(() => (exp.panel ? lazy(exp.panel) : null));
   const [simple] = useState(() => effectiveQuality() === 'simple');
   useEffect(() => {
     if (simple) return;
@@ -158,11 +159,12 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
           <div className="cl-actions-row"><button className="button button-dark small" onClick={() => { dispatch(quick.records.map((r) => exp.recordAction(r.key, r.value))); toast('Recorded in your notebook.', 'ok'); }}>{quick.label}</button><button className="text-button" onClick={() => setQuick(null)}>Not now</button></div>
         </div>}
         {exp.wiring && <CircuitView wiring={exp.wiring} state={state} challenge={challenge} />}
-        {Panel && <Suspense fallback={<p className="tiny" role="status">Loading the panel…</p>}><Panel state={state} act={(a) => dispatch([a])} challenge={challenge} /></Suspense>}
+        {Panel && <Suspense fallback={<p className="tiny" role="status">Loading the panel…</p>}><Panel state={state} act={(a) => dispatch([a])} challenge={challenge} exp={exp} /></Suspense>}
         {exp.predict && <PredictForm predict={exp.predict} state={state} onPredict={(a) => dispatch([a])} />}
         {motion && <MotionView clock={clock} motion={motion} />}
         <ol className="cl-actions">{list.map((a, i) => <li key={a.id}><button className={a.primary ? 'primary' : ''} onClick={() => choose(a)}><kbd>{i + 1}</kbd>{a.label}{a.amount ? '…' : ''}</button></li>)}</ol>
         {exp.wiring && <SocketBoard wiring={exp.wiring} state={state} held={held} onSocket={tapSocket} onUnplug={(id) => { hold(null); dispatch([{ type: 'unplug', id }]); }} onClear={() => { hold(null); dispatch([{ type: 'clear-leads' }]); }} />}
+        {levels && !challenge && <Suspense fallback={null}><LevelsPanel view={levels} /></Suspense>}
         {exp.bodies && !challenge && <FreeBodies bodies={exp.bodies(state)} />}
         <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button><button style={{ marginLeft: 'auto' }} className="button button-dark small" onClick={() => onReport(persist(actionsRef.current))}>Write up results</button></div>
       </div>}
@@ -241,9 +243,9 @@ export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & {
     <textarea className="cl-conclusion" value={conclusion} disabled={submitted} onChange={(e) => setConclusion(e.target.value)} aria-label="Conclusion and sources of error" />
     {saveError && <p className="cl-draft" role="alert">This device could not save your report (storage may be full). Keep this page open and try again.</p>}
     {attempt.mode === 'challenge' && submitted && <ChallengeResult exp={exp} attempt={{ ...attempt, g: learner }} />}
-    {submitted ? <p className="cl-sync verified">Saved on this device. PhysicsLab reports are practice: they are not yet sent to a teacher or verified by the server.</p>
+    {submitted ? <p className="cl-sync verified">Saved on this device. Reports here are practice: they are not yet sent to a teacher or verified by the server.</p>
       : <div className="cl-actions-row"><button className="button button-dark" onClick={() => void submit()}>Save report</button></div>}
-    {submitted && <button className="button" onClick={onDone}>Back to PhysicsLab</button>}
+    {submitted && <button className="button" onClick={onDone}>Back to the practicals</button>}
   </section>;
 }
 

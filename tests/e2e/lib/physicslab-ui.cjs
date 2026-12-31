@@ -50,7 +50,8 @@ async function open(b, phone, nav = 'PhysicsLab', extra = {}) {
 }
 
 async function enter(h, cardRe) {
-  await h.p.getByRole('button', { name: cardRe }).click(); await h.p.waitForTimeout(300);
+  // A practical is known by its title: other cards may mention the same words in their aim.
+  await h.p.locator('.cl-card').filter({ has: h.p.locator('strong').filter({ hasText: cardRe }) }).first().click(); await h.p.waitForTimeout(300);
   await h.p.getByLabel('I have read the safety points for this experiment.').check();
   await h.p.getByRole('button', { name: 'Enter the laboratory' }).click();
   await h.p.waitForSelector('.pl-lab'); await h.p.waitForTimeout(2500);
@@ -72,10 +73,10 @@ async function report(h, tag, label, value, shot) {
   const save = h.p.getByRole('button', { name: 'Save report' });
   for (let k = 0; ; k++) { try { await save.scrollIntoViewIfNeeded(); await h.p.waitForTimeout(400); await save.click({ timeout: 5000 }); break; } catch (e) { if (k >= 3) throw e; } }
   await h.p.waitForTimeout(600);
-  expect(`${tag}: saved, with an honest practice status`, /Saved on this device\. PhysicsLab reports are practice/.test(await h.p.innerText('main')));
+  expect(`${tag}: saved, with an honest practice status`, /Saved on this device\. Reports here are practice/.test(await h.p.innerText('main')));
   if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/${shot}-report.png`, fullPage: true });
   await h.axe('report', tag);
-  await h.p.getByRole('button', { name: 'Back to PhysicsLab' }).click(); await h.p.waitForTimeout(600);
+  await h.p.getByRole('button', { name: 'Back to the practicals' }).click(); await h.p.waitForTimeout(600);
   const skills = await h.p.locator('.pl-skills').innerText();
   expect(`${tag}: home summarises practical skills from the written report`, /From the technique checks in your 1 written report on this device/.test(skills) && /Analysis and calculation\s*Shown in every check so far/.test(skills));
   if (SHOTS) await h.p.locator('.pl-skills').screenshot({ path: `${SHOTS}/${shot}-skills.png` });

@@ -64,7 +64,7 @@ const BASICS = [
 const SAFE = ['Take a battery lead out before you rebuild.', 'Never put a meter set to mA or A across the battery.', 'Never measure resistance in a circuit that is powered.', 'Never use anything but cells or a low-voltage supply: mains electricity kills.'];
 
 export const LAMP: LinearExperiment<BState, BAction> = { ...shared,
-  id: 'PL-18', tag: 'Electricity', title: 'Breadboard circuits: does a lamp obey Ohm’s law?',
+  id: 'PL-18', tag: 'Electricity', title: 'Breadboard circuits: a lamp and a resistor compared',
   aim: 'Build circuits on a breadboard, use a multimeter for voltage, current, resistance and continuity, and find how a lamp’s resistance changes as it heats.',
   objectives: ['Find out which holes are joined.', 'Measure a resistor on its own with the ohmmeter.', 'Build a loop with the battery, switch, rheostat and lamp, with one meter for current and one for voltage.', 'Record six or more pairs and plot I against V.', 'Find and repair a broken circuit.'],
   background: [...BASICS, 'Resistance R = V ÷ I. Power P = V × I: for the lamp, it is the energy given out each second as light and heat.', 'A resistor at steady temperature is ohmic: I against V is a straight line. A lamp’s filament gets very hot, its resistance rises, and its line bends over.', 'Conventional current goes from + to −. The electrons in the wires drift the other way, very slowly: the picture speeds them up.'],

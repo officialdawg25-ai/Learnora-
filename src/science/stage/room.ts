@@ -200,7 +200,7 @@ function workbench(g: THREE.Group, lib: MaterialLibrary, b: BenchBox, chem = fal
   }
   // Socket rail along the back edge (physics benches carry low-voltage and mains outlets).
   g.add(mesh(rbox(L - 0.2, 0.06, 0.06, 0.008, 2), lib.get('aluminium'), [cx, b.y + 0.03, b.z0 + 0.04]));
-  const face = canvasTexture(256, 64, (c) => { c.fillStyle = '#e9e9e4'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#2a2d30'; for (const x of [70, 186]) { c.fillRect(x - 14, 20, 6, 16); c.fillRect(x + 8, 20, 6, 16); c.fillRect(x - 3, 40, 6, 10); } c.fillStyle = '#c0392b'; c.fillRect(124, 24, 8, 16); });
+  const face = canvasTexture(256, 64, (c) => { c.fillStyle = '#e9e9e4'; c.fillRect(0, 0, 256, 64); for (const x of [66, 190]) { c.strokeStyle = '#c9c9c2'; c.lineWidth = 2; c.beginPath(); c.arc(x, 33, 25, 0, 7); c.stroke(); c.fillStyle = '#2a2d30'; for (const [dx, dy, r] of [[0, -11, 5.5], [-11, 9, 4.5], [11, 9, 4.5]]) { c.beginPath(); c.arc(x + dx, 33 + dy, r, 0, 7); c.fill(); } } /* South African round-pin outlets, each with its switch */ for (const x of [108, 148]) { c.fillStyle = '#d5d5ce'; c.fillRect(x - 7, 20, 14, 24); c.fillStyle = '#c0392b'; c.fillRect(x - 3, 23, 6, 4); } });
   const sock = lib.own(new THREE.MeshStandardMaterial({ map: face.tex, roughness: 0.45 }));
   for (let x = b.x0 + 0.4; x < b.x1 - 0.3; x += 0.7) g.add(mesh(new THREE.PlaneGeometry(0.16, 0.04), sock, [x, b.y + 0.03, b.z0 + 0.0705], { cast: false }));
   // Chemistry benches also carry gas taps (for Bunsen burners) between the sockets: a brass body

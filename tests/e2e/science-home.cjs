@@ -24,7 +24,7 @@ async function run(b, phone) {
   await tab(h, 'Ways to work'); const modes = await main(h);
   expect(`${tag}: lists the implemented modes only`, ['Guided practicals', 'Free exploration', 'Challenges', 'Practical assessments'].every((m) => modes.includes(m)));
   await tab(h, 'Catalogue'); const rows = await h.p.locator('.sci-table tbody tr').allInnerTexts();
-  expect(`${tag}: catalogue lists 9 ChemLab and 11 PhysicsLab experiments`, rows.length === 20 && rows.filter((r) => /PhysicsLab/.test(r)).length === 11);
+  expect(`${tag}: catalogue lists all ChemLab and PhysicsLab experiments, each once (${rows.length})`, rows.filter((r) => /ChemLab/.test(r)).length === 9 && rows.filter((r) => /PhysicsLab/.test(r)).length >= 20 && new Set(rows.map((r) => r.split(' ')[0])).size === rows.length);
   await h.axe('catalogue tab', tag);
   if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/science-home-${tag}-empty.png`, fullPage: true });
 
@@ -67,7 +67,7 @@ async function run(b, phone) {
   expect(`${tag}: report says the challenge is met`, /Challenge met/.test(await main(h)));
   await h.axe('challenge report', tag);
   if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/science-home-${tag}-challenge.png`, fullPage: true });
-  await h.p.getByRole('button', { name: 'Back to PhysicsLab' }).click(); await h.p.waitForTimeout(600);
+  await h.p.getByRole('button', { name: 'Back to the practicals' }).click(); await h.p.waitForTimeout(600);
   expect(`${tag}: PhysicsLab card shows the challenge result`, /Challenge: met/.test(await main(h)));
 
   // The Science Labs home now shows it.

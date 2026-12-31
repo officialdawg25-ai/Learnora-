@@ -5,6 +5,7 @@ import type { ComponentType } from 'react';
 import type { GraphSpec } from '../../chemlab/learning/graphs';
 import type { Fault, Lead, Part, Socket } from '../engine/circuit';
 import type { FreeBody, Motion } from '../engine/motion';
+import type { FMeas, FVar } from '../engine/fair';
 import type { LBase, LEvent, LMeasurement } from '../engine/common';
 import type { PCheck, PRubric } from './analysis';
 
@@ -27,10 +28,16 @@ export interface LWiring<S> {
 }
 /** A prediction the learner can write before a run; it is shown beside what happened, and never marked wrong. */
 export interface LPredict<S, A> { lead: string; fields: { key: string; label: string; unit: string }[]; /** The one waiting for a run. */ current(s: S): Record<string, number> | null; build(v: Record<string, number>): A }
+/** The five environments of Science & Discovery. */
+export type Environment = 'mechanics' | 'electricity' | 'waves' | 'chemistry' | 'applied';
+/** What a practical is, scientifically: stated for every experiment, shown before it starts and in its report. */
+export interface SciDef { principle: string; equations: string[]; start: string; independent: string; dependent: string; controlled: string[]; valid: string; expected: string; tolerance: string; errors: string[]; assumptions: string[] }
+/** The same moment on three levels: what is seen, what the particles do, and how it is written. */
+export interface LevelsView { see: string; particles: { name: string; colour: string; r: number; n: number; charge?: string }[]; speed: number; space: 'gas' | 'liquid' | 'solid'; note: string; symbols: string[] }
 /** What an experiment's own panel is given: the state, a way to act, and whether hints must stay hidden. */
-export interface PanelProps<S = any, A = any> { state: S; act: (a: A) => void; challenge: boolean } // eslint-disable-line @typescript-eslint/no-explicit-any
+export interface PanelProps<S = any, A = any> { state: S; act: (a: A) => void; challenge: boolean; exp?: AnyLinearExperiment } // eslint-disable-line @typescript-eslint/no-explicit-any
 export interface LinearExperiment<S extends LBase<A>, A> {
-  id: `PL-${string}`; tag: string; title: string; aim: string;
+  id: `${'PL' | 'CH' | 'EN' | 'JR'}-${string}`; tag: string; env?: Environment; /** Who it is written for: 'Grades 4–6', 'Grades 7–9', 'Grades 10–12', 'After school'. */ level?: string; sci?: SciDef; title: string; aim: string;
   objectives: string[]; background: string[]; safety: string[]; curriculumNote: string;
   engineVersion: string;
   create(seed: number): S;
@@ -44,6 +51,8 @@ export interface LinearExperiment<S extends LBase<A>, A> {
   predict?: LPredict<S, A>;
   /** A panel only this experiment has (a breadboard, an oscilloscope screen), loaded when it opens. */
   panel?(): Promise<{ default: ComponentType<PanelProps<S, A>> }>;
+  levels?(s: S): LevelsView;
+  fair?: { vars: FVar[]; meas: FMeas[]; run: string };
   /** Turns a touch on the 3D bench (`tap:<what>`) into an action, or null when it only prepares one. */
   tap?(what: string): A | null;
   step(s: S, a: A): { state: S; events: LEvent[] };

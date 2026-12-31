@@ -33,7 +33,7 @@ async function run(b, phone) {
   // Catalogue on the ChemLab home: every experiment of both labs, each with an honest curriculum status.
   await p.getByRole('button', { name: 'ChemLab', exact: true }).first().click(); await p.waitForTimeout(1200);
   const rows = await p.locator('.sci-table tbody tr').allInnerTexts();
-  expect(`${tag}: catalogue lists 9 ChemLab and 11 PhysicsLab experiments`, rows.length === 20 && rows.filter((r) => /PhysicsLab/.test(r)).length === 11);
+  expect(`${tag}: catalogue lists all ChemLab and PhysicsLab experiments, each once (${rows.length})`, rows.filter((r) => /ChemLab/.test(r)).length === 9 && rows.filter((r) => /PhysicsLab/.test(r)).length >= 20 && new Set(rows.map((r) => r.split(' ')[0])).size === rows.length);
   expect(`${tag}: no catalogue row claims a verified CAPS link`, rows.every((r) => /Awaiting verification|Not yet mapped/.test(r)));
   await axe('ChemLab home with catalogue');
   if (phone) { await p.getByRole('button', { name: 'Open menu' }).click(); await p.waitForTimeout(400); }
@@ -102,10 +102,10 @@ async function run(b, phone) {
   expect(`${tag}: technique rubric fully met for careful work`, marks.length === 5 && marks.every(([a, b]) => a === b));
   await p.locator('.cl-conclusion').fill('T squared is proportional to L. g from the gradient is close to the local value; reaction time is the main random error.');
   await p.getByRole('button', { name: 'Save report' }).click(); await p.waitForTimeout(600);
-  expect(`${tag}: saved, with an honest practice status`, /Saved on this device\. PhysicsLab reports are practice/.test(await p.innerText('main')));
+  expect(`${tag}: saved, with an honest practice status`, /Saved on this device\. Reports here are practice/.test(await p.innerText('main')));
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/pl-${tag}-3-report.png`, fullPage: true });
   await axe('report');
-  await p.getByRole('button', { name: 'Back to PhysicsLab' }).click(); await p.waitForTimeout(600);
+  await p.getByRole('button', { name: 'Back to the practicals' }).click(); await p.waitForTimeout(600);
   expect(`${tag}: home shows the report as written (kept on the device)`, /Report written/.test(await p.innerText('main')));
   expect(`${tag}: no page errors`, errors.length === 0); if (errors.length) console.log(errors.join('\n'));
   await ctx.close();

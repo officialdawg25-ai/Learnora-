@@ -64,10 +64,10 @@ async function report(h, tag, label, value, shot) {
   expect(`${tag}: technique rubric fully met for careful work`, marks.length >= 4 && marks.every(([a, b]) => a === b)); if (!marks.every(([a, b]) => a === b)) console.log(rep.slice(rep.indexOf('Technique'), rep.indexOf('Conclusion')));
   await h.p.locator('.cl-conclusion').fill('The graph is a straight line through the origin, so the relationship is proportional within the range tested.');
   await h.p.getByRole('button', { name: 'Save report' }).click(); await h.p.waitForTimeout(600);
-  expect(`${tag}: saved, with an honest practice status`, /Saved on this device\. PhysicsLab reports are practice/.test(await h.p.innerText('main')));
+  expect(`${tag}: saved, with an honest practice status`, /Saved on this device\. Reports here are practice/.test(await h.p.innerText('main')));
   if (SHOTS) await h.p.screenshot({ path: `${SHOTS}/${shot}-report.png`, fullPage: true });
   await h.axe('report', tag);
-  await h.p.getByRole('button', { name: 'Back to PhysicsLab' }).click(); await h.p.waitForTimeout(600);
+  await h.p.getByRole('button', { name: 'Back to the practicals' }).click(); await h.p.waitForTimeout(600);
   const skills = await h.p.locator('.pl-skills').innerText();
   expect(`${tag}: home summarises practical skills from the written report`, /From the technique checks in your 1 written report on this device/.test(skills) && /Analysis and calculation\s*Shown in every check so far/.test(skills));
   if (SHOTS) await h.p.locator('.pl-skills').screenshot({ path: `${SHOTS}/${shot}-skills.png` });
@@ -171,7 +171,7 @@ async function lens(b, phone) {
     return /cross-wire is sharp/.test(await last());
   };
   const pairs = [];
-  for (const pos of [45, 35, 28, 23, 19, 17]) {
+  for (const pos of [45, 38, 32, 28, 23, 19, 17]) {
     await h.act(/Place the lens on the bench/); await h.amount(pos);
     if (/No image forms/.test(await h.toasts())) continue;
     await h.act(/Place the screen on the bench/); await h.amount(Math.min(100, pos + 25));

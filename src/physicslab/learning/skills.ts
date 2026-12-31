@@ -46,6 +46,10 @@ const AREA: Record<string, Record<string, SkillArea>> = {
   'CL-08': { R1: 'procedure', R2: 'procedure', R3: 'analysis' },
 };
 
+/** The fair-test practicals (CH, EN and JR) share their criteria; anything else they check is about how the work was done. */
+const FAIR_AREA: Record<string, SkillArea> = { range: 'procedure', matched: 'measurement', fair: 'procedure', result: 'analysis' };
+const areaOf = (experiment: string, criterion: string): SkillArea | undefined => (/^(CH|EN|JR)-/.test(experiment) ? FAIR_AREA[criterion] ?? 'procedure' : AREA[experiment]?.[criterion]);
+
 export interface ReportCriterion { id: string; description: string; marks: number; awarded: number | null }
 export interface ReportResult { experimentId: string; title: string; rubric: ReportCriterion[]; hintsUsed: number }
 export interface SkillSummary {
@@ -59,7 +63,7 @@ export function skillsFrom(reports: ReportResult[]): { areas: SkillSummary[]; re
   const areas = SKILL_AREAS.map((a): SkillSummary => {
     let met = 0, checked = 0; const next: SkillSummary['next'] = [];
     for (const r of reports) for (const c of r.rubric) {
-      if (AREA[r.experimentId]?.[c.id] !== a.id || c.awarded === null) continue;
+      if (areaOf(r.experimentId, c.id) !== a.id || c.awarded === null) continue;
       checked++; if (c.awarded === c.marks) met++; else next.push({ experiment: r.title, criterion: c.description });
     }
     const status = checked === 0 ? 'none' : met === checked ? 'shown' : met > 0 ? 'partly' : 'practise';

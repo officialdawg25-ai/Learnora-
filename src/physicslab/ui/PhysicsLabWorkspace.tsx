@@ -11,8 +11,12 @@ import { CHALLENGE_RULES, challengeOutcome, challengeSlot } from '../learning/ch
 import { LinearLab, LinearReport } from './LinearLab';
 import { QualityPicker } from '../../science/QualityPicker';
 import { SkillsSummary } from './SkillsSummary';
+import { BANDS, ENVIRONMENTS, envOf, inBand, type Band } from '../learning/environments';
+import { definitionOf } from '../learning/definitions';
+import { DefinitionView } from '../../science/DefinitionView';
 import { RealWorldNotice, SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
+import type { Environment } from '../learning/experiment';
 import type { PendulumScene } from '../three/PendulumScene';
 import { emptyHud, StageHud, stageKeys, type HudState } from '../../science/stage/StageHud';
 import '../../chemlab/ui/chemlab.css';
@@ -21,15 +25,18 @@ import './physicslab.css';
 type Phase = 'home' | 'brief' | 'lab' | 'report';
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 
-const PracticeNotice = () => <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content. PhysicsLab attempts are practice: they are saved on this device only, are not yet sent to a teacher or checked by the server, and the experiments are not yet mapped to a CAPS grade or topic (awaiting review by a physical sciences educator).</p>;
+const PracticeNotice = () => <p className="cl-draft" role="note"><ShieldAlert size={14} /> Pilot content. These practicals are practice: they are saved on this device only, are not yet sent to a teacher or checked by the server, and are not yet mapped to a CAPS grade or topic (awaiting review by a physical sciences educator).</p>;
 
-type ExpId = `PL-${string}`;
-type Meta = { tag: string; title: string; aim: string; objectives: readonly string[]; background: readonly string[]; safety: readonly string[]; note: string; engineVersion: string };
+type ExpId = PAttempt['experimentId'];
+type Meta = { env: Environment; level: string; tag: string; title: string; aim: string; objectives: readonly string[]; background: readonly string[]; safety: readonly string[]; note: string; engineVersion: string };
 const META: Record<ExpId, Meta> = {
-  'PL-01': { tag: 'Mechanics', title: PL01.title, aim: PL01.aim, objectives: PL01.objectives, background: PL01.background, safety: PL01.safety, note: PL01.curriculum.note, engineVersion: PL_ENGINE_VERSION },
-  ...Object.fromEntries(LINEAR_LIST.map((e) => [e.id, { tag: e.tag, title: e.title, aim: e.aim, objectives: e.objectives, background: e.background, safety: e.safety, note: e.curriculumNote, engineVersion: e.engineVersion }])),
+  'PL-01': { env: 'mechanics', level: 'Grades 10–12', tag: 'Mechanics', title: PL01.title, aim: PL01.aim, objectives: PL01.objectives, background: PL01.background, safety: PL01.safety, note: PL01.curriculum.note, engineVersion: PL_ENGINE_VERSION },
+  ...Object.fromEntries(LINEAR_LIST.map((e) => [e.id, { env: envOf(e), level: e.level ?? 'Grades 10–12', tag: e.tag, title: e.title, aim: e.aim, objectives: e.objectives, background: e.background, safety: e.safety, note: e.curriculumNote, engineVersion: e.engineVersion }])),
 };
 const IDS: ExpId[] = ['PL-01', ...LINEAR_LIST.map((e) => e.id)];
+
+type Shown = 'physics' | 'all' | Environment;
+const inShown = (env: Environment, s: Shown) => s === 'all' || env === s || (s === 'physics' && (env === 'mechanics' || env === 'electricity' || env === 'waves'));
 
 export default function PhysicsLabWorkspace({ userId, openId }: { userId: string; openId?: string }) {
   const opening = openId && (IDS as string[]).includes(openId) ? (openId as ExpId) : null;
@@ -39,9 +46,10 @@ export default function PhysicsLabWorkspace({ userId, openId }: { userId: string
   const [saved, setSaved] = useState<Partial<Record<ExpId, PAttempt<unknown> | null>>>({});
   const [attempt, setAttempt] = useState<PAttempt<unknown> | null>(null);
   const [ack, setAck] = useState(false);
+  const [shown, setShown] = useState<Shown>(() => (openId?.startsWith('env:') ? (openId.slice(4) as Shown) : opening ? META[opening].env : 'physics')); const [band, setBand] = useState<Band | 'all'>('all');
   useEffect(() => { void Promise.all(IDS.map((id) => loadPAttempt<unknown>(userId, id))).then((all) => setSaved(Object.fromEntries(IDS.map((id, i) => [id, all[i]])))); }, [userId, phase]);
   useEffect(() => { const ids = IDS.filter((id) => LINEAR[id]); void Promise.all(ids.map((id) => loadPAttempt<unknown>(userId, challengeSlot(id)))).then((all) => setChallenges(Object.fromEntries(ids.map((id, i) => [id, all[i]])))); }, [userId, phase]);
-  const meta = META[active]; const mine = saved[active] ?? null;
+  const meta = META[active]; const definition = definitionOf(LINEAR[active] ?? { id: active }); const mine = saved[active] ?? null;
   const myChallenge = challenges[active] ?? null;
   const start = async (resume: boolean, challenge = false) => {
     const now = new Date().toISOString();
@@ -50,22 +58,29 @@ export default function PhysicsLabWorkspace({ userId, openId }: { userId: string
     const a: PAttempt<unknown> = resume && prev && !prev.submittedAt ? prev : fresh;
     await savePAttempt(userId, a); setAttempt(a); setPhase('lab');
   };
-  if (phase === 'home') return <section className="cl-page pl-page">
-    <p className="eyebrow"><span className="eyebrow-line" />LEARNORA PHYSICSLAB</p>
-    <h1 className="cl-title">Virtual physics laboratory</h1>
-    <p className="cl-lede">Set up real apparatus, take your own measurements, and find physical laws from your data. Every reading comes from the physics engine, including your reaction time on the stopwatch and the calibration of each meter.</p>
+  const card = (id: ExpId) => { const m = META[id]; const sv = saved[id]; return <button key={id} className="cl-card" onClick={() => { setActive(id); setAck(false); setPhase('brief'); }}>
+    <span className="cl-card-tag">{m.tag} · {m.level}</span>
+    <strong>{m.title}</strong><span className="cl-card-aim">{m.aim}</span>
+    <span className="cl-card-foot">{sv ? (sv.submittedAt ? 'Report written' : `In progress · ${sv.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
+    {LINEAR[id] && challenges[id] && <span className="pl-card-challenge">Challenge: {challenges[id]!.submittedAt ? (challengeOutcome(LINEAR[id], challenges[id]!).met ? 'met' : 'not met yet') : 'in progress'}</span>}
+  </button>; };
+  if (phase === 'home') { const groups = ENVIRONMENTS.filter((e) => inShown(e.id, shown)).map((e) => ({ ...e, ids: IDS.filter((id) => META[id].env === e.id && (band === 'all' || inBand(META[id].level, band))) })).filter((g) => g.ids.length);
+    return <section className="cl-page pl-page">
+    <p className="eyebrow"><span className="eyebrow-line" />LEARNORA SCIENCE &amp; DISCOVERY</p>
+    <h1 className="cl-title">{shown === 'physics' ? 'PhysicsLab: virtual physics laboratory' : shown === 'all' ? 'Every practical' : ENVIRONMENTS.find((e) => e.id === shown)!.title}</h1>
+    <p className="cl-lede">Set up real apparatus, take your own measurements, and find scientific laws from your data. Every reading comes from the science engine, with the scatter a real instrument has.</p>
     <PracticeNotice />
-    <div className="cl-cards">{IDS.map((id) => { const m = META[id]; const sv = saved[id]; return <button key={id} className="cl-card" onClick={() => { setActive(id); setAck(false); setPhase('brief'); }}>
-      <span className="cl-card-tag">{m.tag} · Practice</span>
-      <strong>{m.title}</strong><span className="cl-card-aim">{m.aim}</span>
-      <span className="cl-card-foot">{sv ? (sv.submittedAt ? 'Report written' : `In progress · ${sv.actions.length} steps`) : 'Not started'}<ChevronRight size={14} /></span>
-      {LINEAR[id] && challenges[id] && <span className="pl-card-challenge">Challenge: {challenges[id]!.submittedAt ? (challengeOutcome(LINEAR[id], challenges[id]!).met ? 'met' : 'not met yet') : 'in progress'}</span>}
-    </button>; })}</div>
+    <div className="pl-filters">
+      <div role="group" aria-label="Science environment">{([['physics', 'All physics'], ...ENVIRONMENTS.map((e) => [e.id, e.title]), ['all', 'Everything']] as [Shown, string][]).map(([k, t]) => <button key={k} aria-pressed={shown === k} onClick={() => setShown(k)}>{t}</button>)}</div>
+      <div role="group" aria-label="Grades">{(['all', ...BANDS] as const).map((k) => <button key={k} aria-pressed={band === k} onClick={() => setBand(k)}>{k === 'all' ? 'All grades' : k}</button>)}</div>
+    </div>
+    {groups.map((g) => <section key={g.id} aria-labelledby={`env-${g.id}`}><h2 className="cl-subhead" id={`env-${g.id}`}>{g.title} <span className="tiny">{g.ids.length} practical{g.ids.length === 1 ? '' : 's'}</span></h2>{g.id === 'chemistry' && <p className="tiny">Titrations, precipitation, Boyle’s law and more are on the full chemistry bench in ChemLab.</p>}<div className="cl-cards">{g.ids.map(card)}</div></section>)}
+    {!groups.length && <p className="sci-empty">No practicals here for these grades yet. Choose another environment or grade.</p>}
     <SkillsSummary saved={saved} linear={LINEAR} />
     <QualityPicker />
     <p className="tiny">Chemistry experiments are in ChemLab, where the full Science Labs catalogue is listed.</p>
     <ScienceCatalogue rows={PHYSICS_ROWS} />
-  </section>;
+  </section>; }
   if (phase === 'brief') return <section className="cl-page pl-page">
     <button className="text-button" onClick={() => setPhase('home')}><ArrowLeft size={14} /> All experiments</button>
     <h1 className="cl-title">{meta.title}</h1><p className="cl-lede">{meta.aim}</p>
@@ -76,6 +91,7 @@ export default function PhysicsLabWorkspace({ userId, openId }: { userId: string
         <h2>Controls</h2><ul className="cl-controls"><li><b>Look:</b> drag across the view.</li><li><b>Act:</b> use the action panel. Everything works without the 3D view.</li><li><b>Notebook:</b> your raw readings cannot be overwritten; record a correction instead.</li></ul>
         <p className="tiny">Curriculum: {meta.note}</p></div>
     </div>
+    {definition && <details className="sd-box"><summary>The science of this practical: variables, limits and errors</summary><DefinitionView def={definition} /></details>}
     <RealWorldNotice />
     <label className="sci-ack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I have read the safety points for this experiment.</label>
     <div className="cl-actions-row">
@@ -291,8 +307,8 @@ function PendulumReport({ userId, attempt, onBack, onDone }: { userId: string; a
     <h2>Conclusion and sources of error</h2>
     <textarea className="cl-conclusion" value={conclusion} disabled={submitted} onChange={(e) => setConclusion(e.target.value)} aria-label="Conclusion and sources of error" />
     {saveError && <p className="cl-draft" role="alert">This device could not save your report (storage may be full). Keep this page open and try again.</p>}
-    {submitted ? <p className="cl-sync verified">Saved on this device. PhysicsLab reports are practice: they are not yet sent to a teacher or verified by the server.</p>
+    {submitted ? <p className="cl-sync verified">Saved on this device. Reports here are practice: they are not yet sent to a teacher or verified by the server.</p>
       : <div className="cl-actions-row"><button className="button button-dark" onClick={() => void submit()}>Save report</button></div>}
-    {submitted && <button className="button" onClick={onDone}>Back to PhysicsLab</button>}
+    {submitted && <button className="button" onClick={onDone}>Back to the practicals</button>}
   </section>;
 }

@@ -50,5 +50,9 @@ export default defineConfig({
   build: { rollupOptions: { output: { experimentalMinChunkSize: 1000, manualChunks: (id) => (id.includes('/node_modules/three/') && !/examples\/jsm\/(loaders|libs|geometries)\//.test(id) ? 'three3d'
     // What every laboratory scene shares (room, materials, hands, instruments) is one download, kept for the next lab.
     : /\/src\/science\/stage\/(?!Stage|rig|glb)[\w/]+\.ts$/.test(id) ? 'stage'
+    // The practicals themselves, apart from the screens that show them, in pieces by subject.
+    : /\/src\/physicslab\/(learning|engine)\/(motion|flight|projectile|vertical|firstlaw|thirdlaw|collision|doppler|newton|friction|momentum|energy|power|hooke)\.ts$/.test(id) ? 'practicals-mechanics'
+    : /\/src\/physicslab\/(learning|engine)\/(circuit|schematic|ohm|networks|board|boardmap|boardlab|scope|scopelab|hand)\.ts$/.test(id) ? 'practicals-electricity'
+    : /\/src\/physicslab\/practicals\/\w+\.ts$/.test(id) ? 'practicals-science'
     : id.includes('/src/science/quality') ? 'quality' : undefined) } } }, // on its own: pages outside the 3D labs read it too
 })

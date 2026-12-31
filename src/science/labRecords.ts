@@ -10,13 +10,14 @@ import { PL01, pendulumRubric } from '../physicslab/learning/analysis';
 import { replayWith } from '../physicslab/learning/experiment';
 import { LINEAR } from '../physicslab/learning/registry';
 import { challengeOutcome } from '../physicslab/learning/challenge';
+import { labOf } from '../physicslab/learning/environments';
 import { listPAttempts } from '../physicslab/learning/store';
 import type { ReportResult } from '../physicslab/learning/skills';
 import { chemReport, chemState } from './chemReports';
 
 export interface NotebookValue { key: string; value: number; seq: number; corrects?: number }
 export interface LabEntry {
-  lab: 'ChemLab' | 'PhysicsLab'; experimentId: string; title: string;
+  lab: 'ChemLab' | 'PhysicsLab' | 'Discovery'; experimentId: string; title: string;
   kind: 'Practice' | 'Challenge' | 'Set by your teacher';
   startedAt: string; savedAt: string; submittedAt?: string; steps: number;
   /** The learner's notebook entries, in the order they were written (corrections included). */ records: NotebookValue[];
@@ -36,7 +37,7 @@ export async function loadLabEntries(userId: string): Promise<LabEntry[]> {
       records: state ? state.records.map((r) => ({ ...r })) : [], report: chemReport(a, state), challengeMet: null, replayable: !!state });
   }
   for (const a of phys) {
-    const base = { lab: 'PhysicsLab' as const, experimentId: a.experimentId, kind: a.mode === 'challenge' ? 'Challenge' as const : 'Practice' as const, startedAt: a.startedAt, savedAt: a.savedAt, submittedAt: a.submittedAt, steps: a.actions.length };
+    const base = { lab: labOf(a.experimentId), experimentId: a.experimentId, kind: a.mode === 'challenge' ? 'Challenge' as const : 'Practice' as const, startedAt: a.startedAt, savedAt: a.savedAt, submittedAt: a.submittedAt, steps: a.actions.length };
     try {
       if (a.experimentId === 'PL-01') {
         const ok = a.engineVersion === PL_ENGINE_VERSION; const s = ok ? replayPendulum(a.seed, a.actions as PAction[]) : null;
