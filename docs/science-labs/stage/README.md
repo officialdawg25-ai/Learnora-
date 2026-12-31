@@ -13,5 +13,6 @@ PhysicsLab PL-05, Newton's second law. Written 27 December 2026.
 | [05-verification.md](05-verification.md) | Tests, screenshots, budgets and the limits of what was verified |
 | [06-chemlab-realism.md](06-chemlab-realism.md) | ChemLab: which of twelve rendering techniques are used, why, and the colour check |
 | [07-one-look-storage-and-controls.md](07-one-look-storage-and-controls.md) | Both labs: shared look, hands, labelled bottles, storage, and controls worked by hand |
+| [08-walking-round-and-holding.md](08-walking-round-and-holding.md) | ChemLab: walking all the way round the bench; hands that hold the real shape of each item |
 
 Screenshots are in [shots/](shots/). They are software (SwiftShader) renders from headless Chromium, not a real GPU or phone.

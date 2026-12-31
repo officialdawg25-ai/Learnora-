@@ -17,22 +17,26 @@ import { cupboard, fumeCupboard, safetyRack, sign, sink, stockCupboard, wasteCan
 import { grains, lumps } from './grains';
 import { Bubbles, Flecks, Steam } from './liquids';
 import { shelfOf, stockLabel } from './stock';
+import { ahead, BENCH_FRONT, BENCH_X, BLOCKS, free, SLOT_STEP, SLOT_X, step } from './walk';
 import { Controls, type Control } from '../../science/stage/control';
 import { disposeTree, lead } from '../../science/stage/objects/parts';
 import type { ShelfUnit } from '../../science/stage/store';
-import { BURETTE, GLASS, STAND_BASE, buildModel, contactShadow, heightForVolume, lightPool, liquidGeometry, type ModelInfo } from './models';
+import { BURETTE, GLASS, STAND_BASE, SPAN, buildModel, contactShadow, heldLike, heightForVolume, lightPool, liquidGeometry, type ModelInfo } from './models';
 import { LabPicture } from '../../science/stage/picture';
-import { disposeHandCache, HandRig } from '../../science/stage/hand';
+import { graspOf, type Grasp } from '../../science/stage/grasp';
+import { disposeHandCache, HandRig, outlineOf } from '../../science/stage/hand';
 
 const BENCH_TOP = 0.9;
 const BENCH_Z = -0.6;
 const EYE = 1.62;
-const SLOT_X = (i: number) => -2.1 + i * 0.6;
 const CELL: [number, number][] = [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.12], [0.14, 0.12], [0, 0]];
 const REACH = 2.4;
 
 interface ItemNode { inst: Instance; info: ModelInfo; root: THREE.Group; proxy: THREE.Mesh; shadow: THREE.Mesh | null; liquid: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial> | null; solid: THREE.Object3D | null; liquidKey: string; ice: THREE.Object3D | null; bubbles: Bubbles | null; flecks: Flecks | null; steam: Steam | null; pool: ReturnType<typeof lightPool> | null; liquidH: number; box: THREE.Box3;
   /** The liquid on its way from what it was to what the engine now says it is. */ mix: { t: number; h0: number; c0: THREE.Color; o0: number; h1: number; c1: THREE.Color; o1: number } | null }
+
+/** Items that feel the same in the hand: a jar and a bottle are both stock bottles, but not the same shape. */
+const gripKey = (n: ItemNode) => `${n.inst.equipment} ${n.info.topY}`;
 
 export type Gesture = 'pour' | 'swirl' | 'drop' | 'run';
 
@@ -117,7 +121,7 @@ export class LabScene {
     this.falling = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), dress(new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.6, roughness: 0.04, clearcoat: 1 }), { depth: true, glass: { edge: 0.8 } })); this.falling.visible = false; this.scene.add(this.falling);
     this.controls = new Controls(host, this.renderer.domElement, this.camera);
     this.bindInput();
-    (this.renderer.domElement as HTMLCanvasElement & { labProbe?: unknown }).labProbe = { screenPoint: (id: string) => this.screenPoint(id), settled: () => this.focus === null, control: (id: string) => { this.camera.updateMatrixWorld(); const c = this.controls.get(id); return c ? this.controls.screen(c) : null; }, shelf: (id: string) => this.homes?.has(id) ?? false, look: () => ({ ...this.picture.look(), steam: [...this.items.values()].filter((n) => n.steam).length }) };
+    (this.renderer.domElement as HTMLCanvasElement & { labProbe?: unknown }).labProbe = { screenPoint: (id: string) => this.screenPoint(id), settled: () => this.focus === null, spot: () => ({ x: this.pos.x, z: this.pos.z, yaw: this.yaw }), held: () => { const gap = this.hands.gap(); return gap === null ? null : { gap }; }, control: (id: string) => { this.camera.updateMatrixWorld(); const c = this.controls.get(id); return c ? this.controls.screen(c) : null; }, shelf: (id: string) => this.homes?.has(id) ?? false, look: () => ({ ...this.picture.look(), steam: [...this.items.values()].filter((n) => n.steam).length }) };
     this.resize();
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
@@ -129,25 +133,25 @@ export class LabScene {
     // The shared Science Labs room (src/science/stage/room.ts), fitted out for chemistry: walls, windows
     // and daylight, the oak bench with gas taps and sockets, reagent side bench, furniture, shadows. Its
     // bench front edge is at z = 0, so it is moved back to line up with this lab's bench (front edge at
-    // BENCH_Z + 0.425), keeping every slot, item position and pick zone where it was.
+    // BENCH_Z + 0.425). It is shorter than the room (walk.ts), so there is a way round it on every side.
     const before = new Set(s.children);
-    const room = buildLabRoom(s, this.lib, this.profile, { bench: { x0: -2.6, x1: 2.6 }, board: [], fit: 'chemistry' });
+    const room = buildLabRoom(s, this.lib, this.profile, { bench: { x0: -BENCH_X, x1: BENCH_X }, board: [], fit: 'chemistry' });
     // Shadows for the whole chemistry bench (it is longer than the physics one), with a soft edge.
     // The key light is slightly cool to balance the warm light bounced off the oak: a white tile must look
     // white, because indicator colours are judged against it.
     room.lights.key.color.set(0xe9f0ff);
-    const sc = room.lights.key.shadow; sc.camera.left = -2.9; sc.camera.right = 2.9; sc.camera.updateProjectionMatrix(); sc.radius = this.profile.softShadows ? 3 : 1.8;
+    const sc = room.lights.key.shadow; sc.camera.left = -2.5; sc.camera.right = 2.5; sc.camera.updateProjectionMatrix(); sc.radius = this.profile.softShadows ? 3 : 1.8;
     const dz = BENCH_Z + 0.425;
     for (const o of s.children) if (!before.has(o)) o.position.z += dz;
-    // Fume cupboard beyond the sink; sink at the right-hand end, waste container at the left.
-    s.add(fumeCupboard(this.lib, 2.78, BENCH_TOP, -2.15), sink(2.45, BENCH_TOP, BENCH_Z + 0.02), wasteCan(-2.46, BENCH_TOP, BENCH_Z - 0.2));
-    const can = contactShadow(0.27, 0.2, 0.7); can.position.set(-2.46, BENCH_TOP + 0.0015, BENCH_Z - 0.2); s.add(can);
+    // Sink in the counter under the right-hand window with the fume cupboard beside it; waste container at the left end of the bench.
+    s.add(fumeCupboard(this.lib, 2.78, BENCH_TOP, -2.15), sink(2.0, BENCH_TOP, -2.02), wasteCan(-2.09, BENCH_TOP, BENCH_Z - 0.2));
+    const can = contactShadow(0.27, 0.2, 0.7); can.position.set(-2.09, BENCH_TOP + 0.0015, BENCH_Z - 0.2); s.add(can);
     for (const [text, y, z, w, h] of [['Eyewash station', 1.7, 2.3, 0.4, 0.12], ['Safety equipment', 1.86, 0.75, 0.45, 0.1]] as const) { const m = sign(text, w, h, '#1b6b45'); m.position.set(3.588, y, z); m.rotation.y = -Math.PI / 2; s.add(m); }
     this.store = cupboard(this.lib, -3.6); s.add(this.store.group, safetyRack(this.lib, 3.6, 0.75));
     const cupProxy = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.0, 2.8), new THREE.MeshBasicMaterial()); cupProxy.position.set(-3.57, 1.05, 0.2); cupProxy.visible = false; cupProxy.userData.pick = { kind: 'storage' }; s.add(cupProxy); this.pickables.push(cupProxy);
     // Bench slots (invisible pick zones for putting things down).
     for (let i = 0; i < 8; i++) {
-      const zone = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.01, 0.7), new THREE.MeshBasicMaterial()); zone.position.set(SLOT_X(i), BENCH_TOP + 0.005, BENCH_Z + 0.02); zone.visible = false;
+      const zone = new THREE.Mesh(new THREE.BoxGeometry(SLOT_STEP - 0.02, 0.01, 0.7), new THREE.MeshBasicMaterial()); zone.position.set(SLOT_X(i), BENCH_TOP + 0.005, BENCH_Z + 0.02); zone.visible = false;
       zone.userData.pick = { kind: 'slot', slot: `B${i + 1}` }; s.add(zone); this.pickables.push(zone);
       const tag = sign(`B${i + 1}`, 0.06, 0.03, '#3a4048', 256); tag.position.set(SLOT_X(i), BENCH_TOP + 0.001, BENCH_Z + 0.37); tag.rotation.x = -Math.PI / 2; s.add(tag);
     }
@@ -161,7 +165,7 @@ export class LabScene {
       if (!node) node = this.createItem(inst);
       node.inst = inst;
     }
-    if (!this.homes) this.stockUp(state);
+    if (!this.homes) { this.stockUp(state); this.later = window.setTimeout(() => this.getReady(), 1200); }
     this.layout(state);
     this.spill.visible = state.spills > 0;
     this.shards.visible = Object.values(state.instances).some((i) => i.location.kind === 'broken');
@@ -257,15 +261,13 @@ export class LabScene {
       placed.set(inst.id, p);
       void node; return p;
     };
-    let holding: { hold: number } | null = null;
+    let holding: Grasp | null = null;
     for (const inst of all) {
       const node = this.items.get(inst.id)!;
       const L = inst.location;
       if (L.kind === 'hand') {
         if (node.root.parent !== this.hands.right.grip) this.hands.right.grip.add(node.root);
-        const h = -node.info.topY * (inst.equipment === 'burette-50' ? 0.5 : 0.35), wide = Math.min(node.box.max.x - node.box.min.x, node.box.max.z - node.box.min.z) / 2; node.root.position.set(0, h, 0);
-        holding = { hold: Math.max(0.006, Math.min(0.05, node.info.profile ? this.girth(node.info.profile, -h) : wide)) };
-        node.root.rotation.set(0, 0, 0); node.root.visible = true;
+        node.root.position.set(0, 0, 0); node.root.visible = true; node.info.span?.(SPAN); const g = this.gripOf(node); holding = g; node.root.quaternion.copy(g.turn);
       } else {
         if (node.root.parent !== this.scene) this.scene.add(node.root);
         const p = resolve(inst); node.root.position.copy(p); const home = L.kind === 'storage' ? this.homes!.get(inst.id) : undefined; node.root.rotation.set(0, home?.ry ?? 0, home?.rz ?? 0, 'YXZ');
@@ -274,6 +276,7 @@ export class LabScene {
           const a = resolve(state.instances[L.a]), b = resolve(state.instances[L.b]);
           node.info.span(Math.hypot(b.x - a.x, b.z - a.z)); node.root.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
         }
+        else node.info.span?.(SPAN);
         node.root.visible = L.kind !== 'worn' && L.kind !== 'broken';
       }
       if (node.info.rest) node.info.rest.visible = L.kind !== 'hand';
@@ -288,6 +291,26 @@ export class LabScene {
     this.hands.held = holding;
   }
   private girth(p: [number, number][], y: number) { let r = p[0][0]; for (const [q, h] of p) if (h <= y) r = q; return r + 0.002; }
+
+  private grips = new Map<string, Grasp & { turn: THREE.Quaternion }>();
+  /** How this item is held: worked out once from its own glass and plastic, without what is in it. */
+  private gripOf(n: ItemNode) {
+    const kind = gripKey(n); let g = this.grips.get(kind);
+    if (!g) {
+      const aside = [n.info.rest, n.shadow, n.pool, n.liquid, n.solid, n.ice, n.bubbles?.mesh, n.flecks?.group, n.steam?.group].filter((o) => !!o) as THREE.Object3D[], was = aside.map((o) => o.visible);
+      for (const o of aside) o.visible = false; const how = heldLike(n.inst.equipment); g = { ...graspOf(kind, outlineOf(n.root, how.turn), how), turn: how.turn }; aside.forEach((o, i) => { o.visible = was[i]; }); this.grips.set(kind, g);
+    }
+    return g;
+  }
+
+  /** Works the grips out one by one while nothing else is happening, before the learner needs them. */
+  private getReady() {
+    const n = [...this.items.values()].find((q) => !this.primed.has(gripKey(q)) && q.inst.location.kind === 'storage' && this.pack.equipment[q.inst.equipment]?.category !== 'safety'); if (this.disposed || !n) return;
+    if (this.drag || this.controls.held || this.keys.size || this.mouse.down || this.focus || this.gestures.length) { this.later = window.setTimeout(() => this.getReady(), 600); return; }
+    if (!this.grips.has(gripKey(n))) this.gripOf(n); else { this.hands.right.ready(this.gripOf(n)); this.primed.add(gripKey(n)); }
+    this.later = window.setTimeout(() => this.getReady(), 250);
+  }
+  private later = 0; private primed = new Set<string>();
 
   private leads: THREE.Group[] = [];
   /** Test leads: plugged into the meter's sockets and clipped to the tops of the electrodes. */
@@ -406,7 +429,7 @@ export class LabScene {
     // Walk up to the item: about arm's length, so it is large but the neighbouring bench positions stay in
     // view for dragging (a portrait phone has a narrow field of view, so it stands a little further back).
     const stand = this.camera.aspect < 0.8 ? 0.72 : 0.68;
-    if (flat > stand + 0.1) { const k = (flat - stand) / flat; this.pos.x += d.x * k; this.pos.z += d.z * k; this.clampPos(); }
+    if (flat > stand + 0.1) { const k = (flat - stand) / flat; const x = this.pos.x + d.x * k, z = this.pos.z + d.z * k, b = BLOCKS[0], over = x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1; const p = free({ x, z: over ? BENCH_FRONT + b.keep : z }); this.pos.x = p.x; this.pos.z = p.z; } // never on top of the bench: in front of it
     const d2 = node.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, node.info.topY * 0.5, 0)).sub(this.pos);
     this.focus = { yaw: Math.atan2(-d2.x, -d2.z), pitch: Math.atan2(d2.y, Math.hypot(d2.x, d2.z)) };
     this.setTarget({ kind: 'instance', id }, null);
@@ -517,8 +540,6 @@ export class LabScene {
     this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch));
   }
 
-  private clampPos() { this.pos.x = Math.max(-2.55, Math.min(2.9, this.pos.x)); this.pos.z = Math.max(-0.05, Math.min(2.9, this.pos.z)); }
-
   private resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
     this.renderer.setSize(w, h, false); this.picture.resize(); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.wake();
@@ -627,18 +648,18 @@ export class LabScene {
     if (moving) { this.wake(400); if (turning && this.focus === null) this.mouseMoved = true; }
     if (!document.hidden && !this.contextLost && now < this.activeUntil) {
       if (this.picture.pace(rawDt)) this.resize();
-      const speed = 1.6 * dt;
+      const speed = 1.6 * Math.min(0.12, rawDt); // real elapsed time: a slow phone walks as fast
       let fx = 0, fz = 0;
       if (this.keys.has('w') || this.keys.has('arrowup')) fz -= 1;
       if (this.keys.has('s') || this.keys.has('arrowdown')) fz += 1;
       if (this.keys.has('a')) fx -= 1;
       if (this.keys.has('d')) fx += 1;
-      if (this.keys.has('arrowleft') || this.keys.has('q')) this.look(-260 * dt, 0);
-      if (this.keys.has('arrowright') || this.keys.has('e')) this.look(260 * dt, 0);
+      if (this.keys.has('arrowleft') || this.keys.has('q')) this.look(-260 * Math.min(0.12, rawDt), 0);
+      if (this.keys.has('arrowright') || this.keys.has('e')) this.look(260 * Math.min(0.12, rawDt), 0);
       if (this.touchMove.id >= 0) { fx += Math.max(-1, Math.min(1, this.touchMove.dx / 60)); fz += Math.max(-1, Math.min(1, this.touchMove.dy / 60)); }
       if (fx || fz) {
         const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-        this.pos.x += (fx * cos + fz * sin) * speed; this.pos.z += (-fx * sin + fz * cos) * speed; this.clampPos();
+        const l = Math.max(1, Math.hypot(fx, fz)), p = step(this.pos, ((fx * cos + fz * sin) * speed) / l, ((-fx * sin + fz * cos) * speed) / l); this.pos.x = p.x; this.pos.z = p.z;
       }
       if (this.focus) {
         const k = this.reducedMotion ? 1 : 1 - Math.exp(-6 * Math.min(0.25, rawDt)); // real elapsed time: a slow device turns as fast, in fewer frames
@@ -653,7 +674,7 @@ export class LabScene {
       else if (this.mouse.inside && !this.mouse.down && !this.drag && !this.controls.held && this.mouseMoved) { this.pickAt(this.mouse.x, this.mouse.y); this.mouseMoved = false; }
       this.animateGestures(now, dt);
       for (const n of nodes) { if (n.mix) this.mixStep(n, dt); if (this.reducedMotion || !n.root.visible) continue; n.bubbles?.step(dt); n.flecks?.step(dt); n.steam?.step(dt); }
-      if (this.highlight) this.highlight.update();
+      if (this.highlight) { this.highlight.visible = !(this.target?.kind === 'instance' && this.state?.instances[this.target.id]?.location.kind === 'hand'); this.highlight.update(); } // no frame round what is already in the hand
       this.picture.render(this.camera, rawDt, this.reducedMotion || this.drag !== null || this.controls.held !== null);
     }
     this.raf = requestAnimationFrame(this.loop);
@@ -665,12 +686,12 @@ export class LabScene {
       g.t += dt; const node = this.items.get(g.id); const p = Math.min(1, g.t / 0.9);
       const wave = Math.sin(p * Math.PI);
       if (g.kind === 'pour') this.hands.tilt = wave * 1.1;
-      if (g.kind === 'swirl' && node) { node.root.rotation.x = Math.sin(g.t * 18) * 0.06 * (1 - p); node.root.rotation.z = Math.cos(g.t * 18) * 0.06 * (1 - p); }
+      if (g.kind === 'swirl' && node) { if (node.inst.location.kind === 'hand') this.hands.tilt = Math.sin(g.t * 18) * 0.06 * (1 - p); // the hand moves with it
+        else { node.root.rotation.x = Math.sin(g.t * 18) * 0.06 * (1 - p); node.root.rotation.z = Math.cos(g.t * 18) * 0.06 * (1 - p); if (p >= 1) node.root.rotation.set(0, 0, 0); } }
       const b = this.items.get(g.id); if (g.kind === 'drop' || g.kind === 'run') { if (b?.info.hold) { if (g.t === dt) this.hands.reach(b.info.hold.getWorldPosition(new THREE.Vector3()), 'pinch', 700); b.info.hold.rotation.x = Math.PI / 2 - wave * (g.kind === 'run' ? 1.4 : 0.35); } this.showFalling(g.id, g.kind, g.t, p); }
-      if (p >= 1 && node) node.root.rotation.set(0, 0, 0);
       return p < 1;
     });
-    this.hands.update(now, dt);
+    this.hands.room = ahead(this.pos, this.yaw) / Math.max(0.3, Math.cos(this.pitch)); this.hands.update(now, dt);
   }
 
   /** What leaves the burette tip: one drop that swells, detaches and falls freely, or a thin steady stream. */
@@ -685,7 +706,7 @@ export class LabScene {
   }
 
   dispose() {
-    this.disposed = true; cancelAnimationFrame(this.raf); this.unbind(); this.controls.dispose();
+    this.disposed = true; clearTimeout(this.later); cancelAnimationFrame(this.raf); this.unbind(); this.controls.dispose();
     if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose(); });
     disposeGeometryCache(); disposeContactShadow(); this.lib.dispose(); clearTextureCache();

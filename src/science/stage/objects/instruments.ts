@@ -57,7 +57,7 @@ export function multimeter(kind: 'A' | 'V', o: { unit?: string; lean?: number } 
   const sockets = {} as Multimeter['sockets'];
   for (const [x, c] of [[-0.0152, 0x141414], [0.0152, 0xc62a20]] as const) { const s = socket(c); s.rotation.x = Math.PI / 2; s.position.set(x, -L / 2 + 0.0195, 0); face.add(s); }
   // Folding stand behind, from the back of the case to the bench.
-  const lean = o.lean ?? 0.62, back = Math.sin(lean) * L * 0.72; if (lean > 0.1) { const leg = mesh(rbox(W * 0.55, 0.003, Math.hypot(back, 0.03), 0.001, 1), frame, [0, back / 2, -Math.cos(lean) * L * 0.72 - 0.012]); leg.rotation.x = -Math.atan2(back, -0.03); g.add(leg); }
+  const lean = o.lean ?? 0.62, back = Math.sin(lean) * L * 0.72; if (lean > 0.1) { const leg = mesh(rbox(W * 0.55, 0.003, Math.hypot(back, 0.03), 0.001, 1), frame, [0, back / 2, -Math.cos(lean) * L * 0.72 - 0.015]); leg.name = 'stand'; leg.rotation.x = -Math.atan2(back, 0.03); /* top on the case, foot behind it */ g.add(leg); }
   g.updateMatrixWorld(true); for (const [n, x] of [['black', -0.0152], ['red', 0.0152]] as const) sockets[n] = g.worldToLocal(face.localToWorld(new THREE.Vector3(x, -L / 2 + 0.0195, 0.005)));
   if (o.unit) d.show('- - -', o.unit); return { group: g, lcd: d, sockets };
 }

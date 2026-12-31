@@ -42,6 +42,18 @@ const DARK = dress(new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 
 const WHITE = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.4 });
 const PLASTIC = (c: number) => dress(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }), MOULDED);
 
+/** Ends of the salt bridge as it is stored and carried (m apart). */
+export const SPAN = 0.14;
+/** How the odd-shaped pieces are carried: turned upright, held at a given height, or in both hands. */
+export function heldLike(equipment: string): { turn: THREE.Quaternion; at?: number; two?: boolean } {
+  const turn = (x: number, z: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, 0, z));
+  if (equipment === 'gas-syringe-100') return { turn: turn(0, Math.PI / 2), at: 0.105 }; // round the barrel
+  if (equipment === 'burette-clamp') return { turn: turn(-Math.PI / 2, 0), at: 0.052 }; // by its arm
+  if (equipment === 'ph-meter') return { turn: turn(0, 0), at: 0.015, two: true }; // by the meter, never by the electrode
+  if (equipment === 'voltmeter') return { turn: turn(0, 0), two: true };
+  return { turn: turn(0, 0) };
+}
+
 /** A vessel's inner profile: radius (m) at height y (m) above its base. Used for glass and liquid. */
 export type Profile = [number, number][]; // [radius, y] from bottom to top
 
