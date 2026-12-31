@@ -1,0 +1,11 @@
+// ChemLab has the same tutor beside its bench: the science at three depths, wrong ideas, revision, and the online question.
+const { chromium } = require('playwright'); const { open, expect, state } = require('./lib/physicslab-ui.cjs');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  for (const phone of [false, true]) { const tag = `chemlab tutor ${phone ? 'phone' : 'desktop'}`; let asked = null;
+    const h = await open(b, phone, 'ChemLab', {}, { reply: (path, req) => { if (path.endsWith('/functions/v1/learnora-ai')) { asked = req.postDataJSON(); return { answer: 'Heat goes into changing the state.', disclaimer: 'AI answer. Check it.' }; } } }), p = h.p;
+    await p.getByRole('button', { name: /Heating curve of water/ }).first().click(); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Enter the laboratory' }).click(); await p.waitForTimeout(1500);
+    await p.getByRole('tab', { name: 'Tutor' }).click(); await p.locator('.si-card').first().waitFor(); const text = () => p.locator('.si').innerText(), a = await text(); expect(`${tag}: it gives the idea and what to think about`, /The idea/.test(a) && /Think about this/i.test(a));
+    await p.getByRole('button', { name: 'Advanced', exact: true }).click(); expect(`${tag}: the advanced depth adds limits`, /Where it holds/.test(await text())); await h.axe('tutor', tag); if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/chemtutor-${phone ? 'phone' : 'desktop'}.png` });
+    await p.getByLabel('Your question').fill('Why is it flat at zero?'); await p.getByRole('button', { name: 'Ask', exact: true }).click(); await p.waitForTimeout(600); expect(`${tag}: a question is sent with the facts and no name`, !!asked && /Heating|heating/.test(JSON.stringify(asked)) && !/@|learner_user_id/.test(JSON.stringify(asked)));
+    expect(`${tag}: no page errors`, !h.errors.length); if (h.errors.length) console.log(h.errors.join('\n')); await h.ctx.close(); }
+  await b.close(); if (state.failed) { console.log(state.failed + ' failed'); process.exit(1); } console.log('All passed'); })().catch((e) => { console.error(e); process.exit(1); });

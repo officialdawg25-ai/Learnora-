@@ -1,4 +1,5 @@
-import React from 'react'; import ReactDOM from 'react-dom/client'; import App from './App'; import ConnectionBanner from './components/system/ConnectionBanner'; import './styles.css'; import './portal-refresh.css'; import { recoverFromStaleCode, startUpdateChecks } from './lib/appUpdate';
+import React from 'react'; import ReactDOM from 'react-dom/client'; import App from './App'; import ConnectionBanner from './components/system/ConnectionBanner'; import './styles.css'; import './portal-refresh.css'; import { recoverFromStaleCode, startUpdateChecks } from './lib/appUpdate'; import { startProblemLog } from './lib/problemLog';
+startProblemLog();
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><ConnectionBanner/><App/></React.StrictMode>);
 // Offline app shell. The Android app shows the live site (capacitor.config.ts), so it uses the same service
 // worker; only a copy running from the files bundled in the APK (origin https://localhost) skips it.

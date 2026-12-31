@@ -21,7 +21,7 @@ async function open(b, phone, nav = 'PhysicsLab', extra = {}, mock = {}) {
   await p.route('**/*.supabase.co/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const j = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    if (mock.reply) { const m = await mock.reply(path, route.request(), j); if (m === 'abort') return route.abort('internetdisconnected'); if (m !== undefined) return j(m); }
+    if (mock.reply) { const m = await mock.reply(path, route.request(), j); if (m?.missing) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'Could not find it in the schema cache' }) }); if (m === 'abort') return route.abort('internetdisconnected'); if (m !== undefined) return j(m); }
     if (path.includes('/auth/v1/user')) return j(session.user);
     if (path.endsWith('/user_roles')) return j([{ role: mock.role ?? 'learner', status: 'active' }]);
     if (path.endsWith('/rpc/my_entitlements')) return j({ plans: ['learner_free'], features: {} });

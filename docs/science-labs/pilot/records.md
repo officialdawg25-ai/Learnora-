@@ -43,7 +43,7 @@ Minutes to prepare; practicals set; help needed and from whom; what a learner no
 
 ## Incidents
 
-Date, school, device, what happened, work lost (yes or no), how it was solved, minutes. Count an app that closes by itself as a crash. Learnora does not record crashes on its own yet, so this list is the source.
+Date, school, device, what happened, work lost (yes or no), how it was solved, minutes. Count an app that closes by itself as a crash. Learnora keeps the last 20 faults on each device (Science Labs, This device) and sends them only if someone adds them to a report, so this list stays the main source.
 
 ## Offline check
 

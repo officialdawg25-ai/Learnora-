@@ -8,6 +8,10 @@ import { LINEAR } from '../../physicslab/learning/registry';
 import { listPAttempts, loadPAttempt, newPSeed, savePAttempt, type PAttempt, type Sent } from '../../physicslab/learning/store';
 import { benchHash } from '../../physicslab/learning/verify';
 
+/** True when the server does not have the tables or functions for schools yet, which is not a connection problem. */
+export const notSwitchedOn = (e: { code?: string } | null | undefined) => ['PGRST202', 'PGRST205', '42P01', '42883'].includes(e?.code ?? '');
+export const NOT_ON = 'Setting work for a class is not switched on yet on the Learnora server.';
+
 export type TaskMode = 'guided' | 'investigate' | 'assess';
 export interface Task {
   id: string; class_name: string; experiment_id: PAttempt['experimentId']; mode: TaskMode; opens_at: string; closes_at: string; instructions: string;

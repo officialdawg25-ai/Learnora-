@@ -7,6 +7,7 @@ import { BANDS, ENVIRONMENTS, envOf, inBand } from '../../physicslab/learning/en
 import { LINEAR, LINEAR_LIST } from '../../physicslab/learning/registry';
 import '../../chemlab/ui/chemlab.css';
 import '../../physicslab/ui/physicslab.css';
+import { NOT_ON, notSwitchedOn } from './tasks';
 import '../science.css';
 import './school.css';
 
@@ -17,14 +18,14 @@ interface Overview { min_group: number; numbers: Numbers; site: Site | null; pra
 const EMPTY: Site = { province: 'Gauteng', district: '', laboratory: 'none', electricity: 'reliable', internet: 'unreliable', learner_devices: 0, note: '' }, few = (n: number | null, min = 5) => (n === null ? `Fewer than ${min}` : n);
 
 export default function SchoolScience({ organisationId, onNotice }: { organisationId: string; onNotice: (m: string) => void }) {
-  const [o, setO] = useState<Overview | null>(null), [state, setState] = useState<'loading' | 'ready' | 'hidden' | 'failed'>('loading'), [f, setF] = useState<Site>(EMPTY), [busy, setBusy] = useState(false), [why, setWhy] = useState('');
-  const load = useCallback(async () => { if (!supabase) return; const { data, error } = await supabase.rpc('science_school_overview', { p_org: organisationId }); if (error) { setState(error.code === '42501' ? 'hidden' : 'failed'); return; } const d = data as Overview; setO(d); if (d.site) setF({ ...EMPTY, ...d.site }); setState('ready'); }, [organisationId]);
+  const [o, setO] = useState<Overview | null>(null), [state, setState] = useState<'loading' | 'ready' | 'hidden' | 'failed' | 'off'>('loading'), [f, setF] = useState<Site>(EMPTY), [busy, setBusy] = useState(false), [why, setWhy] = useState('');
+  const load = useCallback(async () => { if (!supabase) return; const { data, error } = await supabase.rpc('science_school_overview', { p_org: organisationId }); if (error) { setState(error.code === '42501' ? 'hidden' : notSwitchedOn(error) ? 'off' : 'failed'); return; } const d = data as Overview; setO(d); if (d.site) setF({ ...EMPTY, ...d.site }); setState('ready'); }, [organisationId]);
   useEffect(() => { setState('loading'); setF(EMPTY); void load(); }, [load]);
   if (state === 'hidden') return null; const n = o?.numbers, sel = (k: 'laboratory' | 'electricity' | 'internet', label: string, opts: [string, string][]) => <label className="cl-field">{label}<select value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}>{opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
   const save = async (e: React.FormEvent) => { e.preventDefault(); if (!supabase) return; setBusy(true); setWhy(''); const { error } = await supabase.rpc('science_save_site', { p_org: organisationId, p: f }); setBusy(false); if (error) setWhy(`Not saved: ${error.message}`); else { onNotice('Your school’s laboratory details are saved.'); void load(); } };
   const used = new Set(o?.practicals.map((p) => p.experiment_id));
   return <section className="studio-panel sc" aria-labelledby="sc-school"><p className="eyebrow">SCIENCE &amp; DISCOVERY</p><h2 id="sc-school">Practical science in your school</h2>
-    {!o || !n ? <p role="status">{state === 'failed' ? 'This part could not load. Check your connection.' : 'Loading…'}</p> : <>
+    {!o || !n ? <p role="status">{state === 'off' ? NOT_ON : state === 'failed' ? 'This part could not load. Check your connection.' : 'Loading…'}</p> : <>
       <div className="sc-tiles"><div><b className={n.active_learners === null ? 'words' : undefined}>{few(n.active_learners)}</b>learners active in the last 30 days</div><div><b>{n.educators_assigning} of {n.educators}</b>educators have set practicals</div><div><b>{n.educators_trained} of {n.educators}</b>educators have done training</div><div><b className={n.assigned === null || n.handed_in === null ? 'words' : undefined}>{n.assigned === null || n.handed_in === null ? 'Not shown yet' : n.assigned ? `${Math.round((100 * n.handed_in) / n.assigned)}%` : '–'}</b>of set work handed in</div><div><b className={n.average === null ? 'words' : undefined}>{n.average === null ? 'Not shown yet' : `${n.average}%`}</b>average technique mark</div></div>
       <p className="tiny">Numbers for fewer than {o.min_group} learners are not shown, so nobody can be picked out. {n.classes} active class{n.classes === 1 ? '' : 'es'}, {n.learners === null ? `fewer than ${o.min_group}` : n.learners} learners.</p>
       <h3>Coverage</h3><p className="tiny">Practicals set in at least one class, out of those Learnora has.</p><div className="pl-scroll" tabIndex={0} role="region" aria-label="Coverage"><table className="pl-table sc-table"><thead><tr><th>Environment</th>{BANDS.map((b) => <th key={b}>{b}</th>)}</tr></thead><tbody>{ENVIRONMENTS.map((g) => <tr key={g.id}><th scope="row">{g.title}</th>{BANDS.map((b) => { const all = LINEAR_LIST.filter((e) => envOf(e) === g.id && inBand(e.level, b)); return <td key={b}>{all.length ? `${all.filter((e) => used.has(e.id)).length} of ${all.length}` : '–'}</td>; })}</tr>)}</tbody></table></div>

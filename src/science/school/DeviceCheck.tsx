@@ -2,6 +2,7 @@
 // Nothing is sent unless the person chooses their school and presses the button.
 import { useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
+import { clearProblems, problems, type Problem } from '../../lib/problemLog';
 import { supabase } from '../../lib/supabase';
 import { QualityPicker } from '../QualityPicker';
 import { effectiveQuality } from '../quality';
@@ -23,7 +24,7 @@ interface Found { fps: number | null; storage: { ok: boolean; freeMB: number | n
 const MB = (b: number) => `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
 
 export default function DeviceCheck() {
-  const [f, setF] = useState<Found | null>(null), [k, setK] = useState<Kept | null>(null), [saving, setSaving] = useState(false), [said, setSaid] = useState(''), [places, setPlaces] = useState<{ id: string; name: string }[]>([]), [org, setOrg] = useState(''), [issue, setIssue] = useState(''), [sent, setSent] = useState('');
+  const [f, setF] = useState<Found | null>(null), [k, setK] = useState<Kept | null>(null), [saving, setSaving] = useState(false), [said, setSaid] = useState(''), [places, setPlaces] = useState<{ id: string; name: string }[]>([]), [org, setOrg] = useState(''), [issue, setIssue] = useState(''), [sent, setSent] = useState(''), [bad, setBad] = useState<Problem[]>(problems);
   const run = async () => { setF(null); const [storage, net, kept] = await Promise.all([storageWorks(), connection(), keptNow()]); const fps = await drawSpeed().catch(() => null); setK(kept); setF({ fps, storage, net, kept }); };
   useEffect(() => { void run(); if (supabase) void supabase.rpc('science_my_places').then(({ data }) => { if (Array.isArray(data) && data.length) { setPlaces(data as { id: string; name: string }[]); setOrg((data[0] as { id: string }).id); } }); }, []);
   const ready = !!k && k.total > 0 && k.have === k.total, save = async () => { setSaving(true); setSaid(''); const r = await keepLab(setK); setSaving(false); setSaid(!r ? 'This browser cannot keep the laboratory. Open Learnora from its own address in an up-to-date browser, reload the page once, then try again.' : r.have === r.total ? 'Every practical now opens with no connection.' : 'Some files did not arrive. Try again when the connection is better.'); };
@@ -38,5 +39,6 @@ export default function DeviceCheck() {
     <h2>Keep the laboratory on this device</h2><p>Saves every practical{k ? ` (about ${MB(k.bytes)} before compression)` : ''}, so lessons work with no connection. Use Wi-Fi if data is expensive. After an update of Learnora, only the changed files are fetched again.</p>
     <div className="cl-actions-row sc-left"><button className="button button-dark" disabled={saving || ready || !canKeep()} onClick={() => void save()}>{ready ? 'Saved on this device' : saving && k ? `Saving ${k.have} of ${k.total}` : 'Save the laboratory on this device'}</button></div>{!canKeep() && <p className="tiny">Saving is ready after this page has been reloaded once.</p>}<p role="status">{said}</p>
     <QualityPicker />
+    {bad.length > 0 && <details className="sd-box sc-bad"><summary>{bad.length === 1 ? 'One problem' : `${bad.length} problems`} recorded on this device</summary><p className="tiny">Kept on this device only. It can help support find a fault. Names, addresses and numbers are taken out.</p><ul>{[...bad].reverse().map((b, i) => <li key={i}>{new Date(b.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}, {b.screen}: {b.text}</li>)}</ul><div className="cl-actions-row sc-left">{places.length > 0 && <button className="button small" onClick={() => setIssue(`${issue ? `${issue}\n` : ''}${bad.slice(-3).map((b) => `${b.at.slice(0, 16)} ${b.screen}: ${b.text}`).join('\n')}`.slice(0, 500))}>Add the latest to my note</button>}<button className="text-button" onClick={() => { clearProblems(); setBad([]); }}>Clear the list</button></div></details>}
     {places.length > 0 && f && <form className="cl-form" onSubmit={report}><h2>Tell your school</h2><p className="tiny">Sends the results above and your note, so your school can see which devices need attention. Your school’s managers see the note without your name.</p><label className="cl-field">School<select value={org} onChange={(e) => setOrg(e.target.value)}>{places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="cl-field">What is wrong with this device? (optional)<textarea rows={2} maxLength={500} value={issue} onChange={(e) => setIssue(e.target.value)} /></label><div className="cl-actions-row sc-left"><button className="button">Send</button></div><p role="status">{sent}</p></form>}</div>;
 }

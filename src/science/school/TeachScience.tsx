@@ -10,7 +10,7 @@ import { LINEAR, LINEAR_LIST } from '../../physicslab/learning/registry';
 import { newPSeed, type PAttempt } from '../../physicslab/learning/store';
 import { FORMS, classTest, type Form } from './classTest';
 import { SHARING, lessonPlan, type Sharing } from './lessonPlan';
-import { MODE_NAMES, type TaskMode } from './tasks';
+import { MODE_NAMES, type TaskMode, NOT_ON, notSwitchedOn } from './tasks';
 import '../../chemlab/ui/chemlab.css';
 import '../../physicslab/ui/physicslab.css';
 import '../science.css';
@@ -36,10 +36,10 @@ function Practical({ value, onChange, label = 'Practical' }: { value: string; on
 const Bar = ({ value, label }: { value: number | null; label: string }) => (value === null ? <span className="muted">–</span> : <span className="sc-bar"><i aria-hidden style={{ width: `${Math.max(2, Math.min(100, value))}%` }} /><b>{value}%</b><span className="sr-only"> {label}</span></span>);
 
 export default function TeachScience({ userId, onNotice, onChemLab }: { userId: string; onNotice: (m: string) => void; onChemLab: () => void }) {
-  const [tab, setTab] = useState<Tab>('set'), [classes, setClasses] = useState<ClassRow[] | null>(null), [classId, setClassId] = useState(''), [assignments, setAssignments] = useState<Assignment[]>([]), [picked, setPicked] = useState('');
+  const [tab, setTab] = useState<Tab>('set'), [classes, setClasses] = useState<ClassRow[] | null>(null), [classId, setClassId] = useState(''), [assignments, setAssignments] = useState<Assignment[]>([]), [picked, setPicked] = useState(''), [off, setOff] = useState(false);
   useEffect(() => { if (!supabase) { setClasses([]); return; } void supabase.from('class_memberships').select('class_id, institution_classes(id,name,grade_or_level)').eq('user_id', userId).eq('status', 'active').in('role', ['educator', 'assistant']).then(({ data, error }) => { if (error) { onNotice('Your classes could not load. Check your connection.'); setClasses([]); return; }
     const rows = [...new Map(((data ?? []) as unknown as { institution_classes: ClassRow | null }[]).flatMap((r) => (r.institution_classes ? [[r.institution_classes.id, r.institution_classes] as const] : []))).values()]; setClasses(rows); setClassId((c) => c || rows[0]?.id || ''); }); }, [userId, onNotice]);
-  const load = useCallback(async () => { if (!supabase || !classId) return; const { data, error } = await supabase.from('science_assignments').select('id,experiment_id,mode,opens_at,closes_at').eq('class_id', classId).order('created_at', { ascending: false }); if (error) onNotice('The work you have set could not load.'); else { const rows = (data ?? []) as Assignment[]; setAssignments(rows); setPicked((p) => (rows.some((r) => r.id === p) ? p : rows[0]?.id ?? '')); } }, [classId, onNotice]);
+  const load = useCallback(async () => { if (!supabase || !classId) return; const { data, error } = await supabase.from('science_assignments').select('id,experiment_id,mode,opens_at,closes_at').eq('class_id', classId).order('created_at', { ascending: false }); if (notSwitchedOn(error)) setOff(true); else if (error) onNotice('The work you have set could not load.'); else { setOff(false); const rows = (data ?? []) as Assignment[]; setAssignments(rows); setPicked((p) => (rows.some((r) => r.id === p) ? p : rows[0]?.id ?? '')); } }, [classId, onNotice]);
   useEffect(() => { void load(); }, [load]);
   const needsClass = tab === 'set' || tab === 'watch' || tab === 'results';
   return <section className="cl-page pl-page sc">
@@ -48,10 +48,10 @@ export default function TeachScience({ userId, onNotice, onChemLab }: { userId: 
     <p className="cl-draft" role="note"><span>Pilot content. The practicals are not yet reviewed by a subject specialist or mapped to CAPS. Titrations and other full chemistry benches are set in <button className="text-button" onClick={onChemLab}>ChemLab practicals</button>.</span></p>
     <div className="sci-tabs" role="tablist" aria-label="Teaching tools">{TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{t}</button>)}</div>
     <div role="tabpanel" aria-label={TABS.find((t) => t[0] === tab)![1]}>
-      {needsClass && (classes === null ? <p role="status">Loading your classes…</p> : !classes.length ? <p className="sci-empty">You are not an active educator in a class yet. Your institution creates classes and invites you. Lesson plans, training and “Show the whole class” work now.</p> : <label className="cl-field sc-class">Class<select value={classId} onChange={(e) => setClassId(e.target.value)}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}{c.grade_or_level ? ` · ${c.grade_or_level}` : ''}</option>)}</select></label>)}
-      {tab === 'set' && classId && <SetWork classId={classId} assignments={assignments} onNotice={onNotice} onSaved={load} onWatch={(id) => { setPicked(id); setTab('watch'); }} />}
-      {tab === 'watch' && classId && <Watch key={classId} assignments={assignments} picked={picked} onPick={setPicked} onNotice={onNotice} />}
-      {tab === 'results' && classId && <Results key={classId} classId={classId} onNotice={onNotice} onOpen={(id) => { setPicked(id); setTab('watch'); }} />}
+      {needsClass && off ? <p className="sci-empty" role="status">{NOT_ON} Lesson plans, class tests, training and “Show the whole class” work now.</p> : needsClass && (classes === null ? <p role="status">Loading your classes…</p> : !classes.length ? <p className="sci-empty">You are not an active educator in a class yet. Your institution creates classes and invites you. Lesson plans, training and “Show the whole class” work now.</p> : <label className="cl-field sc-class">Class<select value={classId} onChange={(e) => setClassId(e.target.value)}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}{c.grade_or_level ? ` · ${c.grade_or_level}` : ''}</option>)}</select></label>)}
+      {tab === 'set' && classId && !off && <SetWork classId={classId} assignments={assignments} onNotice={onNotice} onSaved={load} onWatch={(id) => { setPicked(id); setTab('watch'); }} />}
+      {tab === 'watch' && classId && !off && <Watch key={classId} assignments={assignments} picked={picked} onPick={setPicked} onNotice={onNotice} />}
+      {tab === 'results' && classId && !off && <Results key={classId} classId={classId} onNotice={onNotice} onOpen={(id) => { setPicked(id); setTab('watch'); }} />}
       {tab === 'plan' && <Plans />}{tab === 'test' && <Tests />}{tab === 'show' && <Show userId={userId} />}
       <Suspense fallback={<p role="status">Opening…</p>}>{tab === 'train' && <Training userId={userId} />}{tab === 'device' && <DeviceCheck />}</Suspense>
     </div></section>;

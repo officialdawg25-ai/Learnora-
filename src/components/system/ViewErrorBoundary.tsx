@@ -2,11 +2,13 @@
 // example a screen opened offline before it was ever saved on the device.
 import { Component } from 'react'
 import type { ReactNode } from 'react'
+import { noteProblem } from '../../lib/problemLog'
 
 type State = { error: Error | null }
 export default class ViewErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, State> {
   state: State = { error: null }
   static getDerivedStateFromError(error: Error): State { return { error } }
+  componentDidCatch(error: Error) { noteProblem(error) }
   componentDidUpdate(prev: { resetKey: string }) { if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null }) }
   render() {
     if (!this.state.error) return this.props.children
