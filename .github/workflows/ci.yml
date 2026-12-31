@@ -22,8 +22,8 @@ jobs:
       - name: Check bundle budget
         run: npm run check:bundle
       - run: npm test --if-present
-      - name: The server copy of the practicals matches the app
-        run: node scripts/science/bundle.mjs --check
+      - name: The server copy of the practicals and the sentences for translation match the app
+        run: node scripts/science/bundle.mjs --check && node scripts/science/strings.mjs --check
 
   database:
     runs-on: ubuntu-latest

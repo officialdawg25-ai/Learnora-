@@ -6,6 +6,7 @@ import { IDEAS } from '../../physicslab/learning/ideas';
 import { LINEAR } from '../../physicslab/learning/registry';
 import { questionsFor } from '../../physicslab/learning/revision';
 import type { NotebookDoc } from '../notebookDoc';
+import { placeOf } from '../curriculum';
 
 export type Sharing = 'each' | 'groups' | 'one';
 export const SHARING: { id: Sharing; text: string }[] = [{ id: 'each', text: 'A device for each learner' }, { id: 'groups', text: 'Groups share devices' }, { id: 'one', text: 'One screen for the class' }];
@@ -18,7 +19,7 @@ const WORK: Record<Sharing, string> = {
 };
 export function lessonPlan(id: string, minutes: number, sharing: Sharing): NotebookDoc | null {
   const e = LINEAR[id], d = e && definitionOf(e); if (!e || !d) return null; const t = timings(minutes), ideas = IDEAS[id] ?? [], qs = questionsFor(id, d, 1), low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-  return { id, title: `Lesson plan: ${e.title}`, meta: [`${e.level ?? 'Grades 10–12'} · ${minutes} minutes`, SHARING.find((s) => s.id === sharing)!.text], note: 'A draft made by Learnora from this practical’s own content. Check it against your own plan and curriculum before you use it. It has not been approved by the Department of Basic Education.',
+  return { id, title: `Lesson plan: ${e.title}`, meta: [`${e.level ?? 'Grades 10–12'} · ${minutes} minutes`, SHARING.find((s) => s.id === sharing)!.text, ...(placeOf(id) ? [`Suggested curriculum area, not yet verified: ${placeOf(id)}`] : [])], note: 'A draft made by Learnora from this practical’s own content. Check it against your own plan and curriculum before you use it. It has not been approved by the Department of Basic Education.',
     sections: [
       { h: 'By the end, learners can', list: e.objectives },
       { h: 'You need', list: [sharing === 'one' ? 'One device and a projector or large screen' : sharing === 'groups' ? 'One device for each group' : 'One device for each learner', 'The practical opened once on each device while online, so it also works with no connection', 'Exercise books, pencils and rulers', `On the bench in the app: ${d.instruments.map(low).join(', ')}`] },

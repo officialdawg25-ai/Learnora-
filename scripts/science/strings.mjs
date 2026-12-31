@@ -1,0 +1,10 @@
+// Writes every sentence of the tutor's explanations, for translation: docs/science-labs/languages/strings.csv.
+// `--check` fails when the file is out of date.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url'; import { build } from 'esbuild';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), out = join(root, 'docs/science-labs/languages/strings.csv');
+const r = await build({ stdin: { contents: `import { LINEAR_LIST } from './src/physicslab/learning/registry'; import { definitionOf } from './src/physicslab/learning/definitions'; import { explain, ideasFor } from './src/physicslab/learning/tutor';
+  export default LINEAR_LIST.flatMap((e) => { const d = definitionOf(e); return [...['simple', 'advanced'].flatMap((k) => explain(e.id, d, k)), ...ideasFor(e.id)].flatMap((c) => [c.title, ...c.text].map((t) => [e.id, t])); });`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'neutral', logLevel: 'warning',
+  plugins: [{ name: 'no-screens', setup(b) { b.onResolve({ filter: /.*/ }, (a) => (a.kind === 'dynamic-import' ? { path: 'screen', namespace: 'none' } : undefined)); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export default null;' })); } }] });
+const { default: rows } = await import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`), first = new Map(); for (const [id, t] of rows) if (!first.has(t)) first.set(t, id);
+const q = (s) => `"${s.replace(/"/g, '""')}"`, text = `first used in,English,translation,note from the reviewer\n${[...first].map(([t, id]) => `${id},${q(t)},,`).join('\n')}\n`;
+if (process.argv.includes('--check')) { if (!existsSync(out) || readFileSync(out, 'utf8') !== text) { console.error('Out of date: run node scripts/science/strings.mjs'); process.exit(1); } console.log('The sentences for translation are up to date.'); } else { writeFileSync(out, text); console.log(`${first.size} sentences written.`); }

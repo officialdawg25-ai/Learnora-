@@ -1,6 +1,7 @@
 // The Science Labs catalogue: every experiment in ChemLab, PhysicsLab and the Discovery practicals, with its curriculum status.
 // Grades and topics are shown exactly as drafted in the content files and are all awaiting review by a
 // subject educator; nothing here asserts an official CAPS reference.
+import { MAP, placeOf } from './curriculum';
 
 export interface CatalogueRow { id: string; lab: 'ChemLab' | 'PhysicsLab' | 'Discovery'; /** Who the wording suits (Learnora's own judgement). */ level?: string; discipline: string; title: string; grade: number | null; topic: string | null; status: 'awaiting_verification' | 'not_mapped' }
 
@@ -59,11 +60,11 @@ export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {
   const sorted = [...rows].sort((a, b) => (a.grade ?? 99) - (b.grade ?? 99) || a.lab.localeCompare(b.lab) || a.id.localeCompare(b.id));
   return <section className="sci-catalogue" aria-labelledby="sci-cat-h">
     <h2 id="sci-cat-h" className="cl-subhead">Science Labs catalogue and curriculum status</h2>
-    <p className="tiny">Grades and topics are draft links from Learnora's content team. None has yet been verified against the official CAPS documents by a subject educator, so treat them as a guide, not a curriculum reference.</p>
+    <p className="tiny">Grades and topics are draft links from Learnora's content team. None has yet been verified against the official CAPS documents by a subject educator, so treat them as a guide, not a curriculum reference. Suggested areas come from map {MAP.version} ({MAP.made}, {MAP.status === 'reviewed' ? `reviewed by ${MAP.reviewedBy}, ${MAP.reviewedOn}` : 'draft, not reviewed'}), which is kept apart from the practicals so that it can be updated on its own.</p>
     <div className="sci-scroll" tabIndex={0} role="region" aria-label="Catalogue table (scrolls sideways)"><table className="sci-table">
-      <thead><tr><th>Experiment</th><th>Lab</th><th>Discipline</th><th>Draft grade</th><th>Draft topic</th><th>Curriculum link</th></tr></thead>
-      <tbody>{sorted.map((r) => <tr key={r.id}><td><b>{r.id}</b> {r.title}</td><td>{r.lab}</td><td>{r.discipline}</td><td>{r.grade ?? r.level?.replace('Grades ', '') ?? '–'}</td><td>{r.topic ?? '–'}</td>
-        <td>{r.status === 'awaiting_verification' ? 'Awaiting verification' : 'Not yet mapped'}</td></tr>)}</tbody>
+      <thead><tr><th>Experiment</th><th>Lab</th><th>Discipline</th><th>Draft grade</th><th>Draft topic or area</th><th>Curriculum link</th></tr></thead>
+      <tbody>{sorted.map((r) => <tr key={r.id}><td><b>{r.id}</b> {r.title}</td><td>{r.lab}</td><td>{r.discipline}</td><td>{r.grade ?? r.level?.replace('Grades ', '') ?? '–'}</td><td>{r.topic ?? placeOf(r.id) ?? 'Extension'}</td>
+        <td>{r.status === 'awaiting_verification' ? 'Awaiting verification' : placeOf(r.id) ? 'Draft area, awaiting verification' : 'Not mapped'}</td></tr>)}</tbody>
     </table></div>
   </section>;
 }

@@ -8,6 +8,7 @@ import { definitionOf } from '../../physicslab/learning/definitions';
 import { IDEAS } from '../../physicslab/learning/ideas';
 import { LINEAR, LINEAR_LIST } from '../../physicslab/learning/registry';
 import { newPSeed, type PAttempt } from '../../physicslab/learning/store';
+import { FORMS, classTest, type Form } from './classTest';
 import { SHARING, lessonPlan, type Sharing } from './lessonPlan';
 import { MODE_NAMES, type TaskMode } from './tasks';
 import '../../chemlab/ui/chemlab.css';
@@ -17,8 +18,8 @@ import './school.css';
 
 const FullDoc = lazy(() => import('../NotebookView').then((m) => ({ default: m.FullDoc }))), LinearLab = lazy(() => import('../../physicslab/ui/LinearLab').then((m) => ({ default: m.LinearLab })));
 const Training = lazy(() => import('./Training')), DeviceCheck = lazy(() => import('./DeviceCheck'));
-type Tab = 'set' | 'watch' | 'results' | 'plan' | 'show' | 'train' | 'device';
-const TABS: [Tab, string][] = [['set', 'Set work'], ['watch', 'Watch the class'], ['results', 'Results'], ['plan', 'Lesson plans'], ['show', 'Show the whole class'], ['train', 'Training'], ['device', 'This device']];
+type Tab = 'set' | 'watch' | 'results' | 'plan' | 'test' | 'show' | 'train' | 'device';
+const TABS: [Tab, string][] = [['set', 'Set work'], ['watch', 'Watch the class'], ['results', 'Results'], ['plan', 'Lesson plans'], ['test', 'Class tests'], ['show', 'Show the whole class'], ['train', 'Training'], ['device', 'This device']];
 interface ClassRow { id: string; name: string; grade_or_level: string | null }
 interface Assignment { id: string; experiment_id: PAttempt['experimentId']; mode: TaskMode; opens_at: string; closes_at: string }
 interface Learner { learner_user_id: string; name: string; attempt_id: string | null; status: string; attempts: number; steps_done: number | null; readings: number | null; hints: number | null; help_requested_at: string | null; last_seen_at: string | null; submitted_at: string | null; auto_awarded: number | null; auto_max: number | null; answer_ok: boolean | null; teacher_awarded: number | null; teacher_max: number | null; has_feedback: boolean }
@@ -51,7 +52,7 @@ export default function TeachScience({ userId, onNotice, onChemLab }: { userId: 
       {tab === 'set' && classId && <SetWork classId={classId} assignments={assignments} onNotice={onNotice} onSaved={load} onWatch={(id) => { setPicked(id); setTab('watch'); }} />}
       {tab === 'watch' && classId && <Watch key={classId} assignments={assignments} picked={picked} onPick={setPicked} onNotice={onNotice} />}
       {tab === 'results' && classId && <Results key={classId} classId={classId} onNotice={onNotice} onOpen={(id) => { setPicked(id); setTab('watch'); }} />}
-      {tab === 'plan' && <Plans />}{tab === 'show' && <Show userId={userId} />}
+      {tab === 'plan' && <Plans />}{tab === 'test' && <Tests />}{tab === 'show' && <Show userId={userId} />}
       <Suspense fallback={<p role="status">Opening…</p>}>{tab === 'train' && <Training userId={userId} />}{tab === 'device' && <DeviceCheck />}</Suspense>
     </div></section>;
 }
@@ -113,6 +114,16 @@ function Results({ classId, onNotice, onOpen }: { classId: string; onNotice: (m:
 function Plans() {
   const [id, setId] = useState('PL-01'), [mins, setMins] = useState(45), [how, setHow] = useState<Sharing>('groups'), doc = useMemo(() => lessonPlan(id, mins, how), [id, mins, how]);
   return <><div className="cl-form sc-row"><Practical value={id} onChange={setId} /><label className="cl-field">Length<select value={mins} onChange={(e) => setMins(Number(e.target.value))}>{[30, 35, 40, 45, 60, 90].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label><label className="cl-field">Devices<select value={how} onChange={(e) => setHow(e.target.value as Sharing)}>{SHARING.map((s) => <option key={s.id} value={s.id}>{s.text}</option>)}</select></label></div><Suspense fallback={<p role="status">Opening the plan…</p>}><FullDoc doc={doc} /></Suspense></>;
+}
+
+/** A written test before and after teaching, with its marking guide. */
+function Tests() {
+  const [ids, setIds] = useState<string[]>(['PL-10']), [next, setNext] = useState('PL-03'), [form, setForm] = useState<Form>('A'), [side, setSide] = useState<'paper' | 'answers'>('paper'), t = useMemo(() => classTest(ids, form), [ids, form]);
+  return <><p>Give form A before you teach a topic, form B just after, and form C some weeks later. All three ask the same things in a different order. Learners write on paper with a code, not a name.</p>
+    <div className="cl-form sc-row"><Practical value={next} onChange={setNext} /><label className="cl-field">Form<select value={form} onChange={(e) => setForm(e.target.value as Form)}>{FORMS.map((f) => <option key={f.id} value={f.id}>{f.text}</option>)}</select></label><label className="cl-field">Show<select value={side} onChange={(e) => setSide(e.target.value as 'paper')}><option value="paper">Question paper</option><option value="answers">Answers and marking guide</option></select></label></div>
+    <div className="cl-actions-row"><button className="button small" disabled={ids.length > 4 || ids.includes(next)} onClick={() => setIds([...ids, next])}>Add this practical</button></div>
+    <ul className="sc-picked">{ids.map((id) => <li key={id}>{LINEAR[id].title} {ids.length > 1 && <button className="text-button" aria-label={`Remove ${LINEAR[id].title}`} onClick={() => setIds(ids.filter((x) => x !== id))}>Remove</button>}</li>)}</ul>
+    {t && <Suspense fallback={<p role="status">Opening the test…</p>}><FullDoc doc={t[side]} named={false} /></Suspense>}</>;
 }
 
 /** The bench for a projector or a large screen: bigger text, nothing saved, and questions to ask before each reading. */

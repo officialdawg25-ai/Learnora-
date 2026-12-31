@@ -23,7 +23,7 @@ import { effectiveQuality } from '../../science/quality';
 import { isInteractiveStage, type InteractiveStage } from '../../science/stage/Stage';
 import { emptyHud, StageHud, stageKeys, type HudState } from '../../science/stage/StageHud';
 
-const LevelsPanel = lazy(() => import('./LevelsPanel')), SciencePanel = lazy(() => import('../../science/SciencePanel')), PlanView = lazy(() => import('./PlanForm').then((m) => ({ default: m.PlanView }))), Evaluate = lazy(() => import('./PlanForm').then((m) => ({ default: m.Evaluate }))), FullNotebook = lazy(() => import('../../science/FullNotebook'));
+const LevelsPanel = lazy(() => import('./LevelsPanel')), SciencePanel = lazy(() => import('../../science/SciencePanel')), PlanView = lazy(() => import('./PlanForm').then((m) => ({ default: m.PlanView }))), Evaluate = lazy(() => import('./PlanForm').then((m) => ({ default: m.Evaluate }))), Uncertainty = lazy(() => import('../../science/Uncertainty')), FullNotebook = lazy(() => import('../../science/FullNotebook'));
 interface Toast { id: number; text: string; tone: 'info' | 'warn' | 'error' | 'ok' }
 type Props = { exp: AnyLinearExperiment; userId: string; attempt: PAttempt<unknown> };
 
@@ -269,6 +269,7 @@ export function LinearReport({ exp, userId, attempt, handIn, onBack, onDone }: P
         : <><p className="cl-draft">{sending ? 'Handing in…' : wait || 'Saved on this device. Not handed in yet.'}</p>{!sending && <button className="button button-dark" onClick={() => void send({ ...done, submittedAt: done.submittedAt ?? new Date().toISOString() })}>Hand in now</button>}</>}</div>
       : submitted ? <p className="cl-sync verified">Saved on this device. Reports here are practice: they are not yet sent to a teacher or verified by the server.</p>
       : <div className="cl-actions-row"><button className="button button-dark" onClick={() => void submit()}>{handIn ? 'Hand in to my teacher' : 'Save report'}</button></div>}
+    {submitted && !hidden && !/Grades [4-7]/.test(exp.level ?? '') && <Suspense fallback={null}><Uncertainty spec={exp.graph(state)} /></Suspense>}
     {submitted && !hidden && <Suspense fallback={<p className="tiny" role="status">Opening your notebook…</p>}><FullNotebook attempt={done} /></Suspense>}
     {submitted && <button className="button" onClick={onDone}>Back to the practicals</button>}
   </section>;

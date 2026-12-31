@@ -115,6 +115,8 @@ export default function ScienceLabsHome({ userId, onOpen }: { userId: string; on
           <button className="button small" onClick={() => setTab('projects')}>Open projects</button></li>
         <li><strong>Challenges</strong><p className="tiny">{LINEAR_LIST.length} practicals can be taken as a challenge: no Guide or hints, every reading typed in yourself, and met only with a correct result and every technique check.</p>
           <button className="button small" onClick={() => onOpen('PhysicsLab')}>Choose a challenge in PhysicsLab</button></li>
+        <li><strong>After school: first-year level</strong><p className="tiny">Finish any Grade 10–12 practical whose graph is a straight line and open “Go further” in its report: standard error, 95% range and residuals for your own gradient. Good places to start are the internal resistance of a battery, the pendulum and activation energy. Set the Tutor to “Advanced” for limits and assumptions.</p>
+          <button className="button small" onClick={() => onOpen('PhysicsLab', 'env:all')}>Choose a practical</button></li>
         <li><strong>Practical assessments</strong><p className="tiny">Set by your teacher. They appear at the top of this page, and titrations and other ChemLab practicals at the top of ChemLab. You get your own values, work without help, and hand in once. The server repeats your steps to check them. If you lose your connection your work stays on this device until it can be sent.</p>
           <button className="button small" onClick={() => onOpen('ChemLab')}>Open ChemLab</button></li>
       </ul>}
