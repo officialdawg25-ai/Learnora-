@@ -2,7 +2,7 @@
 // (PL-02 onwards). Everything specific to an experiment comes from its
 // definition (see learning/experiment.ts); the layout and behaviour match the pendulum's screens.
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, HelpCircle, Hand, Lightbulb, RotateCcw } from 'lucide-react';
 import type { LMeasurement } from '../engine/common';
 import { latestOf } from '../engine/common';
@@ -46,6 +46,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 4500);
   }, []);
 
+  const [Panel] = useState(() => (exp.panel ? lazy(exp.panel) : null));
   const [simple] = useState(() => effectiveQuality() === 'simple');
   useEffect(() => {
     if (simple) return;
@@ -111,6 +112,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
   // An object's action on the 3D stage runs the same experiment action as the panel button.
   actByIdRef.current = (id, v) => {
     if (id.startsWith('socket:')) { tapSocket(id.slice(7)); return; } if (id === 'drop-lead') { hold(null); return; }
+    if (id.startsWith('tap:')) { const a = exp.tap?.(id.slice(4)); if (a) dispatch([a]); return; }
     if (id.startsWith('unplug:')) { hold(null); dispatch([{ type: 'unplug', id: Number(id.slice(7)) }]); return; }
     const a = (exp.actions(stateRef.current) as LAct<unknown>[]).find((x) => x.id === id);
     if (!a) { toast('That cannot be done right now.', 'warn'); return; }
@@ -156,6 +158,7 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
           <div className="cl-actions-row"><button className="button button-dark small" onClick={() => { dispatch(quick.records.map((r) => exp.recordAction(r.key, r.value))); toast('Recorded in your notebook.', 'ok'); }}>{quick.label}</button><button className="text-button" onClick={() => setQuick(null)}>Not now</button></div>
         </div>}
         {exp.wiring && <CircuitView wiring={exp.wiring} state={state} challenge={challenge} />}
+        {Panel && <Suspense fallback={<p className="tiny" role="status">Loading the panel…</p>}><Panel state={state} act={(a) => dispatch([a])} challenge={challenge} /></Suspense>}
         {exp.predict && <PredictForm predict={exp.predict} state={state} onPredict={(a) => dispatch([a])} />}
         {motion && <MotionView clock={clock} motion={motion} />}
         <ol className="cl-actions">{list.map((a, i) => <li key={a.id}><button className={a.primary ? 'primary' : ''} onClick={() => choose(a)}><kbd>{i + 1}</kbd>{a.label}{a.amount ? '…' : ''}</button></li>)}</ol>

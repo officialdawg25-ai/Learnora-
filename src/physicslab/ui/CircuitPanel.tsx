@@ -9,16 +9,16 @@ import { leadColour, socketName, type Socket } from '../engine/circuit';
 import type { LWiring } from '../learning/experiment';
 import { CELL_W, drawCircuit, partName, type Diagram, type Sym } from '../learning/schematic';
 
-const LABEL: Record<string, string> = { ammeter: 'A', voltmeter: 'V', switch: 'S', R: 'R' };
+const LABEL: Record<string, string> = { ammeter: 'A', voltmeter: 'V', switch: 'S', R: 'R', rheostat: '' };
 
 function Symbol({ s, closed }: { s: Sym; closed: boolean }) {
-  const h = CELL_W / 2, meter = s.id === 'ammeter' || s.id === 'voltmeter', resistor = /^R/.test(s.id), body = meter ? 15 : resistor ? 20 : 15, plusLeft = !s.flip;
+  const h = CELL_W / 2, lamp = s.id === 'lamp', meter = s.id === 'ammeter' || s.id === 'voltmeter' || /^M\d$/.test(s.id), rheo = s.id === 'rheostat', resistor = /^R/.test(s.id) || rheo, body = meter ? 15 : resistor ? 20 : 15, plusLeft = !s.flip;
   return <g transform={`translate(${s.x} ${s.y})${s.vertical ? ' rotate(90)' : ''}`} data-part={s.id} data-flip={s.flip || undefined}>
     <path className="ck-wire" d={`M${-h} 0H${-body}M${body} 0H${h}`} />
     {resistor && <rect className="ck-body" x={-20} y={-8} width={40} height={16} />}
-    {meter && <circle className="ck-body" r={15} />}
+    {(meter || lamp) && <circle className="ck-body" r={15} />}{lamp && <path className="ck-wire" d="M-10.6 -10.6L10.6 10.6M-10.6 10.6L10.6 -10.6" />}{rheo && <><path className="ck-wire" d="M-13 15L13 -15" /><path className="ck-arrow" d="M16 -18L13.5 -9L7 -14.5z" /></>}
     {s.id === 'switch' && <><path className="ck-wire" d={closed ? 'M-15 0H15' : 'M-15 0L11 -13'} /><circle className="ck-dot" cx={-15} r={2.6} /><circle className="ck-dot" cx={15} r={2.6} /></>}
-    <text className={`ck-name${meter || resistor ? '' : ' above'}`} y={meter || resistor ? 4.5 : -15} transform={s.vertical ? 'rotate(-90)' : undefined}>{LABEL[s.id] ?? s.id}</text>
+    <text className={`ck-name${meter || resistor ? '' : ' above'}`} y={meter || resistor ? 4.5 : lamp ? -20 : -15} transform={s.vertical ? 'rotate(-90)' : undefined}>{lamp ? 'Lamp' : LABEL[s.id] ?? s.id}</text>
     {meter && <><text className="ck-plus" x={plusLeft ? -23 : 23} y={-6}>+</text><text className="ck-minus" x={plusLeft ? 23 : -23} y={-6}>−</text></>}
   </g>;
 }

@@ -1,6 +1,7 @@
 // The shape of a PhysicsLab experiment that is analysed with a straight-line graph (PL-02 onwards). The generic laboratory and report screens are driven entirely by this definition:
 // the engine, the actions offered, the notebook columns, the graph, the check and the rubric.
 
+import type { ComponentType } from 'react';
 import type { GraphSpec } from '../../chemlab/learning/graphs';
 import type { Fault, Lead, Part, Socket } from '../engine/circuit';
 import type { FreeBody, Motion } from '../engine/motion';
@@ -26,6 +27,8 @@ export interface LWiring<S> {
 }
 /** A prediction the learner can write before a run; it is shown beside what happened, and never marked wrong. */
 export interface LPredict<S, A> { lead: string; fields: { key: string; label: string; unit: string }[]; /** The one waiting for a run. */ current(s: S): Record<string, number> | null; build(v: Record<string, number>): A }
+/** What an experiment's own panel is given: the state, a way to act, and whether hints must stay hidden. */
+export interface PanelProps<S = any, A = any> { state: S; act: (a: A) => void; challenge: boolean } // eslint-disable-line @typescript-eslint/no-explicit-any
 export interface LinearExperiment<S extends LBase<A>, A> {
   id: `PL-${string}`; tag: string; title: string; aim: string;
   objectives: string[]; background: string[]; safety: string[]; curriculumNote: string;
@@ -39,6 +42,10 @@ export interface LinearExperiment<S extends LBase<A>, A> {
   /** The forces on each body now. */
   bodies?(s: S): FreeBody[];
   predict?: LPredict<S, A>;
+  /** A panel only this experiment has (a breadboard, an oscilloscope screen), loaded when it opens. */
+  panel?(): Promise<{ default: ComponentType<PanelProps<S, A>> }>;
+  /** Turns a touch on the 3D bench (`tap:<what>`) into an action, or null when it only prepares one. */
+  tap?(what: string): A | null;
   step(s: S, a: A): { state: S; events: LEvent[] };
   actions(s: S): LAct<A>[];
   status(s: S): { name: string; text: string };

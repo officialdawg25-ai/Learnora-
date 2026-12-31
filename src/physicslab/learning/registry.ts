@@ -18,6 +18,8 @@ import { FIRSTLAW } from './firstlaw';
 import { THIRDLAW } from './thirdlaw';
 import { COLLISION } from './collision';
 import { DOPPLER } from './doppler';
+import { CELLS, LAMP } from './boardlab';
+import { SCOPE } from './scopelab';
 
-export const LINEAR_LIST: AnyLinearExperiment[] = [HOOKE, OHM, LENS, NEWTON, FRICTION, MOMENTUM, ENERGY, POWER, REFRACTION, NETWORKS_EXP, PROJECTILE, VERTICAL, FIRSTLAW, THIRDLAW, COLLISION, DOPPLER];
+export const LINEAR_LIST: AnyLinearExperiment[] = [HOOKE, OHM, LENS, NEWTON, FRICTION, MOMENTUM, ENERGY, POWER, REFRACTION, NETWORKS_EXP, PROJECTILE, VERTICAL, FIRSTLAW, THIRDLAW, COLLISION, DOPPLER, LAMP, CELLS, SCOPE];
 export const LINEAR: Record<string, AnyLinearExperiment> = Object.fromEntries(LINEAR_LIST.map((e) => [e.id, e]));

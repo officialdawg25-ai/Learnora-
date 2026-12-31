@@ -30,7 +30,7 @@
 .cl-held{position:absolute;left:12px;bottom:14px;display:flex;gap:6px;align-items:center;background:rgba(15,20,26,.82);color:#fff;padding:7px 11px;border-radius:6px;font-size:12px}
 .cl-toasts{position:absolute;top:56px;left:50%;transform:translateX(-50%);display:grid;gap:6px;width:min(520px,90%)}
 .cl-toast{background:rgba(15,20,26,.9);color:#fff;padding:9px 13px;border-radius:6px;font-size:12px;line-height:1.5;border-left:4px solid #6b8fb5}
-.cl-toast.warn{border-color:#e39b2d}.cl-toast.error{border-color:#d9534f}.cl-toast.ok{border-color:#3cb371}
+.cl-toasts .cl-toast{color:#fff}.cl-toast.warn{border-color:#e39b2d}.cl-toast.error{border-color:#d9534f}.cl-toast.ok{border-color:#3cb371}
 .cl-fallback{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#dde;padding:30px;gap:6px}
 .cl-panel{background:#f6f5f1;display:flex;flex-direction:column;min-height:0;border-left:1px solid #2a2f36}
 .cl-tabs{display:flex;border-bottom:1px solid var(--line)}

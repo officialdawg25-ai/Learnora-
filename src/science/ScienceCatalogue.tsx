@@ -23,6 +23,9 @@ export const PHYSICS_ROWS: CatalogueRow[] = [
   { id: 'PL-15', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Newton’s third law: forces in pairs', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-16', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Collisions: elastic and inelastic', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-17', lab: 'PhysicsLab', discipline: 'Physics: waves and sound', title: 'The Doppler effect: a passing siren', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-18', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'Breadboard circuits: does a lamp obey Ohm’s law?', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-19', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'The internal resistance of a battery', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-20', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'The oscilloscope: period, frequency and peak voltage', grade: null, topic: null, status: 'not_mapped' },
 ];
 
 export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {

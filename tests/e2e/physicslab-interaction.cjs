@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const { open, enter, expect, state, SHOTS } = require('./lib/physicslab-ui.cjs');
 
-const LABS = [['PL-01', /simple pendulum/], ['PL-02', /Hooke’s law/], ['PL-03', /Ohm’s law/], ['PL-04', /converging lens/], ['PL-06', /kinetic friction/], ['PL-07', /momentum/], ['PL-12', /Projectile motion/], ['PL-13', /Vertical projectile motion/], ['PL-14', /Newton’s first law/], ['PL-15', /Newton’s third law/], ['PL-16', /Collisions: elastic/], ['PL-17', /The Doppler effect/], ['PL-08', /potential to kinetic/], ['PL-09', /Work and power/], ['PL-10', /Snell’s law/], ['PL-11', /series and in parallel/]];
+const LABS = [['PL-01', /simple pendulum/], ['PL-02', /Hooke’s law/], ['PL-03', /Ohm’s law/], ['PL-04', /converging lens/], ['PL-06', /kinetic friction/], ['PL-07', /momentum/], ['PL-12', /Projectile motion/], ['PL-13', /Vertical projectile motion/], ['PL-14', /Newton’s first law/], ['PL-15', /Newton’s third law/], ['PL-16', /Collisions: elastic/], ['PL-17', /The Doppler effect/], ['PL-18', /Breadboard circuits/], ['PL-19', /internal resistance of a battery/], ['PL-20', /The oscilloscope/], ['PL-08', /potential to kinetic/], ['PL-09', /Work and power/], ['PL-10', /Snell’s law/], ['PL-11', /series and in parallel/]];
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
