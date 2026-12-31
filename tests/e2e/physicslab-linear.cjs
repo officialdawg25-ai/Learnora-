@@ -31,6 +31,8 @@ async function open(b, phone) {
     p, ctx, errors, panel,
     act: async (re) => { const btn = panel.locator('.cl-actions button').filter({ hasText: re }).first(); if (!(await btn.count())) throw new Error('no action ' + re); await btn.click(); await p.waitForTimeout(120); },
     amount: async (v) => { const d = p.locator('.cl-dialog'); await d.locator('input[type=number]').fill(String(v)); await d.getByRole('button', { name: 'Do it' }).click(); await p.waitForTimeout(120); },
+    wire: async (list) => { for (const l of list.split(',')) for (const k of l.trim().split('>')) { await panel.locator(`[data-socket="${k}"]`).click(); await p.waitForTimeout(60); } },
+    unwire: async (a, b) => { await panel.getByRole('button', { name: `Take out the lead from ${a} to ${b}` }).click(); await p.waitForTimeout(80); },
     quick: async () => { const q = panel.locator('.cl-quick'); const summary = await q.locator('b').innerText(); await q.locator('button').first().click(); await p.waitForTimeout(120); return summary; },
     toasts: async () => (await p.locator('.cl-toast').allInnerTexts()).join(' | '),
     tab: async (re) => { await panel.getByRole('tab', { name: re }).click(); await p.waitForTimeout(150); },

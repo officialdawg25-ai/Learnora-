@@ -138,7 +138,8 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
   inspect(id: string) {
     const a = this.find(id); if (!a) return; this.select(id);
     const box = new THREE.Box3(); for (const o of a.parts) if (o.visible) box.expandByObject(o);
-    if (box.isEmpty()) return; this.tint(a, null); this.leave(true); // seen closely in its true colours: a resistor's bands are read by them this.yaw = 0; this.pitch = -0.12;
+    if (box.isEmpty()) return; // Seen closely it keeps its true colours: a resistor's bands are read by them.
+    this.tint(a, null); this.leave(true); this.yaw = 0; this.pitch = -0.12;
     const size = box.getSize(new THREE.Vector3()); const home = this.view(this.camera.aspect < 0.8);
     this.focusOn = { target: box.getCenter(new THREE.Vector3()), dist: THREE.MathUtils.clamp(Math.max(size.x, size.y, size.z) * 1.9, 0.28, home.dist), az: this.store.some((i) => i.key === id) ? -Math.PI / 2 : 0 };
     this.zoomK = 1; this.wake(900);
