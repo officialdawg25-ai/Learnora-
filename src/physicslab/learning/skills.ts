@@ -26,6 +26,12 @@ const AREA: Record<string, Record<string, SkillArea>> = {
   'PL-09': { range: 'procedure', marks: 'measurement', P: 'analysis' },
   'PL-10': { range: 'procedure', centre: 'measurement', n: 'analysis' },
   'PL-11': { singles: 'procedure', range: 'procedure', rows: 'measurement', rating: 'care', ratio: 'analysis' },
+  'PL-12': { range: 'procedure', fair: 'procedure', pair: 'analysis', g: 'analysis' },
+  'PL-13': { range: 'procedure', fair: 'procedure', g: 'analysis' },
+  'PL-14': { range: 'procedure', friction: 'procedure', matched: 'measurement', ratio: 'analysis' },
+  'PL-15': { range: 'procedure', masses: 'procedure', matched: 'measurement', gradient: 'analysis' },
+  'PL-16': { range: 'procedure', predict: 'analysis', weighed: 'measurement', gradient: 'analysis' },
+  'PL-17': { range: 'procedure', listener: 'procedure', matched: 'measurement', v: 'analysis' },
   // ChemLab: only the criteria the engine checks automatically (the rest are marked by an educator).
   'CL-01': { R1: 'procedure', R2: 'procedure', R3: 'measurement', R4: 'measurement', R5: 'analysis', R6: 'analysis' },
   'CL-02': { R1: 'procedure', R2: 'procedure', R4: 'measurement', R6: 'analysis' },

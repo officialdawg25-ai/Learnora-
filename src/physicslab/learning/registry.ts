@@ -12,5 +12,12 @@ import { POWER } from './power';
 import { REFRACTION } from './refraction';
 import { NETWORKS_EXP } from './networks';
 
-export const LINEAR_LIST: AnyLinearExperiment[] = [HOOKE, OHM, LENS, NEWTON, FRICTION, MOMENTUM, ENERGY, POWER, REFRACTION, NETWORKS_EXP];
+import { PROJECTILE } from './projectile';
+import { VERTICAL } from './vertical';
+import { FIRSTLAW } from './firstlaw';
+import { THIRDLAW } from './thirdlaw';
+import { COLLISION } from './collision';
+import { DOPPLER } from './doppler';
+
+export const LINEAR_LIST: AnyLinearExperiment[] = [HOOKE, OHM, LENS, NEWTON, FRICTION, MOMENTUM, ENERGY, POWER, REFRACTION, NETWORKS_EXP, PROJECTILE, VERTICAL, FIRSTLAW, THIRDLAW, COLLISION, DOPPLER];
 export const LINEAR: Record<string, AnyLinearExperiment> = Object.fromEntries(LINEAR_LIST.map((e) => [e.id, e]));

@@ -1,3 +1,4 @@
+import { rich } from './rich';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, ChevronRight, Hand, HelpCircle, Lightbulb, RotateCcw, ShieldAlert } from 'lucide-react';
 import { ANGLE_RANGE, BOB_DIAMETER_M, DATA_KEYS, LENGTH_RANGE, PL_ENGINE_VERSION, createPendulumLab, currentAmplitude, replayPendulum, stepPendulum, type PAction, type PMeasurement, type PState } from '../engine/pendulum';
@@ -70,7 +71,7 @@ export default function PhysicsLabWorkspace({ userId, openId }: { userId: string
     <h1 className="cl-title">{meta.title}</h1><p className="cl-lede">{meta.aim}</p>
     <PracticeNotice />
     <div className="cl-brief-grid">
-      <div><h2>Objectives</h2><ul>{meta.objectives.map((o) => <li key={o}>{o}</li>)}</ul><h2>Background</h2><ul>{meta.background.map((o) => <li key={o}>{o}</li>)}</ul></div>
+      <div><h2>Objectives</h2><ul>{meta.objectives.map((o) => <li key={o}>{o}</li>)}</ul><h2>Background</h2><ul>{meta.background.map((o) => <li key={o}>{rich(o)}</li>)}</ul></div>
       <div><h2>Safety</h2><ul className="cl-safety">{meta.safety.map((o) => <li key={o}>{o}</li>)}</ul>
         <h2>Controls</h2><ul className="cl-controls"><li><b>Look:</b> drag across the view.</li><li><b>Act:</b> use the action panel. Everything works without the 3D view.</li><li><b>Notebook:</b> your raw readings cannot be overwritten; record a correction instead.</li></ul>
         <p className="tiny">Curriculum: {meta.note}</p></div>

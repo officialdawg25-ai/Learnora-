@@ -17,6 +17,12 @@ export const PHYSICS_ROWS: CatalogueRow[] = [
   { id: 'PL-09', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Work and power: an electric motor lifting loads', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-10', lab: 'PhysicsLab', discipline: 'Physics: optics', title: 'Refraction: Snell’s law and refractive index', grade: null, topic: null, status: 'not_mapped' },
   { id: 'PL-11', lab: 'PhysicsLab', discipline: 'Physics: electricity', title: 'Resistors in series and in parallel', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-12', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Projectile motion: range, height and time', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-13', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Vertical projectile motion: up, stop and down', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-14', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Newton’s first law: moving with no net force', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-15', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Newton’s third law: forces in pairs', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-16', lab: 'PhysicsLab', discipline: 'Physics: mechanics', title: 'Collisions: elastic and inelastic', grade: null, topic: null, status: 'not_mapped' },
+  { id: 'PL-17', lab: 'PhysicsLab', discipline: 'Physics: waves and sound', title: 'The Doppler effect: a passing siren', grade: null, topic: null, status: 'not_mapped' },
 ];
 
 export function ScienceCatalogue({ rows }: { rows: CatalogueRow[] }) {

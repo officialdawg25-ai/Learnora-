@@ -1,6 +1,7 @@
 // PL-06 coefficient of kinetic friction: experiment definition and analysis.
 
 import { FRICTION_ENGINE_VERSION, FRICTION_ROWS, G, MASS_G, MAX_MASSES, createFrictionLab, stepFriction, type FAction, type FState } from '../engine/friction';
+import type { FreeBody } from '../engine/motion';
 import { fitThroughOrigin, type PCheck, type PRubric } from './analysis';
 import type { LAct, LinearExperiment } from './experiment';
 import { firstEmptyRow, fmt, matchesReading, tableRows, within1 } from './table';
@@ -14,6 +15,13 @@ function check(s: FState, v: number | null): PCheck {
   const mu = muFromData(s);
   if (mu === null) return { field: 'μ', expected: null, learner: v, ok: null, working: 'Record at least two mass and force pairs first.' };
   return { field: 'μ', expected: mu, learner: v, ok: within1(v, mu), working: `From your ${points(s).length} pairs, the best-fit gradient of F against N through the origin is μk = ${mu.toFixed(3)}.` };
+}
+
+/** The forces on the block, from the learner's own readings. */
+function bodies(s: FState): FreeBody[] {
+  const pull = [...s.measurements].reverse().find((m) => m.quantity === 'pull'), w = weighed(s)[0], kg = w ? w / 1000 + s.onTop * 0.1 : null, W = (kg ?? 0.2 + s.onTop * 0.1) * G, F = pull?.displayedValue ?? 0, say = kg === null ? 'weigh the block to find it' : undefined;
+  return [{ id: 'block', name: `Block${s.onTop ? ' and masses' : ''}`, forces: [{ label: 'w', name: 'Weight (Earth on block)', N: W, deg: 270, say }, { label: 'N', name: 'Normal force (board on block)', N: W, deg: 90, say }, ...(F ? [{ label: 'F', name: 'Pull (string on block)', N: F, deg: 0 }, { label: 'f', name: 'Friction (board on block)', N: F, deg: 180 }] : [])],
+    note: F ? 'At a steady speed the pull and the friction balance, so the newton meter shows the friction.' : 'Pull the block to add the pull and the friction.' }];
 }
 
 function rubric(s: FState, v: number | null): PRubric[] {
@@ -75,5 +83,6 @@ export const FRICTION: LinearExperiment<FState, FAction> = {
     { id: 'first', title: 'Pull the block at a steady speed and record the force', hints: ['Which reading is the kinetic friction?', 'The steady pull, not the starting peak.', 'Pull slowly and steadily.', 'Choose “Pull the block at a steady speed…”, then record.'], done: (s) => points(s).length >= 1 },
     { id: 'repeat', title: 'Add masses and repeat: at least five loads across at least 4 N', hints: ['More load, more friction.', 'Add 100 g at a time.', 'Go up to at least 500 g on the block.', 'Put a mass on, pull steadily, record. Repeat.'], done: (s) => { const N = points(s).map((r) => r.N!); return N.length >= 5 && Math.max(...N) - Math.min(...N) >= 4; } },
   ],
+  bodies,
   loadScene: () => import('../three/MechanicsScenes').then((m) => m.FrictionScene),
 };

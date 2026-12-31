@@ -241,14 +241,14 @@ export abstract class PhysicsRoomScene implements InteractiveStage {
     g.add(mesh(rbox(w * 0.7, 0.008, 0.075, 0.003, 2), plastic(0x23292e, 0.7), [0, 0.004, -0.025])); return { ...d, box: g };
   }
 
-  /** A metre rule: `length` m long, its zero mark at the top, at (x, yTop, z). */
-  protected metreRule(x: number, yTop: number, z: number, length = 1.0) {
+  /** A metre rule: `length` m long, its top at (x, yTop, z); its zero mark is at the top, or at the bottom if `up`. */
+  protected metreRule(x: number, yTop: number, z: number, length = 1.0, up = false) {
     const { tex, g } = this.canvas(128, 4096); tex.anisotropy = 8; g.scale(2, 2);
     g.fillStyle = '#eed9a0'; g.fillRect(0, 0, 64, 2048); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(150,110,50,${0.03 + (i % 4) * 0.012})`; g.fillRect((i * 37) % 64, 0, 1 + (i % 3), 2048); } // boxwood grain
     g.fillStyle = '#1d2430'; g.font = 'bold 22px Arial';
-    const mmMax = length * 1000;
-    for (let mm = 0; mm <= mmMax; mm++) if (mm % 10) { const y = (mm / mmMax) * 2040 + 4; g.fillRect(0, y - 0.35, mm % 5 ? 7 : 11, 0.7); }
-    for (let mm = 0; mm <= mmMax; mm += 10) { const y = (mm / mmMax) * 2040 + 4; const big = mm % 100 === 0; g.fillRect(0, y - 1, big ? 34 : mm % 50 === 0 ? 24 : 14, 2); if (big) g.fillText(String(mm / 10), 36, y + 8); }
+    const mmMax = length * 1000, at = (mm: number) => ((up ? mmMax - mm : mm) / mmMax) * 2040 + 4;
+    for (let mm = 0; mm <= mmMax; mm++) if (mm % 10) { const y = at(mm); g.fillRect(0, y - 0.35, mm % 5 ? 7 : 11, 0.7); }
+    for (let mm = 0; mm <= mmMax; mm += 10) { const y = at(mm); const big = mm % 100 === 0; g.fillRect(0, y - 1, big ? 34 : mm % 50 === 0 ? 24 : 14, 2); if (big) g.fillText(String(mm / 10), 36, y + 8); }
     const face = this.mat(0xe4d3a2);
     const rule = new THREE.Mesh(new THREE.BoxGeometry(0.028, length, 0.005), [face, face, face, face, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), face]);
     rule.position.set(x, yTop - length / 2, z); this.scene.add(rule); return rule;

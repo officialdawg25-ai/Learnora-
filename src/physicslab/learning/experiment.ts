@@ -3,6 +3,7 @@
 
 import type { GraphSpec } from '../../chemlab/learning/graphs';
 import type { Fault, Lead, Part, Socket } from '../engine/circuit';
+import type { FreeBody, Motion } from '../engine/motion';
 import type { LBase, LEvent, LMeasurement } from '../engine/common';
 import type { PCheck, PRubric } from './analysis';
 
@@ -10,7 +11,7 @@ export interface LAct<A> { id: string; label: string; amount?: { label: string; 
 export interface LStep<S> { id: string; title: string; hints: [string, string, string, string]; done: (s: S) => boolean }
 export interface LColumn { key: string; head: string; unit: string; fieldLabel: (row: number) => string }
 export interface LCalc<S> { head: string; value: (s: S, row: number) => string }
-export interface PhysicsSceneLike<S> { setState(s: S): void; dispose(): void }
+export interface PhysicsSceneLike<S> { setState(s: S): void; dispose(): void; /** Shows the run at time t (the motion viewer's clock). */ follow?(m: Motion | null, t: number): void }
 export type SceneCtor<S> = new (host: HTMLElement, onContextLost: () => void) => PhysicsSceneLike<S>;
 export interface QuickRecord { label: string; summary: string; records: { key: string; value: number }[] }
 
@@ -23,6 +24,8 @@ export interface LWiring<S> {
   /** Whether leads may be moved now. */ off(s: S): boolean;
   /** Whether current is flowing. */ live(s: S): boolean;
 }
+/** A prediction the learner can write before a run; it is shown beside what happened, and never marked wrong. */
+export interface LPredict<S, A> { lead: string; fields: { key: string; label: string; unit: string }[]; /** The one waiting for a run. */ current(s: S): Record<string, number> | null; build(v: Record<string, number>): A }
 export interface LinearExperiment<S extends LBase<A>, A> {
   id: `PL-${string}`; tag: string; title: string; aim: string;
   objectives: string[]; background: string[]; safety: string[]; curriculumNote: string;
@@ -31,6 +34,11 @@ export interface LinearExperiment<S extends LBase<A>, A> {
   /** Actions a new attempt begins with, before the learner does anything (older saved attempts do not have them). */
   opening?: A[];
   wiring?: LWiring<S>;
+  /** What the last run looks like at every moment, for the motion viewer. */
+  motion?(s: S): Motion | null;
+  /** The forces on each body now. */
+  bodies?(s: S): FreeBody[];
+  predict?: LPredict<S, A>;
   step(s: S, a: A): { state: S; events: LEvent[] };
   actions(s: S): LAct<A>[];
   status(s: S): { name: string; text: string };

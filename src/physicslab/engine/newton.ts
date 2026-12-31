@@ -38,13 +38,15 @@ export type NAction =
   | { type: 'push' } | { type: 'release' }
   | { type: 'to-hanger' } | { type: 'to-trolley' }
   | { type: 'bench-to-hanger' } | { type: 'hanger-to-bench' }
+  /** The learner's prediction (m/s²) for the next release; compared, never marked wrong. */
+  | { type: 'predict'; a: number }
   | RecordAction;
 
 export interface NState extends LBase<NAction> {
   experimentId: 'PL-05';
   trolleyKg: number; mu: number; hangerKg: number; pieceKg: number[];
   /** Where each slotted mass is. */ where: ('trolley' | 'hanger' | 'bench')[];
-  raiseMm: number; hooked: boolean;
+  raiseMm: number; hooked: boolean; predicted?: number | null;
 }
 
 export function createNewtonLab(seed: number): NState {
@@ -97,6 +99,7 @@ export function stepNewton(prev: NState, action: NAction): { state: NState; even
         events.push({ kind: 'observation', text: Math.abs(a) < COMPENSATED_MS2 ? 'The trolley runs between the gates at a steady speed: friction is compensated.' : a < 0 ? 'The trolley slows down between the gates: raise the runway a little more.' : 'The trolley speeds up between the gates: the runway is too steep. Lower it a little.' });
         break;
       }
+      case 'predict': if (!(action.a >= 0 && action.a <= 10)) { refuse('Predict an acceleration from 0 to 10 m/s².'); break; } s.predicted = action.a; events.push({ kind: 'observation', text: `Prediction noted: ${action.a} m/s².` }); break;
       case 'release': {
         if (!s.hooked) { refuse('Hook the string to the trolley first.'); break; }
         const a = trueAccel(s);
@@ -105,6 +108,7 @@ export function stepNewton(prev: NState, action: NAction): { state: NState; even
         measure({ instrument: 'data logger', quantity: 'acceleration', unit: 'm/s²', trueValue: a, displayedValue: shown, effects: ['Two light gates 0.50 m apart', 'Display 0.001 m/s²'],
           tags: { compensated: Math.abs(residualMs2(s)) < COMPENSATED_MS2, hangerG: hangerLabelG(s), system: systemPieces(s) } });
         events.push({ kind: 'observation', text: 'You release the trolley; it accelerates through both gates and you stop it before the pulley.' });
+        if (typeof s.predicted === 'number') { events.push({ kind: 'observation', text: `You predicted ${s.predicted} m/s². The logger shows ${shown.toFixed(3)} m/s².` }); s.predicted = null; }
         break;
       }
       case 'to-hanger': move('trolley', 'hanger', 'You move a 20 g mass from the trolley to the hanger.'); break;

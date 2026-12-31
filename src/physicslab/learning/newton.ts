@@ -1,6 +1,7 @@
 // PL-05 Newton's second law: experiment definition and analysis, from the learner's own records.
 
-import { G, NEWTON_ENGINE_VERSION, NEWTON_ROWS, PIECES_ON_TROLLEY, createNewtonLab, hangerLabelG, stepNewton, type NAction, type NState } from '../engine/newton';
+import { G, NEWTON_ENGINE_VERSION, NEWTON_ROWS, PIECES_ON_TROLLEY, createNewtonLab, hangerLabelG, hangerTotalKg, trolleyTotalKg, trueAccel, stepNewton, type NAction, type NState } from '../engine/newton';
+import type { FreeBody } from '../engine/motion';
 import { fitThroughOrigin, type PCheck, type PRubric } from './analysis';
 import type { LAct, LinearExperiment } from './experiment';
 import { firstEmptyRow, fmt, matchesReading, tableRows, within1 } from './table';
@@ -14,6 +15,15 @@ function check(s: NState, v: number | null): PCheck {
   if (M === null) return { field: 'M', expected: null, learner: v, ok: null, working: 'Record at least two force and acceleration pairs first.' };
   const k = 1 / M;
   return { field: 'M', expected: M, learner: v, ok: within1(v, M), working: `From your ${points(s).length} pairs, the best-fit gradient of a against F through the origin is ${k.toFixed(3)} kg⁻¹, so M = 1 ÷ gradient = ${M.toFixed(3)} kg.` };
+}
+
+/** The forces while the trolley is running. Drawn to scale; sizes the learner has to find are not written. */
+function bodies(s: NState): FreeBody[] {
+  const Wt = trolleyTotalKg(s) * G, Wh = hangerTotalKg(s) * G, a = s.hooked ? trueAccel(s) : 0, T = s.hooked ? Wh - hangerTotalKg(s) * a : 0;
+  return [
+    { id: 'trolley', name: 'Trolley', forces: [{ label: 'w', name: 'Weight (Earth on trolley)', N: Wt, deg: 270, say: 'balanced by N' }, { label: 'N', name: 'Normal force (runway on trolley)', N: Wt, deg: 90, say: 'balanced by w' }, ...(T ? [{ label: 'T', name: 'Tension (string on trolley)', N: T, deg: 0, say: 'the pull that accelerates it' }] : [])], note: s.hooked ? 'With friction compensated, the tension is the net force on the trolley. The slope’s small effect balances friction and is not drawn.' : 'Unhooked, nothing pulls it along: with friction compensated the net force is zero.' },
+    { id: 'hanger', name: 'Hanger and its masses', forces: [{ label: 'mg', name: 'Weight (Earth on hanger)', N: Wh, deg: 270, say: `${((hangerLabelG(s) / 1000) * G).toFixed(3)} N from the labelled mass` }, ...(T ? [{ label: 'T', name: 'Tension (string on hanger)', N: T, deg: 90, say: 'a little less than mg while it falls' }] : [])], note: 'The hanger accelerates downwards because its weight is greater than the tension.' },
+  ];
 }
 
 function rubric(s: NState, v: number | null): PRubric[] {
@@ -80,5 +90,7 @@ export const NEWTON: LinearExperiment<NState, NAction> = {
     { id: 'first', title: 'Hook the string, move one mass to the hanger and release', hints: ['Now apply a force.', 'The hanger alone pulls with 20 g.', 'Hook the string, then release the trolley.', 'Choose “Hook the string…”, then “Release the trolley…”, then record.'], done: (s) => points(s).length >= 1 },
     { id: 'repeat', title: 'Move masses from the trolley to the hanger, one at a time, at least five forces', hints: ['Keep the total mass the same.', 'Take masses from the trolley, not from the bench.', 'After each move, release and record.', 'Use “Move a 20 g mass from the trolley to the hanger”, release, record. Repeat to at least 140 g.'], done: (s) => { const F = points(s).map((r) => r.F!); return F.length >= 5 && Math.max(...F) - Math.min(...F) >= 1; } },
   ],
+  predict: { lead: 'Work it out first: F = mg for the hanger, then a = F ÷ M.', fields: [{ key: 'a', label: 'Acceleration', unit: 'm/s²' }], current: (s) => (typeof s.predicted === 'number' ? { a: s.predicted } : null), build: (v) => ({ type: 'predict', a: v.a }) },
+  bodies,
   loadScene: () => import('../three/NewtonStage').then((m) => m.NewtonStage),
 };

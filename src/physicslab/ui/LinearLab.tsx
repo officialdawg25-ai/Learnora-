@@ -11,6 +11,9 @@ import { savePAttempt, type PAttempt } from '../learning/store';
 import { CHALLENGE_RULES, challengeOutcome } from '../learning/challenge';
 import { socketName, type Socket } from '../engine/circuit';
 import { CircuitView, SocketBoard } from './CircuitPanel';
+import { FreeBodies, MotionView, PredictForm } from './MotionPanel';
+import { rich } from './rich';
+import { MotionClock } from './motionClock';
 import { DataGraph } from '../../chemlab/ui/DataGraph';
 import { SimplifiedNotice } from '../../science/notices';
 import { effectiveQuality } from '../../science/quality';
@@ -63,6 +66,12 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
     return () => { alive = false; scene?.dispose(); sceneRef.current = null; stageRef.current = null; flushHeld(); setStage(null); setHud(emptyHud); setSceneReady(false); };
   }, [exp, simple, toast]);
   useEffect(() => { sceneRef.current?.setState(state); }, [state]);
+  // The last run, on one clock for the motion viewer and the bench. A run made now plays; one restored waits.
+  const [clock] = useState(() => new MotionClock(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)); const fresh = useRef(false);
+  const motion = useMemo(() => exp.motion?.(state) ?? null, [exp, state]);
+  useEffect(() => { clock.load(motion, fresh.current); fresh.current = true; }, [clock, motion]);
+  useEffect(() => { const show = () => sceneRef.current?.follow?.(clock.motion, clock.t); const off = clock.on(show); show(); return off; }, [clock, sceneReady, state]);
+  useEffect(() => () => clock.dispose(), [clock]);
 
   const persist = useCallback((actions: unknown[], h = hints) => {
     const a: PAttempt<unknown> = { ...attempt, actions, hints: h, savedAt: new Date().toISOString() };
@@ -147,8 +156,11 @@ export function LinearLab({ exp, userId, attempt, onExit, onReport }: Props & { 
           <div className="cl-actions-row"><button className="button button-dark small" onClick={() => { dispatch(quick.records.map((r) => exp.recordAction(r.key, r.value))); toast('Recorded in your notebook.', 'ok'); }}>{quick.label}</button><button className="text-button" onClick={() => setQuick(null)}>Not now</button></div>
         </div>}
         {exp.wiring && <CircuitView wiring={exp.wiring} state={state} challenge={challenge} />}
+        {exp.predict && <PredictForm predict={exp.predict} state={state} onPredict={(a) => dispatch([a])} />}
+        {motion && <MotionView clock={clock} motion={motion} />}
         <ol className="cl-actions">{list.map((a, i) => <li key={a.id}><button className={a.primary ? 'primary' : ''} onClick={() => choose(a)}><kbd>{i + 1}</kbd>{a.label}{a.amount ? '…' : ''}</button></li>)}</ol>
         {exp.wiring && <SocketBoard wiring={exp.wiring} state={state} held={held} onSocket={tapSocket} onUnplug={(id) => { hold(null); dispatch([{ type: 'unplug', id }]); }} onClear={() => { hold(null); dispatch([{ type: 'clear-leads' }]); }} />}
+        {exp.bodies && !challenge && <FreeBodies bodies={exp.bodies(state)} />}
         <div className="cl-panel-foot"><button className="text-button" onClick={restart}><RotateCcw size={13} /> Restart</button><button style={{ marginLeft: 'auto' }} className="button button-dark small" onClick={() => onReport(persist(actionsRef.current))}>Write up results</button></div>
       </div>}
       {panel === 'guide' && challenge && <div className="cl-panel-body">
@@ -190,8 +202,8 @@ function Notebook({ exp, state, onRecord }: { exp: AnyLinearExperiment; state: a
   };
   return <div className="cl-panel-body">
     <DataGraph spec={exp.graph(state)} />
-    <p className="tiny">{exp.notebookNote}</p>
-    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Notebook table"><table className="pl-table pl-entry-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}<small>your reading</small></th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
+    <p className="tiny">{rich(exp.notebookNote)}</p>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Notebook table"><table className="pl-table pl-entry-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{rich(c.head)}<small>your reading</small></th>)}{exp.calcs.map((c) => <th key={c.head}>{rich(c.head)}<small>calculated</small></th>)}</tr></thead>
       <tbody>{Array.from({ length: shown }, (_, i) => i + 1).map((row) => <tr key={row}><td>{exp.rowLabel?.(row) ?? row}</td>{exp.columns.map((c) => <Fragment key={c.key}>{field(`${c.key}-${row}`, c.fieldLabel(row), c.unit)}</Fragment>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
     <h3 className="pl-sub">Latest instrument readings</h3>
     <ul className="pl-readings">{readings.length ? readings.map((m) => <li key={`${m.seq}-${m.instrument}`}>{exp.describe(m)}</li>) : <li>No readings yet.</li>}</ul>
@@ -214,14 +226,14 @@ export function LinearReport({ exp, userId, attempt, onBack, onDone }: Props & {
     <h1 className="cl-title">Report: {exp.title}</h1>
     <DataGraph spec={exp.graph(state)} />
     <h2>Results</h2>
-    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table"><table className="pl-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{c.head}</th>)}{exp.calcs.map((c) => <th key={c.head}>{c.head}<small>calculated</small></th>)}</tr></thead>
+    <div className="pl-scroll" tabIndex={0} role="region" aria-label="Results table"><table className="pl-table"><thead><tr><th>#</th>{exp.columns.map((c) => <th key={c.key}>{rich(c.head)}</th>)}{exp.calcs.map((c) => <th key={c.head}>{rich(c.head)}<small>calculated</small></th>)}</tr></thead>
       <tbody>{rows.map((row) => <tr key={row}><td>{exp.rowLabel?.(row) ?? row}</td>{exp.columns.map((c) => <td key={c.key}>{rec.get(`${c.key}-${row}`)!.value}</td>)}{exp.calcs.map((c) => <td key={c.head}>{c.value(state, row)}</td>)}</tr>)}</tbody></table></div>
     <h2>Calculation</h2>
     <label className="cl-field">{exp.result.label} ({exp.result.unit})<input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} disabled={submitted} /></label>
     {check.ok === true && <p className="ok">Correct from your data.</p>}{check.ok === false && <p className="warn">Not what your data gives. {exp.checkHint ?? 'Check the gradient of your best-fit line through the origin.'}</p>}
-    {(check.ok !== null || check.expected === null) && <p className="tiny">{check.working}</p>}
+    {(check.ok !== null || check.expected === null) && <p className="tiny">{rich(check.working)}</p>}
     <h2>Technique (checked automatically from your attempt)</h2>
-    <ul className="pl-rubric">{rubric.map((r) => <li key={r.id}><b>{r.awarded}/{r.marks}</b> {r.description}<span className="tiny"> · {r.evidence}</span></li>)}</ul>
+    <ul className="pl-rubric">{rubric.map((r) => <li key={r.id}><b>{r.awarded}/{r.marks}</b> {r.description}<span className="tiny"> · {rich(r.evidence)}</span></li>)}</ul>
     <h2>Conclusion and sources of error</h2>
     <textarea className="cl-conclusion" value={conclusion} disabled={submitted} onChange={(e) => setConclusion(e.target.value)} aria-label="Conclusion and sources of error" />
     {saveError && <p className="cl-draft" role="alert">This device could not save your report (storage may be full). Keep this page open and try again.</p>}
