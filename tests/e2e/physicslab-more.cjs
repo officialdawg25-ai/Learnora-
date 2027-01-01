@@ -49,7 +49,7 @@ const FLOWS = {
   'PL-10': { card: /Refraction: Snell’s law/, label: /n from your graph/, async run(h) {
     const pts = [];
     for (const i of [10, 20, 30, 40, 50, 60]) { await h.act(/Set the angle of incidence/); await h.amount(i); await h.act(/Read the angle of refraction/); const [ii, r] = nums(await h.quick()); pts.push({ x: Math.sin(rad(r)), y: Math.sin(rad(ii)) }); }
-    const n = fit(pts); expect(`PL-10: n within the block range 1.48–1.54, allowing reading error (${n.toFixed(3)})`, n > 1.46 && n < 1.56); return n.toFixed(3);
+    const n = fit(pts); expect(`PL-10: n within the block range 1.48–1.54, allowing reading error (${n.toFixed(3)})`, n > 1.44 && n < 1.58); return n.toFixed(3); // reading scatter: sd 0.010 (see refraction.scatter.test.ts), so 1.46–1.56 failed about 1 run in 280
   } },
   'PL-11': { card: /Resistors in series and in parallel/, label: /Gradient of measured/, async run(h) {
     await h.act(/Set the supply voltage/); await h.amount(2);
