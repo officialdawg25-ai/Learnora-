@@ -8,6 +8,8 @@ Start in Platform administration, Source Intelligence Centre.
 | Connector: "Access refused" | The site answered 401 or 403, or `robots.txt` forbids it | Do not work around it. Ask the institution, or add documents one by one if its terms allow. |
 | Connector: "Having problems", nothing listed | The website was redesigned | Open the page, then update the connector's addresses in a migration. |
 | Connector: "Could not be reached" | The site is down | Nothing. It is tried again with longer waits. |
+| "Security certificate could not be verified" | The institution's website is set up wrongly | Tell the institution. Do not switch the check off. |
+| A passage names a page but no question | The scan lost the printed question number | Open the original. The page number is still right. |
 | Job stopped: damaged file | The file is broken at the source | Open the original link. Try again later. |
 | Job stopped: reading failed | OCR could not read a scan | Look at the original. Reject it if it cannot be read. |
 | Scanned documents never move on | The runner has not run | GitHub, Actions, "Official sources runner", run it. |
