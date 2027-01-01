@@ -135,3 +135,8 @@ test('requests are spaced out', async () => {
   const waits: number[] = [], f = new Fetcher({ fetch: (async (u: string) => new Response(String(u).endsWith('robots.txt') ? 'User-agent: *\nCrawl-delay: 5' : 'x', { headers: { 'content-type': 'text/plain' } })) as never, userAgent: 'E/1', sleep: async (ms: number) => { waits.push(ms) } } as unknown as Ports, { allowed_hosts: ['x.test'], min_delay_ms: 3000, max_bytes: 1000 })
   await f.get('https://x.test/a'); await f.get('https://x.test/b'); assert.ok(waits.length === 2 && waits.every(w => w > 4900), String(waits))
 })
+
+test('a certificate that cannot be verified is refused and named', async () => {
+  const bad = { fetch: async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' } }) }, userAgent: 'x', sleep: async () => {} } as never
+  await assert.rejects(new Fetcher(bad, { allowed_hosts: ['www.source.test'], min_delay_ms: 0, max_bytes: 1000 }).get('https://www.source.test/'), /certificate could not be verified/)
+})

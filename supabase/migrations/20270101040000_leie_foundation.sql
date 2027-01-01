@@ -614,7 +614,7 @@ begin
     with ready as (
       select j.id from public.ingestion_jobs j join public.source_connectors c on c.id = j.connector_id join public.education_sources s on s.id = c.source_id
        where j.status in ('queued','failed') and j.run_after <= now() and j.kind = any(p_kinds)
-         and (j.kind not in ('discover','retrieve') or (s.enabled and s.automated_access <> 'refused' and (c.enabled or j.requested_by is not null)))
+         and (j.kind not in ('discover','retrieve') or (s.enabled and s.automated_access <> 'refused' and (j.kind = 'discover' or s.download <> 'refused') and (c.enabled or j.requested_by is not null)))
        order by (j.requested_by is not null) desc, case j.kind when 'discover' then 0 when 'process' then 1 else 2 end, j.run_after
        limit least(greatest(p_limit, 0), 50) for update of j skip locked)
     update public.ingestion_jobs j set status = 'running', attempts = j.attempts + 1, lease_token = gen_random_uuid(), stage = null,
@@ -674,7 +674,7 @@ begin
   v_status := private.leie_stop_job(p_job, left(p_class, 60), coalesce(nullif(p_reason, ''), 'No reason was given.'), p_retry, p_wait_seconds);
   if j.kind = 'discover' then
     update public.source_connectors set consecutive_failures = consecutive_failures + 1, last_checked_at = now(), last_error_class = left(p_class, 60), last_error = left(p_reason, 1000), updated_at = now(),
-           health = case when p_class in ('blocked','robots_refused','captcha','sign_in_required') then 'blocked' when p_class in ('unreachable','timeout','server_error') then 'unreachable' else 'degraded' end
+           health = case when p_class in ('blocked','robots_refused','captcha','sign_in_required') then 'blocked' when p_class in ('unreachable','timeout','server_error','bad_certificate') then 'unreachable' else 'degraded' end
      where id = j.connector_id returning * into c;
     if v_status = 'dead' then
       perform private.leie_notify('connector:' || c.id, 'A source could not be checked', format('%s: %s Documents already verified stay available.', c.name, left(p_reason, 300)), c.id, 'important');

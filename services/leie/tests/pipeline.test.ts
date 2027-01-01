@@ -35,9 +35,9 @@ test('the subject list in the database is the one the engine uses', async () => 
   const r = (await t.db.query('select code, name, aliases, grade_min, grade_max from public.curriculum_subjects order by code')).rows
   assert.deepEqual(r, [...SUBJECTS].sort((a, b) => a.code < b.code ? -1 : 1).map(s => ({ code: s.code, name: s.name, aliases: s.aliases, grade_min: s.min, grade_max: s.max })))
 })
-test('every registered source starts unchecked and switched off, with its terms unknown', async () => {
+test('every registered source starts unchecked and switched off, with no permission assumed', async () => {
   const r = (await owner.rpc('leie_sources')).filter((s: any) => s.code !== 'test-source'); assert.equal(r.length, 6)
-  for (const s of r) { assert.equal(s.ai_grounding, 'unknown'); for (const c of s.connectors) { assert.equal(c.health, 'never_checked'); assert.equal(c.enabled, false) } }
+  for (const s of r) { assert.notEqual(s.ai_grounding, 'permitted'); assert.equal(s.terms_reviewed_at, null); for (const c of s.connectors) { assert.equal(c.health, 'never_checked'); assert.equal(c.enabled, false) } }
   const o = await owner.rpc('leie_overview'); assert.equal(o.sources_connected, 0); assert.deepEqual(o.workers, []); assert.equal(o.last_success_at, null)
 })
 
@@ -150,6 +150,11 @@ test('the AI service being down delays meaning search only', async () => {
 })
 test('a virus found later withdraws a published document', async () => {
   const d = await doc('Half done'); await hurry(t); await drain(t, { ...p, antivirus: async () => ({ clean: false, engine: 'test', signature: 'Test-Signature' }) }, ['antivirus']); assert.equal((await doc('Half done')).state, 'rejected'); assert.ok(!(await t.service('search_official_knowledge', { p_query: 'Paper count 100 marks' })).some((h: any) => h.version_id === d.version_id))
+})
+test('a source that refuses copies is listed but no file is fetched', async () => {
+  const terms = { automated_access: 'permitted', download: 'refused', internal_processing: 'refused', ai_grounding: 'permitted', learner_text: 'refused', terms_note: 'No copies' }; await manager.rpc('leie_save_terms', { p_source: source, p_terms: terms })
+  site.set(PAGE, list([['/new.pdf', 'Mathematics P2 (English)'], ['/p1.pdf', 'Mathematics P1 (English)']])); site.seen = []; await sync(); assert.ok(site.seen.some(s => s.path === PAGE)); assert.ok(!site.seen.some(s => s.path.endsWith('.pdf'))); assert.equal((await doc('Mathematics P2')).state, 'discovered')
+  await assert.rejects(owner.rpc('leie_add_document', { p_connector: connector, p_url: 'https://www.source.test/x.pdf', p_title: 'x' }), /switched off/)
 })
 test('withdrawn permission removes the text from search at once', async () => {
   await manager.rpc('leie_save_terms', { p_source: source, p_terms: { automated_access: 'refused', download: 'refused', internal_processing: 'refused', ai_grounding: 'refused', learner_text: 'refused', terms_note: 'Withdrawn' } }); assert.deepEqual(await t.service('search_official_knowledge', { p_query: 'exponential function asymptote' }), []); await assert.rejects(owner.rpc('leie_sync_now', { p_connector: connector }), /switched off/)

@@ -5,10 +5,10 @@ import { runJob } from '../../engine/run.ts'
 import { LeieError, type Job, type Ports } from '../../engine/types.ts'
 
 const base = { host: process.env.PGHOST ?? '/var/tmp', port: Number(process.env.PGPORT ?? 5544), user: process.env.PGUSER ?? 'postgres', password: process.env.PGPASSWORD }
-export async function testDb(name: string) {
+export async function testDb(name: string, keep = false) {
   const root = new pg.Client({ ...base, database: 'postgres' }); await root.connect()
   const template = process.env.LEIE_TEMPLATE_DB ?? 'learnora'
-  await root.query(`drop database if exists ${name}`); await root.query(`create database ${name} template ${template}`)
+  if (!keep) { await root.query(`drop database if exists ${name}`); await root.query(`create database ${name} template ${template}`) }
   await root.end()
   const db = new pg.Client({ ...base, database: name }); await db.connect()
   const types = new Map<string, Record<string, string>>()

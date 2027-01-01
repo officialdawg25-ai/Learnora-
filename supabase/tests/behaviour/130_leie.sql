@@ -12,7 +12,7 @@ begin
   assert has_table_privilege('authenticated', 'public.curriculum_subjects', 'select') and not has_table_privilege('authenticated', 'public.curriculum_subjects', 'insert,update,delete'), 'the subject list can only be read';
   select count(*) into v_bad from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'leie\_%' or p.proname in ('official_library','search_official_knowledge')) and has_function_privilege('anon', p.oid, 'execute');
   assert v_bad = 0, 'nobody signed out can call these';
-  assert (select count(*) from public.education_sources where ai_grounding <> 'unknown' or learner_text <> 'unknown') = 0, 'no permission is assumed';
+  assert (select count(*) from public.education_sources where 'permitted' in (automated_access, download, internal_processing, ai_grounding, learner_text) or terms_reviewed_at is not null) = 0, 'no permission is assumed';
   assert (select count(*) from public.source_connectors where enabled or health <> 'never_checked') = 0, 'no source claims to be connected';
   select id into v_src from public.education_sources where code = 'dbe'; if v_src is null then select id into v_src from public.education_sources order by code limit 1; end if;
   select id into v_con from public.source_connectors where source_id = v_src limit 1;

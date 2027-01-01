@@ -59,6 +59,7 @@ jobs:
       - name: "Official sources: type-check, build the Worker, and run its tests on this database"
         working-directory: services/leie
         env:
+          PGPORT: '5432'
           WRANGLER_SEND_METRICS: 'false'
         run: |
           npm ci

@@ -27,6 +27,8 @@ export class Fetcher {
     try { res = await this.ports.fetch(url, { headers: { 'User-Agent': this.ports.userAgent, Accept: '*/*', ...headers }, redirect: 'manual', signal }) }
     catch (e) {
       if ((e as Error).name === 'TimeoutError' || (e as Error).name === 'AbortError') throw new LeieError('timeout', 'The source took too long to answer.', true)
+      const why = String(((e as Error).cause as { code?: string } | undefined)?.code ?? '') + (e as Error).message
+      if (/CERT|SIGNATURE|SELF_SIGNED|SSL|TLS/i.test(why)) throw new LeieError('bad_certificate', 'The website\'s security certificate could not be verified, so nothing was fetched. The institution must correct it.', true)
       throw new LeieError('unreachable', 'The source could not be reached.', true)
     }
     const declared = Number(res.headers.get('content-length') ?? 0)

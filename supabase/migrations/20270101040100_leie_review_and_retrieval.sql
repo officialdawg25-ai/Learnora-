@@ -561,7 +561,8 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- The six official sources and the school subjects
 -- ---------------------------------------------------------------------------
--- Every connector starts switched off and "never checked". Terms start as "unknown".
+-- Every connector starts switched off and "never checked". Terms start as "unknown", except where the institution's own
+-- published terms already refuse something. No row says "permitted": only a person can record that.
 insert into public.education_sources(code, name, authority, jurisdiction, role_note, homepage_url, attribution, needs_licence) values
  ('dbe','Department of Basic Education: curriculum','Department of Basic Education','South Africa','National curriculum and assessment policy for Grades R to 12.','https://www.education.gov.za/','Department of Basic Education, Republic of South Africa',false),
  ('nsc','Department of Basic Education: NSC examinations','Department of Basic Education','South Africa','National Senior Certificate papers, memoranda and examination guidelines.','https://www.education.gov.za/Curriculum/NationalSeniorCertificate%28NSC%29Examinations.aspx','Department of Basic Education, Republic of South Africa',false),
@@ -569,6 +570,15 @@ insert into public.education_sources(code, name, authority, jurisdiction, role_n
  ('saqa','South African Qualifications Authority','South African Qualifications Authority','South Africa','The national framework of qualifications. Not a source of school curriculum.','https://www.saqa.org.za/','South African Qualifications Authority',false),
  ('dbe-emis','Department of Basic Education: EMIS','Department of Basic Education','South Africa','Published education statistics only. Learner records and restricted school data are never collected.','https://www.education.gov.za/EMIS/tabid/57/Default.aspx','Department of Basic Education, Republic of South Africa',false),
  ('limpopo','Limpopo Department of Education','Limpopo Department of Education','Limpopo','Provincial circulars and support material. National policy still comes from the DBE.','http://www.edu.limpopo.gov.za/','Limpopo Department of Education',false);
+
+-- Read on 1 January 2027. The reviewer fields stay empty, so the screen still asks a person to confirm.
+update public.education_sources set download = 'refused', internal_processing = 'refused', ai_grounding = 'refused', learner_text = 'refused', needs_licence = true,
+       terms_url = 'https://www.umalusi.org.za/wp-content/uploads/2025/06/Umalusi%20Terms%20and%20Conditions.pdf',
+       terms_note = 'Section 6 of the website terms (effective 1 April 2024) prohibits "copying, reproducing, modifying, or distributing any content without prior written consent". Ask Umalusi for consent first.'
+ where code = 'umalusi';
+update public.education_sources set terms_url = 'https://www.education.gov.za/Terms.aspx',
+       terms_note = 'The website terms say all contents are copyright, all rights reserved, and that rights not expressly granted are reserved. They do not mention automated access, copying for study or AI use. A person must decide, or ask the Department.'
+ where code in ('dbe','nsc','dbe-emis');
 
 insert into public.curriculum_subjects(code, name, aliases, grade_min, grade_max) values
  ('mathematics', 'Mathematics', array['maths','wiskunde']::text[], 0, 12),
@@ -605,7 +615,7 @@ insert into public.curriculum_subjects(code, name, aliases, grade_min, grade_max
 
 insert into public.source_connectors(source_id, code, name, kind, entry_urls, allowed_hosts, config)
 select s.id, c.code, c.name, c.kind, c.entry_urls, c.allowed_hosts, c.config from (values
- ('dbe', 'dbe-curriculum', 'Curriculum and assessment policy pages', 'html_index', array['https://www.education.gov.za/Curriculum/NCSGradesR12/CAPS/tabid/420/Default.aspx', 'https://www.education.gov.za/Curriculum/NCSGradesR12/tabid/419/Default.aspx'], array['www.education.gov.za'], '{"follow":"/Curriculum/(NCSGradesR12|CurriculumAssessmentPolicyStatements)[^ ]*","max_depth":2,"max_pages":40}'::jsonb),
+ ('dbe', 'dbe-curriculum', 'Curriculum and assessment policy pages', 'html_index', array['https://www.education.gov.za/Curriculum/NCSGradesR12/CAPS/tabid/420/Default.aspx', 'https://www.education.gov.za/Curriculum/NCSGradesR12/tabid/419/Default.aspx'], array['www.education.gov.za'], '{"follow":"/Curriculum/(NCSGradesR12|CurriculumAssessmentPolicyStatements)[^ ]*|CAPS for","max_depth":2,"max_pages":40}'::jsonb),
  ('dbe', 'dbe-learners', 'Learner information and support pages', 'html_index', array['https://www.education.gov.za/informationfor/learners.aspx'], array['www.education.gov.za'], '{"max_depth":0,"max_pages":5}'::jsonb),
  ('nsc', 'nsc-papers', 'Past papers and memoranda', 'html_index', array['https://www.education.gov.za/Curriculum/NationalSeniorCertificate%28NSC%29Examinations/NSCPastExaminationpapers.aspx'], array['www.education.gov.za'], '{"follow":"NSCPastExaminationpapers|(NSC|National Senior Certificate|November|June|March|Supplementary|Exemplar)[^/]*(20\\d\\d|papers)","max_depth":1,"max_pages":60}'::jsonb),
  ('nsc', 'nsc-information', 'Examination information and guidelines', 'html_index', array['https://www.education.gov.za/Curriculum/NationalSeniorCertificate%28NSC%29Examinations.aspx'], array['www.education.gov.za'], '{"follow":"NationalSeniorCertificate[^ ]*(Guidelines|Reports)","max_depth":1,"max_pages":20}'::jsonb),
