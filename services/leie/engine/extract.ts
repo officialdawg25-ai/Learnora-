@@ -66,11 +66,11 @@ export async function extractPdf(bytes: Uint8Array): Promise<Extracted> {
   const meta = await doc.getMetadata().catch(() => null)
   for (let n = 1; n <= doc.numPages; n++) {
     try {
-      const page = await doc.getPage(n), ops = await page.getOperatorList(), tc = await page.getTextContent(), fonts = new Map<string, string>(), symbols = new Set<string>()
+      const page = await doc.getPage(n), ops = await page.getOperatorList(), tc = await page.getTextContent(), fonts = new Map<string, string>(), symbols = new Set<string>(), ticks = new Set<string>()
       const images = ops.fnArray.filter((f: number) => f === pdfjs.OPS.paintImageXObject || f === pdfjs.OPS.paintInlineImageXObject || f === pdfjs.OPS.paintImageMaskXObject).length
       const items: Item[] = (tc.items as any[]).filter(i => typeof i.str === 'string').map(i => {
-        if (!fonts.has(i.fontName)) { let name = ''; try { const f = page.commonObjs.get(i.fontName) as any; if (/^(?:[A-Z]{6}\+)?Symbol/i.test(f?.name ?? '')) symbols.add(i.fontName); name = f?.bold || f?.black ? 'bold' : f?.name ?? '' } catch { /* not loaded */ } fonts.set(i.fontName, name) }
-        return { str: symbols.has(i.fontName) ? symbolText(i.str) : i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: Math.hypot(i.transform[2], i.transform[3]) || i.height, font: fonts.get(i.fontName)! }
+        if (!fonts.has(i.fontName)) { let name = ''; try { const f = page.commonObjs.get(i.fontName) as any; if (/^(?:[A-Z]{6}\+)?Symbol/i.test(f?.name ?? '')) symbols.add(i.fontName); if (/^(?:[A-Z]{6}\+)?Wingdings/i.test(f?.name ?? '')) ticks.add(i.fontName); name = f?.bold || f?.black ? 'bold' : f?.name ?? '' } catch { /* not loaded */ } fonts.set(i.fontName, name) }
+        return { str: symbols.has(i.fontName) ? symbolText(i.str) : ticks.has(i.fontName) ? i.str.replace(/[\uf0fc\uf050]/g, '✓') : i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: Math.hypot(i.transform[2], i.transform[3]) || i.height, font: fonts.get(i.fontName)! }
       })
       const lines = toLines(items), chars = lines.reduce((s, l) => s + l.text.replace(/\s/g, '').length, 0)
       pages.push({ number: n, lines, images, method: 'text_layer' })

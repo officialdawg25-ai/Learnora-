@@ -19,6 +19,7 @@ export function bodySize(pages: Page[]): number {
 export function headingLevel(l: Line, body: number): number {
   const t = l.text
   if (l.table || t.length > 140 || t.length < 3 || !/\p{L}{2}/u.test(t) || /[.;,:]$/.test(t) && !/^\d/.test(t) || /\.{4,}|…/.test(t)) return 0
+  if (/[=√∑∫≤≥≠±−]|[\^_]\{|\p{Script=Greek}/u.test(t)) return 0   // a printed formula is not a heading
   const num = t.match(/^(?:section|unit|chapter|topic)?\s*(\d+(?:\.\d+)*)\.?\s+\p{L}/iu)
   const big = l.size >= body * 1.12
   if (num && (l.bold || big)) return Math.min(num[1].split('.').length, 5)
@@ -40,12 +41,20 @@ export function buildPassages(x: Extracted, documentType?: string): Built {
       if (text) for (const part of split(text)) out.push({ kind: table ? 'table' : exam && question ? kind : 'text', page_from: p.number, page_to: p.number, section: path.filter(Boolean).join(' > ').slice(0, 600) || (p.sheet ?? null), locator, content: part, flags: [...(p.method === 'ocr' ? ['ocr'] : []), ...(low ? ['low_confidence'] : [])] })
       buf = []; table = false
     }
+    if (exam && p.method === 'ocr') { path.length = 0; locator = null }   // a scanned page names its own question or none
     p.lines.forEach((l, i) => {
       if (running.size && (i < 3 || i >= p.lines.length - 3) && running.has(norm(l.text))) { dropped.add(l.text); return }
       if (/^\d{1,3}$/.test(l.text)) return
-      const q = exam && l.text.match(/^(?:question|vraag)\s*(?:\/\s*vraag\s*)?(\d{1,2})\b/i), sub = exam && question && l.text.match(/^(\d{1,2}\.\d{1,2})(?:\.\d{1,2})*\s/)
+      const q = exam && l.text.match(/^(?:question|vraag)\s*(?:\/\s*vraag\s*)?(\d{1,2})\b/i), sub = exam && l.text.match(/^(\d{1,2}\.\d{1,2})(?:\.\d{1,2})*\s/)
       if (q) { flush(); question = q[1]; locator = `Question ${q[1]}`; path.length = 0; path[0] = locator }
-      else if (sub && sub[1].split('.')[0] === question && locator !== `Question ${sub[1]}`) { flush(); locator = `Question ${sub[1]}` }
+      else if (sub) {
+        const [n, m] = sub[1].split('.').map(Number), at = Number(question || 0)
+        // A scan can lose the printed "QUESTION 7". Its first part, 7.1, still says where we are. A later part alone
+        // could be a decimal, so then no question is named: the page number stays right and nothing wrong is cited.
+        if (n === at && m > 12) { /* 11.2.5 read as 11.25: stay where we were */ }
+        else if (n === at || n > at && n <= 15 && m === 1) { if (locator !== `Question ${sub[1]}`) { flush(); question = String(n); path.length = 0; path[0] = `Question ${n}`; locator = `Question ${sub[1]}` } }
+        else if (question && n > at && n <= 15) { flush(); path.length = 0; locator = null }
+      }
       const level = exam ? 0 : headingLevel(l, body)
       if (level) {
         flush()

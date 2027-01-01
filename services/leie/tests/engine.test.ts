@@ -164,3 +164,11 @@ test('a memorandum is recognised from its printed cover even when the link only 
   const c = classify({ title: 'Memo 1 (Afrikaans and English)', context: '2025 November Exam Papers | Mathematics | Memo 1', url: 'https://www.source.test/LinkClick.aspx?fileticket=a', opening: 'NATIONAL\nSENIOR CERTIFICATE/\nNASIONALE SENIOR\nSERTIFIKAAT\nGRADE 12/GRAAD 12\nMATHEMATICS P1/WISKUNDE V1\nNOVEMBER 2025\nMARKING GUIDELINES/NASIENRIGLYNE' }, [], 'nsc')
   assert.deepEqual([c.document_type, c.subject, c.grade_min, c.grade_max, c.year, c.session, c.paper, c.language], ['memorandum', 'mathematics', 12, 12, 2025, 'november', 1, 'en-af'])
 })
+
+test('a question heading lost in a scan never leads to a wrong citation', () => {
+  const pages = (...t: string[][]) => ({ pages: t.map((lines, i) => ({ number: i + 1, images: 0, method: 'ocr' as const, confidence: 0.9, lines: lines.map(text => ({ text, size: 11, bold: false })) })), flags: [], needs_ocr: [] })
+  const b = buildPassages(pages(['QUESTION 2', '2.1 Show that it converges.'], ['7.1 A holiday costs R40 000.', 'More about it.'], ['A page with no number.'], ['9.8 metres is the height.', 'Words after a decimal.']), 'question_paper').passages
+  const at = (t: string) => b.find(p => p.content.includes(t))!
+  assert.equal(at('converges').locator, 'Question 2.1'); assert.equal(at('holiday').locator, 'Question 7.1'); assert.equal(at('holiday').section, 'Question 7')
+  assert.equal(at('no number').locator, null); assert.equal(at('no number').section, null); assert.equal(at('after a decimal').locator, null)
+})
