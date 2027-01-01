@@ -140,3 +140,14 @@ test('a certificate that cannot be verified is refused and named', async () => {
   const bad = { fetch: async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' } }) }, userAgent: 'x', sleep: async () => {} } as never
   await assert.rejects(new Fetcher(bad, { allowed_hosts: ['www.source.test'], min_delay_ms: 0, max_bytes: 1000 }).get('https://www.source.test/'), /certificate could not be verified/)
 })
+
+test('an exam page gives one address per file, with the year from the page title', () => {
+  const html = `<title>\n 2025 November Exam Papers\n</title><h2>Mathematics</h2><table><tr><td><a href="/LinkClick.aspx?fileticket=a%3d&amp;tabid=1">Paper 1 (English)</a></td><td><a href="/LinkClick.aspx?fileticket=a%3d&amp;tabid=1&amp;forcedownload=true">Download</a></td></tr></table>`
+  const links = htmlLinks(html, 'https://www.source.test/x.aspx')
+  assert.equal(links.length, 1); assert.equal(links[0].text, 'Paper 1 (English)'); assert.match(links[0].context!, /^2025 November Exam Papers \| Mathematics \| Paper 1/)
+})
+
+test('click-counter links go straight to the page they name', () => {
+  assert.equal(canonical('/LinkClick.aspx?link=https%3a%2f%2fwww.source.test%2fa(b).aspx&tabid=5', 'https://www.source.test/'), 'https://www.source.test/a(b).aspx')
+  assert.equal(canonical('/LinkClick.aspx?fileticket=a%3d&tabid=1&forcedownload=true', 'https://www.source.test/'), canonical('/LinkClick.aspx?fileticket=a%3d&tabid=1', 'https://www.source.test/'))
+})

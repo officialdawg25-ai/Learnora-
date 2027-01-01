@@ -10,19 +10,26 @@ const entity = (s: string) => squash(s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$
 /** One address, one spelling: no fragment, no session or campaign parameters. */
 export function canonical(href: string, base: string): string | null {
   try {
-    const u = new URL(href.trim(), base)
+    let u = new URL(href.trim(), base)
+    // DotNetNuke sites (the DBE's is one) wrap ordinary page links in a click counter: go straight to the page.
+    const inner = /\/LinkClick\.aspx$/i.test(u.pathname) ? u.searchParams.get('link') : null
+    if (inner && /^https?:\/\//i.test(inner)) u = new URL(inner)
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
     u.hash = ''; u.host = u.host.toLowerCase()
-    for (const k of [...u.searchParams.keys()]) if (/^(utm_\w+|sessionid|sid|timestamp)$/i.test(k)) u.searchParams.delete(k)
-    return u.href
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_\w+|sessionid|sid|timestamp|forcedownload)$/i.test(k)) u.searchParams.delete(k)
+    return u.href.replace(/%[0-9a-f]{2}/gi, x => x.toUpperCase())
   } catch { return null }
 }
 const cells = (row: any) => { const c = row.querySelectorAll('td,th'); return squash(c.length ? c.map((x: any) => squash(x.text)).join(' ') : row.text) }
+/** The same click-counter link carries a different tab number on every page that shows it. */
+const visitKey = (url: string) => /\/LinkClick\.aspx\?link=/i.test(url) ? url.replace(/&(tabid|mid|portalid)=\d+/gi, '') : url.toLowerCase()
 export function htmlLinks(html: string, base: string): Link[] {
   const root = parse(html, { comment: false }), out = new Map<string, Link>()
   for (const s of root.querySelectorAll('script,style,noscript')) s.remove()
   const from = root.querySelector('base')?.getAttribute('href')
   const at = from ? canonical(from, base) ?? base : base
+  // Exam pages often name the year and sitting only in the page title.
+  const page = squash(root.querySelector('title')?.text ?? '').slice(0, 160)
   let heading = ''
   const walk = (n: any) => {
     for (const c of n.childNodes ?? []) {
@@ -33,7 +40,7 @@ export function htmlLinks(html: string, base: string): Link[] {
         if (url) {
           const row = c.closest('tr') ?? c.closest('li') ?? c.closest('p')
           const text = squash(c.text) || squash(c.getAttribute('title') ?? '')
-          const context = squash([heading, row ? cells(row).slice(0, 300) : ''].filter(Boolean).join(' | ')).slice(0, 900)
+          const context = squash([page, heading, row ? cells(row).slice(0, 300) : ''].filter(Boolean).join(' | ')).slice(0, 900)
           const old = out.get(url)
           if (!old || (text.length > old.text.length)) out.set(url, { url, text, context })
         }
@@ -70,7 +77,7 @@ export async function discover(ports: Ports, c: Connector, known: Record<string,
   const web = new Fetcher(ports, c), cfg = c.config, re = (p?: string) => p ? new RegExp(p, 'i') : null
   const follow = re(cfg.follow), include = re(cfg.include), exclude = re(cfg.exclude), files = new RegExp(cfg.documents ?? FILES, 'i')
   const maxPages = Math.min(cfg.max_pages ?? 20, 200), maxDepth = Math.min(cfg.max_depth ?? 1, 4)
-  const queue: { url: string; depth: number }[] = c.entry_urls.map(u => ({ url: canonical(u, u)!, depth: 0 })), seen = new Set(queue.map(q => q.url))
+  const queue: { url: string; depth: number }[] = c.entry_urls.map(u => ({ url: canonical(u, u)!, depth: 0 })), seen = new Set(queue.map(q => visitKey(q.url)))
   const pages: Record<string, unknown>[] = [], documents = new Map<string, Record<string, unknown>>(), problems: string[] = []
   let complete = true
   while (queue.length) {
@@ -96,7 +103,7 @@ export async function discover(ports: Ports, c: Connector, known: Record<string,
       if (exclude?.test(all)) continue
       if (files.test(l.url)) {
         if ((!include || include.test(all)) && !documents.has(l.url)) documents.set(l.url, { url: l.url, title: l.text || decode(new URL(l.url).pathname.split('/').pop() ?? '').replace(/\.\w+$/, ''), context: l.context ?? '', found_on: url })
-      } else if (follow && depth < maxDepth && follow.test(`${l.url} ${l.text}`) && !seen.has(l.url)) { seen.add(l.url); queue.push({ url: l.url, depth: depth + 1 }) }
+      } else if (follow && depth < maxDepth && follow.test(`${l.url} ${l.text}`) && !seen.has(visitKey(l.url))) { seen.add(visitKey(l.url)); queue.push({ url: l.url, depth: depth + 1 }) }
     }
   }
   // A page that used to list documents and now lists none has probably been redesigned.

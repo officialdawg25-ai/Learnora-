@@ -13,9 +13,15 @@ const MIME: Record<string, string> = { pdf: 'application/pdf', docx: 'applicatio
 const json = (o: unknown) => new TextEncoder().encode(JSON.stringify(o)), unjson = <T>(b: Uint8Array | null): T | null => b ? JSON.parse(new TextDecoder().decode(b)) as T : null
 const ids = (j: Job) => ({ p_job: j.id, p_token: j.token })
 
+const PART = 500
 async function discoverJob(p: Ports, j: Job) {
   const d = await discover(p, j.connector, await p.rpc('leie_known_pages', ids(j)))
-  const saved = await p.rpc<Record<string, unknown>>('leie_save_discovery', { ...ids(j), p_pages: d.pages, p_documents: d.documents, p_complete: d.complete })
+  const saved = { new: 0, missing: 0, seen: 0 }
+  for (let i = 0, last = false; !last; i += PART) {
+    last = i + PART >= d.documents.length
+    const r = await p.rpc<typeof saved>('leie_save_discovery', { ...ids(j), p_pages: last ? d.pages : [], p_documents: d.documents.slice(i, i + PART), p_complete: d.complete, p_last: last })
+    saved.new += r.new; saved.missing += r.missing; saved.seen += r.seen
+  }
   return { ...saved, pages: d.pages.length, problems: d.problems.slice(0, 20) }
 }
 async function retrieveJob(p: Ports, j: Job) {

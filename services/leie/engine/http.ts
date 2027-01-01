@@ -21,7 +21,16 @@ export class Fetcher {
     if (gap > 0) await this.ports.sleep(gap)
     this.last.set(host, Date.now())
   }
+  /** One short second chance for a dropped connection. Anything longer is the job queue's business. */
   private async once(url: string, headers: Record<string, string>, limit: number): Promise<Got> {
+    try { return await this.attempt(url, headers, limit) }
+    catch (e) {
+      if (!(e instanceof LeieError) || e.kind !== 'unreachable') throw e
+      await this.ports.sleep(5000)
+      return this.attempt(url, headers, limit)
+    }
+  }
+  private async attempt(url: string, headers: Record<string, string>, limit: number): Promise<Got> {
     let res: Response
     const signal = AbortSignal.timeout(TIMEOUT_MS)
     try { res = await this.ports.fetch(url, { headers: { 'User-Agent': this.ports.userAgent, Accept: '*/*', ...headers }, redirect: 'manual', signal }) }

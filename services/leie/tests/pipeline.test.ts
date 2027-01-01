@@ -161,3 +161,9 @@ test('withdrawn permission removes the text from search at once', async () => {
   await t.db.query(`update public.source_connectors set enabled = true, next_check_at = now() where id = $1`, [connector]); site.seen = []; await drain(t, p); assert.equal(site.seen.length, 0, 'a refused source is not contacted')
 })
 test('activity shows counts only', async () => { const a = await owner.rpc('leie_activity'); assert.ok(a.bytes_stored > 0 && a.retrievals > 0); assert.ok(!/cost|price|usd|zar/i.test(JSON.stringify(Object.keys(a)))) })
+test('a very long list is saved in parts, and nothing in it is lost or reported missing', async () => {
+  await t.db.query(`update public.education_sources set automated_access = 'permitted' where id = $1`, [source])
+  await t.db.query(`update public.source_connectors set max_open_jobs = 1, enabled = true where id = $1`, [connector]); const big: [string, string][] = Array.from({ length: 1203 }, (_, i) => ['/big/' + i + '.pdf', 'Long list ' + i]); site.set(PAGE, list(big)); await owner.rpc('leie_sync_now', { p_connector: connector }); await drain(t, p, ['discover'])
+  const count = async (w: string) => (await t.db.query(`select count(*)::int n from public.source_documents where url like '%/big/%' and ${w}`)).rows[0].n; assert.equal(await count('true'), 1203); assert.equal(await count('missing_since is not null'), 0)
+  assert.match((await t.db.query(`select body from public.user_notifications where title = 'New official publications' order by created_at desc limit 1`)).rows[0]?.body ?? '', /new documents found/)
+})

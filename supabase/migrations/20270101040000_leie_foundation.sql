@@ -685,13 +685,15 @@ end;
 $$;
 
 -- Saves one look at a source: pages read, documents found, documents that have gone.
-create or replace function public.leie_save_discovery(p_job uuid, p_token uuid, p_pages jsonb, p_documents jsonb, p_complete boolean)
+-- A large list arrives in parts. Pages, health and "no longer listed" wait for the last part, so a check that
+-- stops half way is simply done again.
+create or replace function public.leie_save_discovery(p_job uuid, p_token uuid, p_pages jsonb, p_documents jsonb, p_complete boolean, p_last boolean default true)
 returns jsonb language plpgsql volatile security definer set search_path = ''
 as $$
-declare j public.ingestion_jobs%rowtype := private.leie_job(p_job, p_token); c public.source_connectors%rowtype; x jsonb; v_doc uuid; v_ver uuid; v_new integer := 0; v_gone integer := 0; v_old text; r record;
+declare j public.ingestion_jobs%rowtype := private.leie_job(p_job, p_token); c public.source_connectors%rowtype; x jsonb; v_doc uuid; v_ver uuid; v_new integer := 0; v_all integer; v_gone integer := 0; v_old text; r record;
 begin
   select * into c from public.source_connectors where id = j.connector_id for update;
-  if jsonb_array_length(p_documents) > 5000 then raise exception 'Too many documents in one check.' using errcode = '22023'; end if;
+  if jsonb_array_length(p_documents) > 1000 then raise exception 'Too many documents in one part.' using errcode = '22023'; end if;
   insert into public.source_pages(connector_id, url, etag, last_modified, links_sha256, links, last_status)
   select c.id, p->>'url', p->>'etag', p->>'last_modified', p->>'links_sha256', coalesce(p->'links', '[]'::jsonb), (p->>'status')::integer from jsonb_array_elements(p_pages) p
   on conflict (connector_id, url) do update set etag = excluded.etag, last_modified = excluded.last_modified, last_status = excluded.last_status, checked_at = now(),
@@ -716,6 +718,7 @@ begin
        where id = v_doc and connector_id = c.id;
     end if;
   end loop;
+  if not p_last then return jsonb_build_object('new', v_new, 'missing', 0, 'seen', jsonb_array_length(p_documents)); end if;
   -- Only a complete look can say that something has gone. Verified copies stay available either way.
   if p_complete then
     for r in update public.source_documents d set missing_since = now()
@@ -728,7 +731,8 @@ begin
   end if;
   update public.source_connectors set health = case when p_complete then 'connected' else 'degraded' end, last_checked_at = now(), last_success_at = now(), consecutive_failures = 0,
          last_error = case when p_complete then null else 'Some pages could not be read in the last check.' end, last_error_class = case when p_complete then null else 'partial' end, updated_at = now() where id = c.id;
-  if v_new > 0 then perform private.leie_notify('new:' || c.id || ':' || current_date, 'New official publications', format('%s: %s new %s found.', c.name, v_new, case when v_new = 1 then 'document' else 'documents' end), c.id, 'notice'); end if;
+  v_all := (select count(*) from public.source_documents where connector_id = c.id and first_seen_at >= j.started_at);
+  if v_all > 0 then perform private.leie_notify('new:' || c.id || ':' || current_date, 'New official publications', format('%s: %s new %s found.', c.name, v_all, case when v_all = 1 then 'document' else 'documents' end), c.id, 'notice'); end if;
   return jsonb_build_object('new', v_new, 'missing', v_gone, 'seen', jsonb_array_length(p_documents));
 end;
 $$;
