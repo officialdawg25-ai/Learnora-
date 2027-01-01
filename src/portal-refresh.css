@@ -122,6 +122,8 @@
 .admin-summary>div{display:flex;align-items:baseline;gap:12px;padding:16px 20px}
 .admin-summary>div strong{font:600 30px var(--serif);color:var(--lx-ink)}
 .admin-summary>div span{font-size:13px;color:var(--lx-muted)}
+.admin-views{display:flex;gap:24px;margin:0 0 20px;border-bottom:1px solid var(--lx-line)}
+.admin-views button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 0;font-size:16px;color:var(--lx-muted);cursor:pointer}.admin-views button[aria-pressed=true]{color:var(--lx-ink);border-color:var(--lx-accent);font-weight:600}
 .admin-queue{margin-bottom:16px}
 .admin-row{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--lx-line)}
 .admin-row:last-of-type{border-bottom:0}

@@ -46,6 +46,8 @@ const SUITES = [
   ['practicals', {'E2E_ONLY': 'CH-1,EN', 'E2E_PHONE': '1'}],
   ['practicals', {'E2E_ONLY': 'JR', 'E2E_PHONE': '1'}],
   ['chemlab-tutor', {}],
+  ['source-centre', {}],
+  ['source-centre', {'E2E_PHONE': '1'}],
   ['science-home', {}],
   ['science-school', {'E2E_PART': 'teach', 'E2E_DESKTOP': '1'}],
   ['science-school', {'E2E_PART': 'teach', 'E2E_PHONE': '1'}],

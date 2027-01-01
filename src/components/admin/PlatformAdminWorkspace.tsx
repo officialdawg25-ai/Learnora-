@@ -8,6 +8,7 @@ import GlossaryPanel from './GlossaryPanel'
 import ExamAuthoringPanel from './ExamAuthoringPanel'
 import ModerationPanel from './ModerationPanel'
 import OpportunityCurationPanel from './OpportunityCurationPanel'
+const SourceCentre=lazy(()=>import('./sources/SourceCentre'))
 const RegionAccess=lazy(()=>import('../../science/school/RegionScience').then(m=>({default:m.RegionAccess})))
 type QueueItem=Record<string,any>
 type Dashboard={educator_verifications:QueueItem[];publication_reviews:QueueItem[];guardian_requests:QueueItem[];institutions:QueueItem[];refunds:QueueItem[];safeguarding_cases:QueueItem[];competency_evidence:QueueItem[];opportunities:QueueItem[];knowledge_sources:QueueItem[]}
@@ -17,6 +18,7 @@ export default function PlatformAdminWorkspace({onNotice}:{onNotice:(s:string)=>
  const [loading,setLoading]=useState(true)
  const [busy,setBusy]=useState('')
  const [denied,setDenied]=useState(false)
+ const [view,setView]=useState<'queues'|'sources'>('queues')
  async function load(){
   if(!supabase)return
   setLoading(true);setDenied(false)
@@ -39,6 +41,8 @@ export default function PlatformAdminWorkspace({onNotice}:{onNotice:(s:string)=>
  if(denied)return <section className="admin-workspace"><div className="page-intro"><p className="eyebrow">PLATFORM GOVERNANCE</p><h1>Trusted<br/><em>operations.</em></h1><p>This account is not assigned an active Learnora platform-administration permission. Access cannot be self-assigned.</p></div></section>
  return <section className="admin-workspace">
   <div className="page-intro"><p className="eyebrow">LEARNORA PLATFORM GOVERNANCE</p><h1>Trust is<br/><em>operational.</em></h1><p>Review educator credentials, course publication, guardian relationships, institutions, finance requests and academic evidence.</p></div>
+  <div className="admin-views" role="group" aria-label="Administration"><button aria-pressed={view==='queues'} onClick={()=>setView('queues')}>Review queues</button><button aria-pressed={view==='sources'} onClick={()=>setView('sources')}>Source Intelligence Centre</button></div>
+  {view==='sources'?<Suspense fallback={<p className="form-hint" role="status">Loading…</p>}><SourceCentre onNotice={onNotice}/></Suspense>:<>
   <div className="admin-summary"><div><strong>{count}</strong><span>Pending review items visible to your permissions</span></div><button className="button button-outline" onClick={()=>void load()} disabled={loading}>Refresh queues</button></div>
   {loading?<p className="form-hint">Loading authorised review queues…</p>:<>
    <section className="studio-panel admin-queue"><div className="panel-heading"><div><p className="eyebrow">EDUCATOR GOVERNANCE</p><h2>Credential verification</h2></div><ShieldCheck size={22}/></div>
@@ -74,6 +78,7 @@ export default function PlatformAdminWorkspace({onNotice}:{onNotice:(s:string)=>
    </section>
   </>}
   <Suspense fallback={null}><RegionAccess onNotice={onNotice}/></Suspense>
+  </>}
  </section>
 }
 function UsersIcon(){return <ShieldCheck size={22}/>}

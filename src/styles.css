@@ -1129,3 +1129,4 @@ html[data-data-saver="on"] *,html[data-data-saver="on"] *::before,html[data-data
 /* 12 px text floor (accessibility): keep the decorative mark caption inside its card, and drop the decorative chapter index on narrow cards where it would run into the links. */
 .learner-head-mark small{text-align:center;line-height:1.25;letter-spacing:.6px;max-width:112px}
 @media(max-width:760px){.learner-feature-index{display:none}}
+.ai-official{display:block;font-size:12px;line-height:1.5;color:#56626c}

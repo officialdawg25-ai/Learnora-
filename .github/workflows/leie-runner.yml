@@ -1,0 +1,43 @@
+name: Official sources runner
+# Reads scanned pages and runs the antivirus for the official source monitor. It reaches Learnora only through the
+# monitor, with a token that can do these jobs and nothing else. Without the settings it stops at the first step.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: leie-runner
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      LEIE_WORKER_URL: ${{ vars.LEIE_WORKER_URL }}
+      LEIE_RUNNER_TOKEN: ${{ secrets.LEIE_RUNNER_TOKEN }}
+      PROCESS_ON_RUNNER: ${{ vars.LEIE_PROCESS_ON_RUNNER || 'false' }}
+      LEIE_OCR_LANGUAGES: eng+afr
+    steps:
+      - name: Check the settings
+        id: ready
+        run: |
+          if [ -n "$LEIE_WORKER_URL" ] && [ -n "$LEIE_RUNNER_TOKEN" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "The monitor's address or the runner token is not set: nothing was done."; fi
+      - if: steps.ready.outputs.yes
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.ready.outputs.yes
+        name: Install the programs and today's virus signatures
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q poppler-utils tesseract-ocr tesseract-ocr-afr clamav clamav-freshclam
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --quiet
+      - if: steps.ready.outputs.yes
+        working-directory: services/leie
+        run: |
+          npm ci --omit=dev
+          node runner/index.ts

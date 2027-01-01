@@ -30,7 +30,7 @@ export default function PassWorkspace({ onNotice }: { onNotice: (m: string) => v
 }
 
 function Pass({ supabase, onNotice }: { supabase: SupabaseClient; onNotice: (m: string) => void }) {
-  const [papers, setPapers] = useState<Paper[] | null>(null), [error, setError] = useState(''), [sim, setSim] = useState<Sim | null>(null)
+  const [memos, setMemos] = useState<Record<string, string>>({}), [papers, setPapers] = useState<Paper[] | null>(null), [error, setError] = useState(''), [sim, setSim] = useState<Sim | null>(null)
   const [busy, setBusy] = useState(''), [terms, setTerms] = useState<Term[]>([]), [tool, setTool] = useState<{ paper: Paper; kind: 'readiness' | 'plan' } | null>(null)
 
   async function load() {
@@ -38,6 +38,9 @@ function Pass({ supabase, onNotice }: { supabase: SupabaseClient; onNotice: (m: 
     const { data, error } = await supabase.rpc('my_exam_papers')
     if (error) { setError(error.message); return }
     setPapers((data ?? []) as Paper[])
+    // Memoranda a reviewer has confirmed for these papers. Without them the papers still open.
+    const { data: lib } = await supabase.rpc('official_library', { p_filter: { type: 'question_paper' }, p_limit: 50 })
+    setMemos(Object.fromEntries(((lib as { rows?: { url: string; memorandum_url: string | null }[] } | null)?.rows ?? []).filter(r => r.memorandum_url).map(r => [r.url, r.memorandum_url as string])))
     const { data: g } = await supabase.from('glossary_terms').select('term,definition').eq('subject', 'exam_command_word').eq('language_code', 'en')
     setTerms((g ?? []) as Term[])
   }
@@ -70,6 +73,7 @@ function Pass({ supabase, onNotice }: { supabase: SupabaseClient; onNotice: (m: 
         {p.rights_status === 'link_only' ? <>
           <p>This paper is available from its official source. Learnora links to it rather than copying it.</p>
           {p.source_url && <a className="secondary-button" href={p.source_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/> Open the official paper</a>}
+          {p.source_url && memos[p.source_url] && <a className="secondary-button" href={memos[p.source_url]} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/> Open the official memorandum</a>}
         </> : <>
           <p className="sp-muted">{p.items} questions · {p.total_marks ?? 0} marks{p.duration_minutes ? ` · ${p.duration_minutes} minutes` : ''}{p.rights_status === 'licensed' ? ' · used with permission' : ' · written for Learnora'}</p>
           <div className="adaptive-controls">

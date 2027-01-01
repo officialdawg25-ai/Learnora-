@@ -1,0 +1,2562 @@
+{
+ "note": "Artificial data for browser tests, recorded from the real database functions. Nothing here is an official document.",
+ "leie_overview": {
+  "workers": [
+   {
+    "name": "test",
+    "running": true,
+    "last_seen_at": "2027-01-01T17:26:11.935405+00:00"
+   }
+  ],
+  "can_manage": true,
+  "can_verify": true,
+  "jobs_failed": 1,
+  "changes_open": 1,
+  "jobs_running": 0,
+  "jobs_waiting": 4,
+  "last_success_at": "2027-01-01T17:26:11.447308+00:00",
+  "sources_connected": 1,
+  "connectors_failing": 0,
+  "sources_registered": 7,
+  "documents_published": 1,
+  "new_publications_7d": 4,
+  "awaiting_verification": 3
+ },
+ "leie_sources": [
+  {
+   "id": "319c982e-229b-42ca-907a-a4e652c48ea2",
+   "code": "dbe",
+   "name": "Department of Basic Education: curriculum",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Department of Basic Education",
+   "documents": 0,
+   "published": 0,
+   "role_note": "National curriculum and assessment policy for Grades R to 12.",
+   "terms_url": null,
+   "connectors": [
+    {
+     "id": "fc87d1f7-2009-4b29-a95c-3fded15b286e",
+     "code": "dbe-curriculum",
+     "kind": "html_index",
+     "name": "Curriculum and assessment policy pages",
+     "config": {
+      "follow": "/Curriculum/(NCSGradesR12|CurriculumAssessmentPolicyStatements)[^ ]*",
+      "max_depth": 2,
+      "max_pages": 40
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "319c982e-229b-42ca-907a-a4e652c48ea2",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "https://www.education.gov.za/Curriculum/NCSGradesR12/CAPS/tabid/420/Default.aspx",
+      "https://www.education.gov.za/Curriculum/NCSGradesR12/tabid/419/Default.aspx"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.education.gov.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    },
+    {
+     "id": "76f38b22-142d-4f91-a5bf-b4a55c057014",
+     "code": "dbe-learners",
+     "kind": "html_index",
+     "name": "Learner information and support pages",
+     "config": {
+      "max_depth": 0,
+      "max_pages": 5
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "319c982e-229b-42ca-907a-a4e652c48ea2",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "https://www.education.gov.za/informationfor/learners.aspx"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.education.gov.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    }
+   ],
+   "created_at": "2027-01-01T17:20:35.107041+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:20:35.107041+00:00",
+   "attribution": "Department of Basic Education, Republic of South Africa",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.education.gov.za/",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "terms_reviewer": null,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "internal_processing": "unknown"
+  },
+  {
+   "id": "2613f758-aa64-4ee2-b5e4-44ecbf411c64",
+   "code": "dbe-emis",
+   "name": "Department of Basic Education: EMIS",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Department of Basic Education",
+   "documents": 0,
+   "published": 0,
+   "role_note": "Published education statistics only. Learner records and restricted school data are never collected.",
+   "terms_url": null,
+   "connectors": [
+    {
+     "id": "5f94c359-fe55-4564-906a-65f4a5e59337",
+     "code": "dbe-emis-statistics",
+     "kind": "html_index",
+     "name": "Published statistics",
+     "config": {
+      "exclude": "learner (record|unit)|lurits|sa-?sams",
+      "include": "statistic|realities|report",
+      "max_depth": 0,
+      "max_pages": 5
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "2613f758-aa64-4ee2-b5e4-44ecbf411c64",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "https://www.education.gov.za/EMIS/tabid/57/Default.aspx"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.education.gov.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    }
+   ],
+   "created_at": "2027-01-01T17:20:35.107041+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:20:35.107041+00:00",
+   "attribution": "Department of Basic Education, Republic of South Africa",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.education.gov.za/EMIS/tabid/57/Default.aspx",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "terms_reviewer": null,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "internal_processing": "unknown"
+  },
+  {
+   "id": "a8e14a26-1fae-4783-ae70-085eb7afabe6",
+   "code": "limpopo",
+   "name": "Limpopo Department of Education",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Limpopo Department of Education",
+   "documents": 0,
+   "published": 0,
+   "role_note": "Provincial circulars and support material. National policy still comes from the DBE.",
+   "terms_url": null,
+   "connectors": [
+    {
+     "id": "944ef3f0-069f-4a57-ae29-c6dedd9dec92",
+     "code": "limpopo-publications",
+     "kind": "html_index",
+     "name": "Circulars and support material",
+     "config": {
+      "follow": "circular|curriculum|documents|publications|downloads|exam",
+      "max_depth": 1,
+      "max_pages": 20
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "a8e14a26-1fae-4783-ae70-085eb7afabe6",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "http://www.edu.limpopo.gov.za/"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.edu.limpopo.gov.za",
+      "edu.limpopo.gov.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    }
+   ],
+   "created_at": "2027-01-01T17:20:35.107041+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:20:35.107041+00:00",
+   "attribution": "Limpopo Department of Education",
+   "ai_grounding": "unknown",
+   "homepage_url": "http://www.edu.limpopo.gov.za/",
+   "jurisdiction": "Limpopo",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "terms_reviewer": null,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "internal_processing": "unknown"
+  },
+  {
+   "id": "ef9f7b21-c33e-4cf4-b96e-e4047621cc99",
+   "code": "nsc",
+   "name": "Department of Basic Education: NSC examinations",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Department of Basic Education",
+   "documents": 0,
+   "published": 0,
+   "role_note": "National Senior Certificate papers, memoranda and examination guidelines.",
+   "terms_url": null,
+   "connectors": [
+    {
+     "id": "e673e553-8271-47ba-90dc-ca4a75b69f22",
+     "code": "nsc-information",
+     "kind": "html_index",
+     "name": "Examination information and guidelines",
+     "config": {
+      "follow": "NationalSeniorCertificate[^ ]*(Guidelines|Reports)",
+      "max_depth": 1,
+      "max_pages": 20
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "ef9f7b21-c33e-4cf4-b96e-e4047621cc99",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "https://www.education.gov.za/Curriculum/NationalSeniorCertificate%28NSC%29Examinations.aspx"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.education.gov.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    },
+    {
+     "id": "5d4fa206-5e55-4650-8cba-ec58ac9b0f4a",
+     "code": "nsc-papers",
+     "kind": "html_index",
+     "name": "Past papers and memoranda",
+     "config": {
+      "follow": "NSCPastExaminationpapers|(NSC|National Senior Certificate|November|June|March|Supplementary|Exemplar)[^/]*(20\\d\\d|papers)",
+      "max_depth": 1,
+      "max_pages": 60
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "ef9f7b21-c33e-4cf4-b96e-e4047621cc99",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "https://www.education.gov.za/Curriculum/NationalSeniorCertificate%28NSC%29Examinations/NSCPastExaminationpapers.aspx"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.education.gov.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    }
+   ],
+   "created_at": "2027-01-01T17:20:35.107041+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:20:35.107041+00:00",
+   "attribution": "Department of Basic Education, Republic of South Africa",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.education.gov.za/Curriculum/NationalSeniorCertificate%28NSC%29Examinations.aspx",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "terms_reviewer": null,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "internal_processing": "unknown"
+  },
+  {
+   "id": "67010250-bbfd-4466-b7a9-61b5d1b5dd97",
+   "code": "saqa",
+   "name": "South African Qualifications Authority",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "South African Qualifications Authority",
+   "documents": 0,
+   "published": 0,
+   "role_note": "The national framework of qualifications. Not a source of school curriculum.",
+   "terms_url": null,
+   "connectors": [
+    {
+     "id": "0052cfcf-74ba-41e4-bc56-057b2d7e197e",
+     "code": "saqa-publications",
+     "kind": "html_index",
+     "name": "Publications and policies",
+     "config": {
+      "follow": "publications|policies|nqf|documents",
+      "max_depth": 1,
+      "max_pages": 20
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "67010250-bbfd-4466-b7a9-61b5d1b5dd97",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "https://www.saqa.org.za/"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.saqa.org.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    }
+   ],
+   "created_at": "2027-01-01T17:20:35.107041+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:20:35.107041+00:00",
+   "attribution": "South African Qualifications Authority",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.saqa.org.za/",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "terms_reviewer": null,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "internal_processing": "unknown"
+  },
+  {
+   "id": "2abb3a45-f8aa-4316-8947-091919f635b3",
+   "code": "umalusi",
+   "name": "Umalusi",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Umalusi",
+   "documents": 0,
+   "published": 0,
+   "role_note": "Quality assurance and certification. Not a source of DBE curriculum requirements.",
+   "terms_url": null,
+   "connectors": [
+    {
+     "id": "7238d485-975a-48fd-841b-308018a2c33c",
+     "code": "umalusi-publications",
+     "kind": "html_index",
+     "name": "Publications",
+     "config": {
+      "follow": "publications|reports|research|directives|policies",
+      "max_depth": 1,
+      "max_pages": 20
+     },
+     "health": "never_checked",
+     "enabled": false,
+     "documents": 0,
+     "max_bytes": 26214400,
+     "source_id": "2abb3a45-f8aa-4316-8947-091919f635b3",
+     "created_at": "2027-01-01T17:20:35.107041+00:00",
+     "entry_urls": [
+      "https://www.umalusi.org.za/"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:20:35.107041+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.umalusi.org.za"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-01T17:20:35.107041+00:00",
+     "last_checked_at": null,
+     "last_success_at": null,
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    }
+   ],
+   "created_at": "2027-01-01T17:20:35.107041+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:20:35.107041+00:00",
+   "attribution": "Umalusi, Council for Quality Assurance in General and Further Education and Training",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.umalusi.org.za/",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "terms_reviewer": null,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "internal_processing": "unknown"
+  },
+  {
+   "id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+   "code": "test-source",
+   "name": "Test source",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Test authority",
+   "documents": 4,
+   "published": 1,
+   "role_note": "Invented for automated tests.",
+   "terms_url": null,
+   "connectors": [
+    {
+     "id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+     "code": "test-c",
+     "kind": "html_index",
+     "name": "Test papers",
+     "config": {},
+     "health": "connected",
+     "enabled": true,
+     "documents": 4,
+     "max_bytes": 26214400,
+     "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+     "created_at": "2027-01-01T17:26:11.392189+00:00",
+     "entry_urls": [
+      "https://www.source.test/papers"
+     ],
+     "last_error": null,
+     "updated_at": "2027-01-01T17:26:11.447308+00:00",
+     "min_delay_ms": 3000,
+     "recheck_days": 7,
+     "allowed_hosts": [
+      "www.source.test"
+     ],
+     "max_open_jobs": 20,
+     "next_check_at": "2027-01-02T17:26:11.392189+00:00",
+     "last_checked_at": "2027-01-01T17:26:11.447308+00:00",
+     "last_success_at": "2027-01-01T17:26:11.447308+00:00",
+     "interval_minutes": 1440,
+     "last_error_class": null,
+     "consecutive_failures": 0
+    }
+   ],
+   "created_at": "2027-01-01T17:26:11.390814+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:26:11.390814+00:00",
+   "attribution": "Test",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.source.test/",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "terms_reviewer": null,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "internal_processing": "unknown"
+  }
+ ],
+ "leie_documents": {
+  "rows": [
+   {
+    "id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "url": "https://www.source.test/guide.pdf",
+    "state": "validation_pending",
+    "title": "Mathematics Examination Guidelines Grade 12 2023",
+    "source": "Test source",
+    "corrected": false,
+    "grade_max": 12,
+    "grade_min": 12,
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "updated_at": "2027-01-01T17:26:11.919817+00:00",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "version_no": 2,
+    "duplicate_of": null,
+    "exam_session": null,
+    "paper_number": null,
+    "subject_code": "mathematics",
+    "academic_year": 2023,
+    "document_type": "exam_guideline",
+    "language_code": null,
+    "missing_since": null,
+    "quality_flags": [],
+    "failure_reason": null,
+    "extraction_quality": 1,
+    "mapping_confidence": 0.4,
+    "published_version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+    "classification_confidence": 0.952
+   },
+   {
+    "id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "url": "https://www.source.test/memo.pdf",
+    "state": "validation_pending",
+    "title": "Mathematics P1 Memo (English)",
+    "source": "Test source",
+    "corrected": false,
+    "grade_max": 12,
+    "grade_min": 12,
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "updated_at": "2027-01-01T17:26:11.800145+00:00",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "version_no": 1,
+    "duplicate_of": null,
+    "exam_session": "november",
+    "paper_number": 1,
+    "subject_code": "mathematics",
+    "academic_year": 2023,
+    "document_type": "memorandum",
+    "language_code": "en",
+    "missing_since": null,
+    "quality_flags": [],
+    "failure_reason": null,
+    "extraction_quality": 1,
+    "mapping_confidence": null,
+    "published_version_id": null,
+    "classification_confidence": 0.939
+   },
+   {
+    "id": "6180c354-8045-4bbc-9508-493681d13909",
+    "url": "https://www.source.test/broken.pdf",
+    "state": "processing_failed",
+    "title": "Mathematics P2 (English)",
+    "source": "Test source",
+    "corrected": false,
+    "grade_max": null,
+    "grade_min": null,
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "updated_at": "2027-01-01T17:26:11.759067+00:00",
+    "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+    "version_no": 1,
+    "duplicate_of": null,
+    "exam_session": null,
+    "paper_number": null,
+    "subject_code": null,
+    "academic_year": null,
+    "document_type": null,
+    "language_code": null,
+    "missing_since": null,
+    "quality_flags": [],
+    "failure_reason": "The file is damaged and could not be opened.",
+    "extraction_quality": null,
+    "mapping_confidence": null,
+    "published_version_id": null,
+    "classification_confidence": null
+   },
+   {
+    "id": "11bf56d0-4db3-4201-8f61-fe5452e48de1",
+    "url": "https://www.source.test/p1.pdf",
+    "state": "validation_pending",
+    "title": "Mathematics P1 (English)",
+    "source": "Test source",
+    "corrected": false,
+    "grade_max": 12,
+    "grade_min": 12,
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "updated_at": "2027-01-01T17:26:11.679329+00:00",
+    "version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3",
+    "version_no": 1,
+    "duplicate_of": null,
+    "exam_session": "november",
+    "paper_number": 1,
+    "subject_code": "mathematics",
+    "academic_year": 2023,
+    "document_type": "question_paper",
+    "language_code": "en",
+    "missing_since": null,
+    "quality_flags": [],
+    "failure_reason": null,
+    "extraction_quality": 1,
+    "mapping_confidence": null,
+    "published_version_id": null,
+    "classification_confidence": 0.941
+   }
+  ],
+  "total": 4
+ },
+ "leie_document": {
+  "memos": [],
+  "source": {
+   "id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+   "code": "test-source",
+   "name": "Test source",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Test authority",
+   "role_note": "Invented for automated tests.",
+   "terms_url": null,
+   "created_at": "2027-01-01T17:26:11.390814+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:26:11.390814+00:00",
+   "attribution": "Test",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.source.test/",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "terms_reviewed_by": null,
+   "internal_processing": "unknown"
+  },
+  "changes": [
+   {
+    "id": "1518afd1-3060-4260-bdc6-62bb0762beb6",
+    "status": "open",
+    "details": {
+     "base": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+     "text": {
+      "added": [
+       "Learners must be able to solve exponential equations."
+      ],
+      "removed": [],
+      "modified": [
+       {
+        "after": "The examination for Paper 1 will count 140 marks.",
+        "before": "The examination for Paper 1 will count 150 marks."
+       }
+      ]
+     },
+     "counts": {
+      "sentences": 2,
+      "requirements": 2,
+      "sections_added": 0,
+      "sections_removed": 0
+     },
+     "relation": "revised",
+     "sections": {
+      "added": [],
+      "removed": []
+     },
+     "requirements": {
+      "added": [
+       "Learners must be able to solve exponential equations."
+      ],
+      "removed": [],
+      "modified": [
+       {
+        "after": "The examination for Paper 1 will count 140 marks.",
+        "before": "The examination for Paper 1 will count 150 marks."
+       }
+      ]
+     },
+     "text_changed": true,
+     "year_changed": false
+    },
+    "summary": "1 requirement added, 1 requirement reworded.",
+    "affected": {
+     "grades": [
+      12
+     ],
+     "topics": [],
+     "lessons": 0,
+     "subject": "Mathematics",
+     "frameworks": 0,
+     "exam_questions": 0,
+     "ai_answers_citing": 0,
+     "practice_questions": 0
+    },
+    "severity": "critical",
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "created_at": "2027-01-01T17:26:11.919817+00:00",
+    "event_type": "revised",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "review_note": null,
+    "reviewed_at": null,
+    "reviewed_by": null,
+    "previous_version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b"
+   },
+   {
+    "id": "8d65fb08-096b-45fb-846a-50b50995b722",
+    "status": "reviewed",
+    "details": {},
+    "summary": "New publication found: Mathematics Examination Guidelines Grade 12 2023",
+    "affected": {},
+    "severity": "info",
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "created_at": "2027-01-01T17:26:11.447308+00:00",
+    "event_type": "new_publication",
+    "version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "review_note": "Checked",
+    "reviewed_at": "2027-01-01T17:26:11.830161+00:00",
+    "reviewed_by": "69e85fa6-8096-4c18-b688-ea64fe8feeb2",
+    "previous_version_id": null
+   }
+  ],
+  "history": [
+   {
+    "at": "2027-01-01T17:26:11.877714+00:00",
+    "id": 73,
+    "event": "state",
+    "level": "info",
+    "job_id": "36d93739-d0da-40f2-a06d-b4ec2716b230",
+    "details": {
+     "previous_version": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b"
+    },
+    "message": "The source now serves a different file.",
+    "to_state": "retrieval_pending",
+    "from_state": null,
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.879676+00:00",
+    "id": 74,
+    "event": "state",
+    "level": "info",
+    "job_id": "36d93739-d0da-40f2-a06d-b4ec2716b230",
+    "details": {
+     "sha256": "adcd3a3ff180cd38938b38399823cb15273f8ac109c412664b9b91cb65e39962",
+     "byte_size": 1300
+    },
+    "message": "Retrieved and stored.",
+    "to_state": "downloaded",
+    "from_state": "retrieval_pending",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 1,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.880516+00:00",
+    "id": 75,
+    "event": "state",
+    "level": "info",
+    "job_id": "36d93739-d0da-40f2-a06d-b4ec2716b230",
+    "details": {},
+    "message": "Held for safety checks.",
+    "to_state": "quarantined",
+    "from_state": "downloaded",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.884559+00:00",
+    "id": 76,
+    "event": "job_succeeded",
+    "level": "info",
+    "job_id": "36d93739-d0da-40f2-a06d-b4ec2716b230",
+    "details": {
+     "outcome": "changed",
+     "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402"
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 38,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.887788+00:00",
+    "id": 77,
+    "event": "job_started",
+    "level": "info",
+    "job_id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "details": {
+     "kind": "process",
+     "worker": "test",
+     "attempt": 1
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.894223+00:00",
+    "id": 78,
+    "event": "state",
+    "level": "info",
+    "job_id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "details": {
+     "safe": true,
+     "notes": [],
+     "checks": [
+      "signature",
+      "scripts",
+      "launch actions",
+      "embedded files",
+      "encryption"
+     ],
+     "scanner": "learnora-structure-check/1",
+     "summary": "No active content was found.",
+     "problems": []
+    },
+    "message": "Passed the file safety check.",
+    "to_state": "scanned",
+    "from_state": "quarantined",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.905501+00:00",
+    "id": 79,
+    "event": "state",
+    "level": "info",
+    "job_id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "details": {
+     "pages": 2,
+     "method": "text_layer",
+     "quality": 1,
+     "passages": 2
+    },
+    "message": null,
+    "to_state": "extracted",
+    "from_state": "scanned",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 7,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.912017+00:00",
+    "id": 80,
+    "event": "state",
+    "level": "info",
+    "job_id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "details": {
+     "year": 2023,
+     "paper": null,
+     "session": null,
+     "subject": "mathematics",
+     "language": null,
+     "grade_max": 12,
+     "grade_min": 12,
+     "confidence": 0.952,
+     "document_type": "exam_guideline",
+     "curriculum_version": null
+    },
+    "message": null,
+    "to_state": "classified",
+    "from_state": "extracted",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.923507+00:00",
+    "id": 81,
+    "event": "state",
+    "level": "info",
+    "job_id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "details": {
+     "topics": 2,
+     "requirements": 3
+    },
+    "message": null,
+    "to_state": "curriculum_mapped",
+    "from_state": "classified",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.929786+00:00",
+    "id": 82,
+    "event": "state",
+    "level": "info",
+    "job_id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "details": {},
+    "message": "Waiting for a person to check it.",
+    "to_state": "validation_pending",
+    "from_state": "curriculum_mapped",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.933724+00:00",
+    "id": 83,
+    "event": "job_succeeded",
+    "level": "info",
+    "job_id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "details": {
+     "topics": 2,
+     "requirements": 3
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 48,
+    "actor_user_id": null
+   }
+  ],
+  "version": {
+   "id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+   "etag": null,
+   "state": "validation_pending",
+   "sha256": "adcd3a3ff180cd38938b38399823cb15273f8ac109c412664b9b91cb65e39962",
+   "antivirus": null,
+   "byte_size": 1300,
+   "grade_max": 12,
+   "grade_min": 12,
+   "created_at": "2027-01-01T17:26:11.875145+00:00",
+   "page_count": 2,
+   "text_chars": 249,
+   "updated_at": "2027-01-01T17:26:11.919817+00:00",
+   "version_no": 2,
+   "approved_at": null,
+   "approved_by": null,
+   "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+   "safety_scan": {
+    "safe": true,
+    "notes": [],
+    "checks": [
+     "signature",
+     "scripts",
+     "launch actions",
+     "embedded files",
+     "encryption"
+    ],
+    "scanner": "learnora-structure-check/1",
+    "summary": "No active content was found.",
+    "problems": []
+   },
+   "text_sha256": "021acdfb5ff1d52af0a66d1b1dbec563b4af65c6a2175c8acfc3b8cccff052dc",
+   "duplicate_of": null,
+   "exam_session": null,
+   "original_key": "originals/test-source/adcd3a3ff180cd38938b38399823cb15273f8ac109c412664b9b91cb65e39962.pdf",
+   "page_summary": [
+    {
+     "page": 1,
+     "chars": 84,
+     "method": "text_layer",
+     "pictures": 0,
+     "confidence": null
+    },
+    {
+     "page": 2,
+     "chars": 195,
+     "method": "text_layer",
+     "pictures": 0,
+     "confidence": null
+    }
+   ],
+   "paper_number": null,
+   "publish_mode": null,
+   "published_at": null,
+   "resume_state": null,
+   "retrieved_at": "2027-01-01T17:26:11.875145+00:00",
+   "subject_code": "mathematics",
+   "academic_year": 2023,
+   "classified_by": null,
+   "declared_type": "application/pdf",
+   "detected_type": "pdf",
+   "document_type": "exam_guideline",
+   "extracted_key": "extracted/adcd3a3ff180cd38938b38399823cb15273f8ac109c412664b9b91cb65e39962/dafb6311-167f-4d07-b1ff-1db85ca5811c-1.json",
+   "failure_class": null,
+   "language_code": null,
+   "last_modified": null,
+   "quality_flags": [],
+   "failure_reason": null,
+   "retrieved_from": "https://www.source.test/guide.pdf",
+   "approved_by_name": null,
+   "extraction_method": "text_layer",
+   "original_filename": "guide.pdf",
+   "curriculum_version": null,
+   "extraction_quality": 1,
+   "mapping_confidence": 0.4,
+   "replaces_version_id": null,
+   "classification_evidence": {
+    "type": {
+     "from": "title",
+     "text": "exam_guideline",
+     "confidence": 0.978
+    },
+    "year": {
+     "from": "title",
+     "text": "2023",
+     "confidence": 0.978
+    },
+    "grade": {
+     "from": "title",
+     "text": "12 to 12",
+     "confidence": 0.978
+    },
+    "subject": {
+     "from": "title",
+     "text": "mathematics",
+     "confidence": 0.91
+    }
+   },
+   "classification_confidence": 0.952
+  },
+  "cautions": [
+   "The antivirus scan has not run yet. Only the file safety check has.",
+   "Requirements changed since the previous version. Read the comparison first."
+  ],
+  "document": {
+   "id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+   "url": "https://www.source.test/guide.pdf",
+   "etag": null,
+   "title": "Mathematics Examination Guidelines Grade 12 2023",
+   "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+   "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+   "found_on_url": "https://www.source.test/papers",
+   "last_seen_at": "2027-01-01T17:26:11.447308+00:00",
+   "link_context": "November 2023 NSC Examination Papers | Mathematics Examination Guidelines Grade 12 2023",
+   "first_seen_at": "2027-01-01T17:26:11.447308+00:00",
+   "last_modified": null,
+   "missing_since": null,
+   "next_check_at": "2027-01-08T21:27:11.875145+00:00",
+   "latest_version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+   "published_version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b"
+  },
+  "mappings": [
+   {
+    "id": "e9dfea18-232d-4e4b-a4b1-53d228877936",
+    "page": 1,
+    "basis": "document_heading",
+    "grade": 12,
+    "status": "proposed",
+    "competency": null,
+    "confidence": 0.4,
+    "created_at": "2027-01-01T17:26:11.919817+00:00",
+    "decided_at": null,
+    "decided_by": null,
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "topic_label": "MATHEMATICS",
+    "parent_label": null,
+    "subject_code": "mathematics",
+    "competency_id": null
+   },
+   {
+    "id": "9c435305-fd90-4210-91ac-e2003ebf9d1a",
+    "page": 2,
+    "basis": "document_heading",
+    "grade": 12,
+    "status": "proposed",
+    "competency": null,
+    "confidence": 0.4,
+    "created_at": "2027-01-01T17:26:11.919817+00:00",
+    "decided_at": null,
+    "decided_by": null,
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "topic_label": "Exponential functions",
+    "parent_label": null,
+    "subject_code": "mathematics",
+    "competency_id": null
+   }
+  ],
+  "passages": [
+   {
+    "id": "ed65ea85-0d41-4ed7-93f7-73fff733a885",
+    "kind": "text",
+    "flags": [],
+    "content": "EXAMINATION GUIDELINES\nGRADE 12\nTEST FIXTURE 2023, NOT AN OFFICIAL DOCUMENT",
+    "locator": null,
+    "ordinal": 0,
+    "page_to": 1,
+    "page_from": 1,
+    "section_path": "MATHEMATICS"
+   },
+   {
+    "id": "f84a6bd1-3a28-45e1-a5f7-c9f8b6f3a235",
+    "kind": "text",
+    "flags": [],
+    "content": "Learners must be able to sketch the graph of an exponential function.\nThe examination for Paper 1 will count 140 marks.\nLearners must be able to solve exponential equations.",
+    "locator": null,
+    "ordinal": 1,
+    "page_to": 2,
+    "page_from": 2,
+    "section_path": "1. Exponential functions"
+   }
+  ],
+  "versions": [
+   {
+    "id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "state": "validation_pending",
+    "sha256": "adcd3a3ff180cd38938b38399823cb15273f8ac109c412664b9b91cb65e39962",
+    "byte_size": 1300,
+    "version_no": 2,
+    "retrieved_at": "2027-01-01T17:26:11.875145+00:00"
+   },
+   {
+    "id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+    "state": "published",
+    "sha256": "cede56a2e27fe1a4e8e0be3e8286d2c54603a6464f738785618a0ea8a5610eb2",
+    "byte_size": 1285,
+    "version_no": 1,
+    "retrieved_at": "2027-01-01T17:26:11.499822+00:00"
+   }
+  ],
+  "decisions": [
+   {
+    "at": "2027-01-01T17:26:11.830161+00:00",
+    "by": "Test person",
+    "note": "Checked",
+    "decision": "approve",
+    "version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b"
+   }
+  ],
+  "requirements": [
+   {
+    "kind": "learning_outcome",
+    "page": 2,
+    "statement": "Learners must be able to sketch the graph of an exponential function."
+   },
+   {
+    "kind": "examination",
+    "page": 2,
+    "statement": "The examination for Paper 1 will count 140 marks."
+   },
+   {
+    "kind": "learning_outcome",
+    "page": 2,
+    "statement": "Learners must be able to solve exponential equations."
+   }
+  ],
+  "passage_count": 2
+ },
+ "memo": {
+  "memos": [
+   {
+    "memo": {
+     "url": "https://www.source.test/memo.pdf",
+     "year": 2023,
+     "paper": 1,
+     "title": "Mathematics P1 Memo (English)",
+     "status": "validation_pending",
+     "session": "november",
+     "subject": "Mathematics",
+     "language": "en",
+     "grade_max": 12,
+     "grade_min": 12,
+     "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+     "version_no": 1,
+     "attribution": "Test",
+     "institution": "Test authority",
+     "verified_on": null,
+     "retrieved_on": "2027-01-01",
+     "subject_code": "mathematics",
+     "document_type": "memorandum",
+     "curriculum_version": null
+    },
+    "paper": {
+     "url": "https://www.source.test/p1.pdf",
+     "year": 2023,
+     "paper": 1,
+     "title": "Mathematics P1 (English)",
+     "status": "validation_pending",
+     "session": "november",
+     "subject": "Mathematics",
+     "language": "en",
+     "grade_max": 12,
+     "grade_min": 12,
+     "version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3",
+     "version_no": 1,
+     "attribution": "Test",
+     "institution": "Test authority",
+     "verified_on": null,
+     "retrieved_on": "2027-01-01",
+     "subject_code": "mathematics",
+     "document_type": "question_paper",
+     "curriculum_version": null
+    },
+    "status": "proposed",
+    "memo_version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "paper_version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3"
+   }
+  ],
+  "source": {
+   "id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+   "code": "test-source",
+   "name": "Test source",
+   "enabled": true,
+   "download": "unknown",
+   "authority": "Test authority",
+   "role_note": "Invented for automated tests.",
+   "terms_url": null,
+   "created_at": "2027-01-01T17:26:11.390814+00:00",
+   "terms_note": null,
+   "updated_at": "2027-01-01T17:26:11.390814+00:00",
+   "attribution": "Test",
+   "ai_grounding": "unknown",
+   "homepage_url": "https://www.source.test/",
+   "jurisdiction": "South Africa",
+   "learner_text": "unknown",
+   "needs_licence": false,
+   "automated_access": "unknown",
+   "terms_reviewed_at": null,
+   "terms_reviewed_by": null,
+   "internal_processing": "unknown"
+  },
+  "changes": [
+   {
+    "id": "96f74d2d-82dd-4c9b-bd06-28731f3f7fe9",
+    "status": "open",
+    "details": {},
+    "summary": "New publication found: Mathematics P1 Memo (English)",
+    "affected": {},
+    "severity": "info",
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "created_at": "2027-01-01T17:26:11.447308+00:00",
+    "event_type": "new_publication",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "review_note": null,
+    "reviewed_at": null,
+    "reviewed_by": null,
+    "previous_version_id": null
+   }
+  ],
+  "history": [
+   {
+    "at": "2027-01-01T17:26:11.463879+00:00",
+    "id": 4,
+    "event": "state",
+    "level": "info",
+    "job_id": "89b989dd-7b2c-4a28-8b1b-6de64cbf6302",
+    "details": {
+     "found_on": "https://www.source.test/papers"
+    },
+    "message": "Found on the source.",
+    "to_state": "discovered",
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.479505+00:00",
+    "id": 10,
+    "event": "state",
+    "level": "info",
+    "job_id": null,
+    "details": {},
+    "message": null,
+    "to_state": "retrieval_pending",
+    "from_state": "discovered",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.484888+00:00",
+    "id": 14,
+    "event": "job_started",
+    "level": "info",
+    "job_id": "b0b35dfd-87bf-4905-94cf-c3ca97fb83ed",
+    "details": {
+     "kind": "retrieve",
+     "worker": "test",
+     "attempt": 1
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.524522+00:00",
+    "id": 24,
+    "event": "state",
+    "level": "info",
+    "job_id": "b0b35dfd-87bf-4905-94cf-c3ca97fb83ed",
+    "details": {
+     "sha256": "06f07f4f1c23217e6dd667467f22466549515014afca5fc7afefe6e56e9d4038",
+     "byte_size": 1218
+    },
+    "message": "Retrieved and stored.",
+    "to_state": "downloaded",
+    "from_state": "retrieval_pending",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 2,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.52541+00:00",
+    "id": 25,
+    "event": "state",
+    "level": "info",
+    "job_id": "b0b35dfd-87bf-4905-94cf-c3ca97fb83ed",
+    "details": {},
+    "message": "Held for safety checks.",
+    "to_state": "quarantined",
+    "from_state": "downloaded",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.529834+00:00",
+    "id": 26,
+    "event": "job_succeeded",
+    "level": "info",
+    "job_id": "b0b35dfd-87bf-4905-94cf-c3ca97fb83ed",
+    "details": {
+     "outcome": "new",
+     "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2"
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 57,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.535055+00:00",
+    "id": 30,
+    "event": "job_started",
+    "level": "info",
+    "job_id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "details": {
+     "kind": "process",
+     "worker": "test",
+     "attempt": 1
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.536855+00:00",
+    "id": 34,
+    "event": "job_started",
+    "level": "info",
+    "job_id": "b0fa8513-e128-470c-aa9e-c419c812de07",
+    "details": {
+     "kind": "antivirus",
+     "worker": "test",
+     "attempt": 1
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.770446+00:00",
+    "id": 50,
+    "event": "state",
+    "level": "info",
+    "job_id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "details": {
+     "safe": true,
+     "notes": [],
+     "checks": [
+      "signature",
+      "scripts",
+      "launch actions",
+      "embedded files",
+      "encryption"
+     ],
+     "scanner": "learnora-structure-check/1",
+     "summary": "No active content was found.",
+     "problems": []
+    },
+    "message": "Passed the file safety check.",
+    "to_state": "scanned",
+    "from_state": "quarantined",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.786509+00:00",
+    "id": 51,
+    "event": "state",
+    "level": "info",
+    "job_id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "details": {
+     "pages": 2,
+     "method": "text_layer",
+     "quality": 1,
+     "passages": 3
+    },
+    "message": null,
+    "to_state": "extracted",
+    "from_state": "scanned",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 8,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.79379+00:00",
+    "id": 52,
+    "event": "state",
+    "level": "info",
+    "job_id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "details": {
+     "year": 2023,
+     "paper": 1,
+     "session": "november",
+     "subject": "mathematics",
+     "language": "en",
+     "grade_max": 12,
+     "grade_min": 12,
+     "confidence": 0.939,
+     "document_type": "memorandum",
+     "curriculum_version": null
+    },
+    "message": null,
+    "to_state": "classified",
+    "from_state": "extracted",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.803831+00:00",
+    "id": 53,
+    "event": "state",
+    "level": "info",
+    "job_id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "details": {
+     "topics": 0,
+     "requirements": 0
+    },
+    "message": null,
+    "to_state": "curriculum_mapped",
+    "from_state": "classified",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.805896+00:00",
+    "id": 54,
+    "event": "state",
+    "level": "info",
+    "job_id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "details": {},
+    "message": "Waiting for a person to check it.",
+    "to_state": "validation_pending",
+    "from_state": "curriculum_mapped",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.809937+00:00",
+    "id": 55,
+    "event": "job_succeeded",
+    "level": "info",
+    "job_id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "details": {
+     "topics": 0,
+     "requirements": 0
+    },
+    "message": null,
+    "to_state": null,
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 278,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.822363+00:00",
+    "id": 59,
+    "event": "job_will_retry",
+    "level": "warning",
+    "job_id": "b0fa8513-e128-470c-aa9e-c419c812de07",
+    "details": {
+     "class": "no_antivirus",
+     "attempt": 1,
+     "wait_seconds": 325
+    },
+    "message": "This worker has no antivirus.",
+    "to_state": null,
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   },
+   {
+    "at": "2027-01-01T17:26:11.869429+00:00",
+    "id": 71,
+    "event": "unchanged",
+    "level": "info",
+    "job_id": "09bfa313-6702-4a52-8d56-da95324e5e7d",
+    "details": {},
+    "message": "The source still serves the same file.",
+    "to_state": null,
+    "from_state": null,
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": null,
+    "actor_user_id": null
+   }
+  ],
+  "version": {
+   "id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+   "etag": null,
+   "state": "validation_pending",
+   "sha256": "06f07f4f1c23217e6dd667467f22466549515014afca5fc7afefe6e56e9d4038",
+   "antivirus": null,
+   "byte_size": 1218,
+   "grade_max": 12,
+   "grade_min": 12,
+   "created_at": "2027-01-01T17:26:11.447308+00:00",
+   "page_count": 2,
+   "text_chars": 135,
+   "updated_at": "2027-01-01T17:26:11.800145+00:00",
+   "version_no": 1,
+   "approved_at": null,
+   "approved_by": null,
+   "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+   "safety_scan": {
+    "safe": true,
+    "notes": [],
+    "checks": [
+     "signature",
+     "scripts",
+     "launch actions",
+     "embedded files",
+     "encryption"
+    ],
+    "scanner": "learnora-structure-check/1",
+    "summary": "No active content was found.",
+    "problems": []
+   },
+   "text_sha256": "811fda1b35ea7dd3e9fbf6eea2b71b881d27e743d2fbed94e65db38f9cf0e024",
+   "duplicate_of": null,
+   "exam_session": "november",
+   "original_key": "originals/test-source/06f07f4f1c23217e6dd667467f22466549515014afca5fc7afefe6e56e9d4038.pdf",
+   "page_summary": [
+    {
+     "page": 1,
+     "chars": 92,
+     "method": "text_layer",
+     "pictures": 0,
+     "confidence": null
+    },
+    {
+     "page": 2,
+     "chars": 36,
+     "method": "text_layer",
+     "pictures": 0,
+     "confidence": null
+    }
+   ],
+   "paper_number": 1,
+   "publish_mode": null,
+   "published_at": null,
+   "resume_state": null,
+   "retrieved_at": "2027-01-01T17:26:11.521527+00:00",
+   "subject_code": "mathematics",
+   "academic_year": 2023,
+   "classified_by": null,
+   "declared_type": "application/pdf",
+   "detected_type": "pdf",
+   "document_type": "memorandum",
+   "extracted_key": "extracted/06f07f4f1c23217e6dd667467f22466549515014afca5fc7afefe6e56e9d4038/9a60bc3b-937a-48f7-a6d3-4c76a4b97780-1.json",
+   "failure_class": null,
+   "language_code": "en",
+   "last_modified": null,
+   "quality_flags": [],
+   "failure_reason": null,
+   "retrieved_from": "https://www.source.test/memo.pdf",
+   "approved_by_name": null,
+   "extraction_method": "text_layer",
+   "original_filename": "memo.pdf",
+   "curriculum_version": null,
+   "extraction_quality": 1,
+   "mapping_confidence": null,
+   "replaces_version_id": null,
+   "classification_evidence": {
+    "type": {
+     "from": "title",
+     "text": "memorandum",
+     "confidence": 0.991
+    },
+    "year": {
+     "from": "first pages",
+     "text": "2023",
+     "confidence": 0.888
+    },
+    "grade": {
+     "from": "first pages",
+     "text": "12 to 12",
+     "confidence": 0.888
+    },
+    "paper": {
+     "from": "title",
+     "text": "1",
+     "confidence": 0.978
+    },
+    "session": {
+     "from": "first pages",
+     "text": "november",
+     "confidence": 0.888
+    },
+    "subject": {
+     "from": "title",
+     "text": "mathematics",
+     "confidence": 0.978
+    },
+    "language": {
+     "from": "title",
+     "text": "en",
+     "confidence": 0.91
+    }
+   },
+   "classification_confidence": 0.939
+  },
+  "cautions": [
+   "The antivirus scan has not run yet. Only the file safety check has.",
+   "No question paper has been confirmed for this memorandum."
+  ],
+  "document": {
+   "id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+   "url": "https://www.source.test/memo.pdf",
+   "etag": null,
+   "title": "Mathematics P1 Memo (English)",
+   "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+   "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+   "found_on_url": "https://www.source.test/papers",
+   "last_seen_at": "2027-01-01T17:26:11.447308+00:00",
+   "link_context": "November 2023 NSC Examination Papers | Mathematics P1 Memo (English)",
+   "first_seen_at": "2027-01-01T17:26:11.447308+00:00",
+   "last_modified": null,
+   "missing_since": null,
+   "next_check_at": "2027-01-08T19:59:11.867178+00:00",
+   "latest_version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+   "published_version_id": null
+  },
+  "mappings": [],
+  "passages": [
+   {
+    "id": "f4e71390-e0f9-4818-b46f-49922f65a206",
+    "kind": "text",
+    "flags": [],
+    "content": "NATIONAL SENIOR CERTIFICATE\nGRADE 12\nMATHEMATICS P1\nNOVEMBER 2023\nMARKING GUIDELINES\nTEST FIXTURE",
+    "locator": null,
+    "ordinal": 0,
+    "page_to": 1,
+    "page_from": 1,
+    "section_path": null
+   },
+   {
+    "id": "13949b0e-d9bb-4259-a161-76ced0215771",
+    "kind": "answer",
+    "flags": [],
+    "content": "QUESTION 1",
+    "locator": "Question 1",
+    "ordinal": 1,
+    "page_to": 2,
+    "page_from": 2,
+    "section_path": "Question 1"
+   },
+   {
+    "id": "815a5d38-c7c8-4bac-b36e-2da12738d8f3",
+    "kind": "answer",
+    "flags": [],
+    "content": "1.1 Solve for x: x + 2 = 5",
+    "locator": "Question 1.1",
+    "ordinal": 2,
+    "page_to": 2,
+    "page_from": 2,
+    "section_path": "Question 1"
+   }
+  ],
+  "versions": [
+   {
+    "id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "state": "validation_pending",
+    "sha256": "06f07f4f1c23217e6dd667467f22466549515014afca5fc7afefe6e56e9d4038",
+    "byte_size": 1218,
+    "version_no": 1,
+    "retrieved_at": "2027-01-01T17:26:11.521527+00:00"
+   }
+  ],
+  "decisions": [],
+  "requirements": [],
+  "passage_count": 3
+ },
+ "leie_compare": {
+  "to": {
+   "url": "https://www.source.test/guide.pdf",
+   "year": 2023,
+   "paper": null,
+   "title": "Mathematics Examination Guidelines Grade 12 2023",
+   "status": "validation_pending",
+   "session": null,
+   "subject": "Mathematics",
+   "language": null,
+   "grade_max": 12,
+   "grade_min": 12,
+   "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+   "version_no": 2,
+   "attribution": "Test",
+   "institution": "Test authority",
+   "verified_on": null,
+   "retrieved_on": "2027-01-01",
+   "subject_code": "mathematics",
+   "document_type": "exam_guideline",
+   "curriculum_version": null
+  },
+  "from": {
+   "url": "https://www.source.test/guide.pdf",
+   "year": 2023,
+   "paper": null,
+   "title": "Mathematics Examination Guidelines Grade 12 2023",
+   "status": "published",
+   "session": null,
+   "subject": "Mathematics",
+   "language": null,
+   "grade_max": 12,
+   "grade_min": 12,
+   "version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+   "version_no": 1,
+   "attribution": "Test",
+   "institution": "Test authority",
+   "verified_on": "2027-01-01",
+   "retrieved_on": "2027-01-01",
+   "subject_code": "mathematics",
+   "document_type": "exam_guideline",
+   "curriculum_version": null
+  },
+  "added": [
+   {
+    "page": 2,
+    "content": "Learners must be able to sketch the graph of an exponential function.\nThe examination for Paper 1 will count 140 marks.\nLearners must be able to solve exponential equations.",
+    "section": "1. Exponential functions"
+   }
+  ],
+  "details": {
+   "base": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+   "text": {
+    "added": [
+     "Learners must be able to solve exponential equations."
+    ],
+    "removed": [],
+    "modified": [
+     {
+      "after": "The examination for Paper 1 will count 140 marks.",
+      "before": "The examination for Paper 1 will count 150 marks."
+     }
+    ]
+   },
+   "counts": {
+    "sentences": 2,
+    "requirements": 2,
+    "sections_added": 0,
+    "sections_removed": 0
+   },
+   "relation": "revised",
+   "sections": {
+    "added": [],
+    "removed": []
+   },
+   "requirements": {
+    "added": [
+     "Learners must be able to solve exponential equations."
+    ],
+    "removed": [],
+    "modified": [
+     {
+      "after": "The examination for Paper 1 will count 140 marks.",
+      "before": "The examination for Paper 1 will count 150 marks."
+     }
+    ]
+   },
+   "text_changed": true,
+   "year_changed": false
+  },
+  "removed": [
+   {
+    "page": 2,
+    "content": "Learners must be able to sketch the graph of an exponential function.\nThe examination for Paper 1 will count 150 marks.",
+    "section": "1. Exponential functions"
+   }
+  ]
+ },
+ "leie_jobs": {
+  "rows": [
+   {
+    "id": "dafb6311-167f-4d07-b1ff-1db85ca5811c",
+    "kind": "process",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {
+     "topics": 2,
+     "requirements": 3
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics Examination Guidelines Grade 12 2023",
+    "trace_id": "6484dfbf-c0ce-4a16-b323-ac23c931d0bc",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.875145+00:00",
+    "created_at": "2027-01-01T17:26:11.875145+00:00",
+    "started_at": "2027-01-01T17:26:11.885524+00:00",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 46,
+    "finished_at": "2027-01-01T17:26:11.931934+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "36d93739-d0da-40f2-a06d-b4ec2716b230",
+    "kind": "retrieve",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {
+     "outcome": "changed",
+     "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics Examination Guidelines Grade 12 2023",
+    "trace_id": "4f7d6e59-bfb3-48da-8725-ec9de754743b",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.845599+00:00",
+    "created_at": "2027-01-01T17:26:11.845599+00:00",
+    "started_at": "2027-01-01T17:26:11.845599+00:00",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 37,
+    "finished_at": "2027-01-01T17:26:11.882601+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "fbad9322-2757-48a8-8f40-13e80345e8da",
+    "kind": "retrieve",
+    "stage": null,
+    "state": null,
+    "stats": {
+     "outcome": "unchanged",
+     "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P2 (English)",
+    "trace_id": "2c8f767a-65e7-4c51-a1b0-f27aac77a096",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.845599+00:00",
+    "created_at": "2027-01-01T17:26:11.845599+00:00",
+    "started_at": "2027-01-01T17:26:11.845599+00:00",
+    "version_id": null,
+    "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+    "duration_ms": 18,
+    "finished_at": "2027-01-01T17:26:11.863752+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "09bfa313-6702-4a52-8d56-da95324e5e7d",
+    "kind": "retrieve",
+    "stage": null,
+    "state": null,
+    "stats": {
+     "outcome": "unchanged",
+     "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P1 Memo (English)",
+    "trace_id": "c730e375-b4bf-4bab-b95a-3bca7c44bc3b",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.845599+00:00",
+    "created_at": "2027-01-01T17:26:11.845599+00:00",
+    "started_at": "2027-01-01T17:26:11.845599+00:00",
+    "version_id": null,
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 25,
+    "finished_at": "2027-01-01T17:26:11.870935+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "6270a26b-c80f-4453-aa1a-854de42f2d11",
+    "kind": "retrieve",
+    "stage": null,
+    "state": null,
+    "stats": {
+     "outcome": "unchanged",
+     "version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P1 (English)",
+    "trace_id": "d89f9981-0eb8-4f8e-8405-3dd5f1f89f42",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.845599+00:00",
+    "created_at": "2027-01-01T17:26:11.845599+00:00",
+    "started_at": "2027-01-01T17:26:11.845599+00:00",
+    "version_id": null,
+    "document_id": "11bf56d0-4db3-4201-8f61-fe5452e48de1",
+    "duration_ms": 10,
+    "finished_at": "2027-01-01T17:26:11.855347+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "9a60bc3b-937a-48f7-a6d3-4c76a4b97780",
+    "kind": "process",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {
+     "topics": 0,
+     "requirements": 0
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P1 Memo (English)",
+    "trace_id": "8459f1d6-0781-4fb7-8c86-4ddd124969ab",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.521527+00:00",
+    "created_at": "2027-01-01T17:26:11.521527+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 277,
+    "finished_at": "2027-01-01T17:26:11.808289+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "b0fa8513-e128-470c-aa9e-c419c812de07",
+    "kind": "antivirus",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {},
+    "source": "Test source",
+    "status": "failed",
+    "attempts": 1,
+    "document": "Mathematics P1 Memo (English)",
+    "trace_id": "33781304-3906-42b1-b74d-d0dc3eb1e46e",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:31:36.820908+00:00",
+    "created_at": "2027-01-01T17:26:11.521527+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 415,
+    "finished_at": null,
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": "no_antivirus",
+    "failure_reason": "This worker has no antivirus."
+   },
+   {
+    "id": "72bac481-7c28-49fe-acb8-168de1789db6",
+    "kind": "antivirus",
+    "stage": null,
+    "state": "processing_failed",
+    "stats": {},
+    "source": "Test source",
+    "status": "failed",
+    "attempts": 1,
+    "document": "Mathematics P2 (English)",
+    "trace_id": "93d8342e-2dad-440f-9782-cdf637158295",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:31:15.817606+00:00",
+    "created_at": "2027-01-01T17:26:11.510132+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+    "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+    "duration_ms": 415,
+    "finished_at": null,
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": "no_antivirus",
+    "failure_reason": "This worker has no antivirus."
+   },
+   {
+    "id": "c9e6211b-7bae-4acb-a8ee-127659db180d",
+    "kind": "process",
+    "stage": null,
+    "state": "processing_failed",
+    "stats": {},
+    "source": "Test source",
+    "status": "dead",
+    "attempts": 1,
+    "document": "Mathematics P2 (English)",
+    "trace_id": "93929cbd-7a60-4561-93b7-957c0e349a71",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:31:44.759067+00:00",
+    "created_at": "2027-01-01T17:26:11.510132+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+    "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+    "duration_ms": 228,
+    "finished_at": "2027-01-01T17:26:11.759067+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": "damaged_file",
+    "failure_reason": "The file is damaged and could not be opened."
+   },
+   {
+    "id": "f1acfc22-8c96-426e-915b-a067e2b6c0b1",
+    "kind": "antivirus",
+    "stage": null,
+    "state": "published",
+    "stats": {},
+    "source": "Test source",
+    "status": "failed",
+    "attempts": 1,
+    "document": "Mathematics Examination Guidelines Grade 12 2023",
+    "trace_id": "89fa0254-883c-4193-aa98-bbe84c0975ca",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:32:08.814274+00:00",
+    "created_at": "2027-01-01T17:26:11.499822+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 415,
+    "finished_at": null,
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": "no_antivirus",
+    "failure_reason": "This worker has no antivirus."
+   },
+   {
+    "id": "ed11b970-0f91-4dd7-8dc1-d8a2b0ceba18",
+    "kind": "process",
+    "stage": null,
+    "state": "published",
+    "stats": {
+     "topics": 2,
+     "requirements": 2
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics Examination Guidelines Grade 12 2023",
+    "trace_id": "db1a4aa5-7ca2-4d66-a7fb-3e70b5a040bf",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.499822+00:00",
+    "created_at": "2027-01-01T17:26:11.499822+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 212,
+    "finished_at": "2027-01-01T17:26:11.742909+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "07482738-4359-453b-81b9-0490c6a1c9cf",
+    "kind": "process",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {
+     "topics": 0,
+     "requirements": 0
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P1 (English)",
+    "trace_id": "c24fc55e-b63f-4574-9893-ca82531fb0f1",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.489545+00:00",
+    "created_at": "2027-01-01T17:26:11.489545+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3",
+    "document_id": "11bf56d0-4db3-4201-8f61-fe5452e48de1",
+    "duration_ms": 159,
+    "finished_at": "2027-01-01T17:26:11.690398+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "a0d4acbf-f36f-4a8a-bcc2-db8c85199d5c",
+    "kind": "antivirus",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {},
+    "source": "Test source",
+    "status": "failed",
+    "attempts": 1,
+    "document": "Mathematics P1 (English)",
+    "trace_id": "f8393487-923e-4ad0-a0fe-2289c78d315a",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:31:46.811583+00:00",
+    "created_at": "2027-01-01T17:26:11.489545+00:00",
+    "started_at": "2027-01-01T17:26:11.531146+00:00",
+    "version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3",
+    "document_id": "11bf56d0-4db3-4201-8f61-fe5452e48de1",
+    "duration_ms": 415,
+    "finished_at": null,
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": "no_antivirus",
+    "failure_reason": "This worker has no antivirus."
+   },
+   {
+    "id": "5177dcdf-dfc7-43d9-adda-204d1b3315b5",
+    "kind": "retrieve",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {
+     "outcome": "new",
+     "version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P1 (English)",
+    "trace_id": "85c5653f-7fe2-4353-9783-1e9f3b860c39",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.47249+00:00",
+    "created_at": "2027-01-01T17:26:11.47249+00:00",
+    "started_at": "2027-01-01T17:26:11.47249+00:00",
+    "version_id": "83901c48-b2f9-4acc-af51-08f56201a7a3",
+    "document_id": "11bf56d0-4db3-4201-8f61-fe5452e48de1",
+    "duration_ms": 23,
+    "finished_at": "2027-01-01T17:26:11.495776+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "0c5e8926-9740-4a3b-87e8-6d7cfcff7f9e",
+    "kind": "retrieve",
+    "stage": null,
+    "state": "processing_failed",
+    "stats": {
+     "outcome": "new",
+     "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P2 (English)",
+    "trace_id": "4751724f-580b-42eb-8716-da01c08c1a2f",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.47249+00:00",
+    "created_at": "2027-01-01T17:26:11.47249+00:00",
+    "started_at": "2027-01-01T17:26:11.47249+00:00",
+    "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+    "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+    "duration_ms": 44,
+    "finished_at": "2027-01-01T17:26:11.516648+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "b0b35dfd-87bf-4905-94cf-c3ca97fb83ed",
+    "kind": "retrieve",
+    "stage": null,
+    "state": "validation_pending",
+    "stats": {
+     "outcome": "new",
+     "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics P1 Memo (English)",
+    "trace_id": "22f5a7a0-cc4d-4a3f-b3e7-c5cc22e1afe7",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.47249+00:00",
+    "created_at": "2027-01-01T17:26:11.47249+00:00",
+    "started_at": "2027-01-01T17:26:11.47249+00:00",
+    "version_id": "3203f1bd-b762-433f-8969-4b5271d271b2",
+    "document_id": "b80cccb4-b22c-4806-8cb7-bca0a396f610",
+    "duration_ms": 55,
+    "finished_at": "2027-01-01T17:26:11.527606+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "4f7dcb25-5771-47bd-bbfa-3c91a9e47c3f",
+    "kind": "retrieve",
+    "stage": null,
+    "state": "published",
+    "stats": {
+     "outcome": "new",
+     "version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b"
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": "Mathematics Examination Guidelines Grade 12 2023",
+    "trace_id": "853ca1c9-6973-4847-8771-7efddccd7c84",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.47249+00:00",
+    "created_at": "2027-01-01T17:26:11.47249+00:00",
+    "started_at": "2027-01-01T17:26:11.47249+00:00",
+    "version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "duration_ms": 32,
+    "finished_at": "2027-01-01T17:26:11.50488+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   },
+   {
+    "id": "89b989dd-7b2c-4a28-8b1b-6de64cbf6302",
+    "kind": "discover",
+    "stage": null,
+    "state": null,
+    "stats": {
+     "new": 4,
+     "seen": 4,
+     "pages": 1,
+     "missing": 0,
+     "problems": []
+    },
+    "source": "Test source",
+    "status": "succeeded",
+    "attempts": 1,
+    "document": null,
+    "trace_id": "282c2e1f-2492-4731-b520-a022e10fcaba",
+    "connector": "Test papers",
+    "run_after": "2027-01-01T17:26:11.397484+00:00",
+    "created_at": "2027-01-01T17:26:11.397484+00:00",
+    "started_at": "2027-01-01T17:26:11.404313+00:00",
+    "version_id": null,
+    "document_id": null,
+    "duration_ms": 64,
+    "finished_at": "2027-01-01T17:26:11.468112+00:00",
+    "lease_until": null,
+    "connector_id": "604d0800-72ea-4f49-85b2-dd074a8311c9",
+    "max_attempts": 5,
+    "failure_class": null,
+    "failure_reason": null
+   }
+  ],
+  "total": 18
+ },
+ "leie_job_history": [
+  {
+   "at": "2027-01-01T17:26:11.534658+00:00",
+   "id": 29,
+   "event": "job_started",
+   "level": "info",
+   "job_id": "c9e6211b-7bae-4acb-a8ee-127659db180d",
+   "details": {
+    "kind": "process",
+    "worker": "test",
+    "attempt": 1
+   },
+   "message": null,
+   "to_state": null,
+   "trace_id": "93929cbd-7a60-4561-93b7-957c0e349a71",
+   "from_state": null,
+   "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+   "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+   "duration_ms": null,
+   "actor_user_id": null
+  },
+  {
+   "at": "2027-01-01T17:26:11.753336+00:00",
+   "id": 47,
+   "event": "state",
+   "level": "info",
+   "job_id": "c9e6211b-7bae-4acb-a8ee-127659db180d",
+   "details": {
+    "safe": true,
+    "notes": [],
+    "checks": [
+     "signature",
+     "scripts",
+     "launch actions",
+     "embedded files",
+     "encryption"
+    ],
+    "scanner": "learnora-structure-check/1",
+    "summary": "No active content was found.",
+    "problems": []
+   },
+   "message": "Passed the file safety check.",
+   "to_state": "scanned",
+   "trace_id": "93929cbd-7a60-4561-93b7-957c0e349a71",
+   "from_state": "quarantined",
+   "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+   "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+   "duration_ms": null,
+   "actor_user_id": null
+  },
+  {
+   "at": "2027-01-01T17:26:11.761884+00:00",
+   "id": 48,
+   "event": "job_dead",
+   "level": "error",
+   "job_id": "c9e6211b-7bae-4acb-a8ee-127659db180d",
+   "details": {
+    "class": "damaged_file",
+    "attempt": 1,
+    "wait_seconds": null
+   },
+   "message": "The file is damaged and could not be opened.",
+   "to_state": null,
+   "trace_id": "93929cbd-7a60-4561-93b7-957c0e349a71",
+   "from_state": null,
+   "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+   "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+   "duration_ms": null,
+   "actor_user_id": null
+  },
+  {
+   "at": "2027-01-01T17:26:11.763444+00:00",
+   "id": 49,
+   "event": "state",
+   "level": "error",
+   "job_id": "c9e6211b-7bae-4acb-a8ee-127659db180d",
+   "details": {},
+   "message": "The file is damaged and could not be opened.",
+   "to_state": "processing_failed",
+   "trace_id": "93929cbd-7a60-4561-93b7-957c0e349a71",
+   "from_state": "scanned",
+   "version_id": "f5010210-0b49-49db-ada2-b8c7614d149a",
+   "document_id": "6180c354-8045-4bbc-9508-493681d13909",
+   "duration_ms": null,
+   "actor_user_id": null
+  }
+ ],
+ "leie_changes": {
+  "rows": [
+   {
+    "id": "1518afd1-3060-4260-bdc6-62bb0762beb6",
+    "title": "Mathematics Examination Guidelines Grade 12 2023",
+    "source": "Test source",
+    "status": "open",
+    "details": {
+     "base": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b",
+     "text": {
+      "added": [
+       "Learners must be able to solve exponential equations."
+      ],
+      "removed": [],
+      "modified": [
+       {
+        "after": "The examination for Paper 1 will count 140 marks.",
+        "before": "The examination for Paper 1 will count 150 marks."
+       }
+      ]
+     },
+     "counts": {
+      "sentences": 2,
+      "requirements": 2,
+      "sections_added": 0,
+      "sections_removed": 0
+     },
+     "relation": "revised",
+     "sections": {
+      "added": [],
+      "removed": []
+     },
+     "requirements": {
+      "added": [
+       "Learners must be able to solve exponential equations."
+      ],
+      "removed": [],
+      "modified": [
+       {
+        "after": "The examination for Paper 1 will count 140 marks.",
+        "before": "The examination for Paper 1 will count 150 marks."
+       }
+      ]
+     },
+     "text_changed": true,
+     "year_changed": false
+    },
+    "summary": "1 requirement added, 1 requirement reworded.",
+    "affected": {
+     "grades": [
+      12
+     ],
+     "topics": [],
+     "lessons": 0,
+     "subject": "Mathematics",
+     "frameworks": 0,
+     "exam_questions": 0,
+     "ai_answers_citing": 0,
+     "practice_questions": 0
+    },
+    "reviewer": null,
+    "severity": "critical",
+    "source_id": "c62a82b2-b624-4a52-991a-3f8c2e1fca1a",
+    "created_at": "2027-01-01T17:26:11.919817+00:00",
+    "event_type": "revised",
+    "version_id": "770b3f1d-034d-4bab-8e2b-d6eda19c4402",
+    "document_id": "3f14977e-f828-4ab0-b7f4-9ad8395872ab",
+    "review_note": null,
+    "reviewed_at": null,
+    "reviewed_by": null,
+    "previous_version_id": "8df0c29a-5ff0-45e7-891a-3d68ad189b2b"
+   }
+  ],
+  "total": 1
+ },
+ "leie_activity": {
+  "since": "2026-12-02T17:26:11.967327+00:00",
+  "checks": 1,
+  "failures": [
+   {
+    "class": "damaged_file",
+    "count": 1
+   }
+  ],
+  "decisions": [
+   {
+    "at": "2027-01-01T17:26:11.830161+00:00",
+    "by": "Test person",
+    "action": "official_document.approve",
+    "details": {
+     "note": "Checked",
+     "title": "Mathematics Examination Guidelines Grade 12 2023",
+     "version": 1,
+     "text_access": "link_only"
+    }
+   },
+   {
+    "at": "2027-01-01T17:26:11.397484+00:00",
+    "by": "Test person",
+    "action": "source_connector.sync_requested",
+    "details": {}
+   }
+  ],
+  "processed": 4,
+  "ai_lookups": 0,
+  "retrievals": 8,
+  "bytes_stored": 5033,
+  "embeddings_made": 0,
+  "passages_indexed": 0,
+  "ai_lookups_with_sources": 0,
+  "passages_with_meaning_search": 0
+ }
+}
