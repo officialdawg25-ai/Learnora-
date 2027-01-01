@@ -34,12 +34,12 @@ async function run(b, phone) {
   await p.getByRole('button', { name: 'ChemLab', exact: true }).first().click(); await p.waitForTimeout(1200);
   const rows = await p.locator('.sci-table tbody tr').allInnerTexts();
   expect(`${tag}: catalogue lists all ChemLab and PhysicsLab experiments, each once (${rows.length})`, rows.filter((r) => /ChemLab/.test(r)).length === 9 && rows.filter((r) => /PhysicsLab/.test(r)).length >= 20 && new Set(rows.map((r) => r.split(' ')[0])).size === rows.length);
-  expect(`${tag}: no catalogue row claims a verified CAPS link`, rows.every((r) => /Awaiting verification|Not yet mapped/.test(r)));
+  expect(`${tag}: no catalogue row claims a verified CAPS link`, rows.every((r) => /awaiting verification|Not mapped/i.test(r) && !/reviewed by|CAPS verified/i.test(r)));
   await axe('ChemLab home with catalogue');
   if (phone) { await p.getByRole('button', { name: 'Open menu' }).click(); await p.waitForTimeout(400); }
   await p.getByRole('button', { name: 'PhysicsLab', exact: true }).first().click(); await p.waitForTimeout(1000);
   expect(`${tag}: PhysicsLab home lists the pendulum`, /The simple pendulum: finding g/.test(await p.innerText('main')));
-  expect(`${tag}: practice status stated honestly`, /not yet sent to a teacher or checked by the server/.test(await p.innerText('main')));
+  expect(`${tag}: practice status stated honestly`, /saved on this device only/.test(await p.innerText('main')) && /not yet mapped to a CAPS grade or topic/.test(await p.innerText('main')));
   await p.getByRole('button', { name: /The simple pendulum/ }).click(); await p.waitForTimeout(300);
   expect(`${tag}: entering waits for the safety acknowledgement`, await p.getByRole('button', { name: 'Enter the laboratory' }).isDisabled());
   expect(`${tag}: brief says a simulation is not real-world authorisation`, /does not certify you/.test(await p.innerText('main')));

@@ -89,7 +89,8 @@ begin
   end;
   r := public.exam_start(v_paper,'practice');
   assert r->>'mode'='practice' and r->>'label'='Estimated by Learnora. Not an official mark.', 'practice start: '||r::text;
-  assert r::text not like '%2x+6%' and r::text not like '%3.5%', 'no keys in the simulation view';
+  -- Clock times are taken out first: 23:34:23.595 contains "3.5" and failed this check by chance.
+  assert r::text not like '%2x+6%' and regexp_replace(r::text, '\d{2}:\d{2}:\d{2}(\.\d+)?', '', 'g') not like '%3.5%', 'no keys in the simulation view';
   assert not public.exam_ai_lockout(v_free), 'practice does not lock AI';
 
   -- 5. Timed simulation with AI lockout ----------------------------------------
