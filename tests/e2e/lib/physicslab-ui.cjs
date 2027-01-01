@@ -11,7 +11,7 @@ const fit = (pts) => pts.reduce((a, p) => a + p.x * p.y, 0) / pts.reduce((a, p) 
 
 async function open(b, phone, nav = 'PhysicsLab', extra = {}, mock = {}) {
   const ctx = await b.newContext({ ...(phone ? { viewport: { width: 393, height: 851 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } }), ...extra });
-  const p = await ctx.newPage(); const errors = [];
+  const p = await ctx.newPage(); p.setDefaultTimeout(90000); /* CI draws the 3D in software on shared machines: one frame can stall past 30 s */ const errors = [];
   // E2E_SLOW_FRAMES=800 makes every animation frame take about that many milliseconds, to reproduce
   // slow software rendering on CI.
   if (process.env.E2E_SLOW_FRAMES) await p.addInitScript((ms) => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf((t) => { const end = performance.now() + ms; while (performance.now() < end); cb(t); }); }, Number(process.env.E2E_SLOW_FRAMES));
