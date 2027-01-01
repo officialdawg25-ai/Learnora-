@@ -2,7 +2,7 @@
 // Workflow, in the OCR runner and in the tests; only the ports below differ.
 
 export type DetectedType = 'pdf' | 'docx' | 'xlsx' | 'csv' | 'html' | 'text'
-export interface Link { url: string; text: string; context?: string }
+export interface Link { url: string; text: string; context?: string; label?: string }
 export interface Connector {
   id: string; code: string; name: string; kind: 'html_index' | 'feed' | 'sitemap' | 'json_api' | 'manual'
   entry_urls: string[]; allowed_hosts: string[]; min_delay_ms: number; max_bytes: number

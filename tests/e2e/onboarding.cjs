@@ -79,6 +79,8 @@ const cases = [
   await p.goto(BASE); await p.locator('.onboarding').waitFor({ timeout: 10000 }).catch(() => {});
   await p.getByRole('button', { name: 'Skip for now' }).click();
   await p.locator('.onboarding').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  // The window can close a moment before the save request leaves, so wait for the request itself.
+  for (let i = 0; i < 50 && !saved; i++) await p.waitForTimeout(100);
   expect('skip closes onboarding and records it', !(await p.locator('.onboarding').count()) && !!saved?.data?.onboarding?.skipped_at);
   await ctx.close();
   await b.close();

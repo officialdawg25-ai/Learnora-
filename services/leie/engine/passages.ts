@@ -90,6 +90,9 @@ export function quality(x: Extracted, subjectHint = ''): { score: number; flags:
   if (odd > 0.08) flags.add('words_look_broken')
   if (empty > 0) flags.add('some_pages_have_no_text')
   if (ocr.length) { flags.add('read_from_a_scan'); if (mean < 0.8) flags.add('scan_hard_to_read'); if (/[=√∫±×÷]|\b(equation|formula|calculate)\b/i.test(text) || /math|physical|technical/.test(subjectHint)) flags.add('check_equations_against_the_scan') }
-  const score = Math.max(0, 1 - Math.min(0.6, broken * 20) - Math.min(0.4, Math.max(0, odd - 0.02) * 3) - empty * 0.8) * (ocr.length ? 1 - (1 - mean) * (ocr.length / x.pages.length) * 1.2 : 1)
+  // A printed fraction arrives as its top, its line and its bottom on separate lines. Say so rather than score it perfect.
+  const typed = x.pages.filter(p => p.method === 'text_layer').flatMap(p => p.lines), split = typed.length ? typed.filter(l => l.text.replace(/[\s|]/g, '').length <= 3).length / typed.length : 0
+  if (split > 0.12 && /[=√∫±×÷]/.test(text)) flags.add('fractions_split_over_lines_check_the_original')
+  const score = Math.max(0, 1 - Math.min(0.6, broken * 20) - Math.min(0.4, Math.max(0, odd - 0.02) * 3) - empty * 0.8 - (flags.has('fractions_split_over_lines_check_the_original') ? Math.min(0.35, split) : 0)) * (ocr.length ? 1 - (1 - mean) * (ocr.length / x.pages.length) * 1.2 : 1)
   return { score: Math.round(Math.max(0, Math.min(1, score)) * 1000) / 1000, flags: [...flags] }
 }

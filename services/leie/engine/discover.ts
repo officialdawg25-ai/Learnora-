@@ -1,6 +1,6 @@
 // Finds document addresses on a source: web pages, RSS/Atom feeds, sitemaps and official JSON lists.
 import { parse } from 'node-html-parser'
-import { decode } from './classify.ts'
+import { decode, readSubject } from './classify.ts'
 import { Fetcher } from './http.ts'
 import { LeieError, sha256, squash, type Connector, type Link, type Ports } from './types.ts'
 
@@ -23,6 +23,14 @@ export function canonical(href: string, base: string): string | null {
 const cells = (row: any) => { const c = row.querySelectorAll('td,th'); return squash(c.length ? c.map((x: any) => squash(x.text)).join(' ') : row.text) }
 /** The same click-counter link carries a different tab number on every page that shows it. */
 const visitKey = (url: string) => /\/LinkClick\.aspx\?link=/i.test(url) ? url.replace(/&(tabid|mid|portalid)=\d+/gi, '') : url.toLowerCase()
+/** "Paper 1 (English)" means nothing in a list, so the subject above it and the year of its page go with it. */
+function label(text: string, row: string, heading: string, page: string) {
+  let t = text || squash(row.replace(/\b(download|click here|view)\b/gi, ' ')).slice(0, 200)
+  const s = readSubject(heading)
+  if (s && readSubject(t) !== s) t = squash([heading, t].filter(Boolean).join(': '))
+  const year = page.match(/\b20\d\d\b/)?.[0]
+  return (t && year && !/\b20\d\d\b/.test(t) ? `${t} (${page})` : t).slice(0, 380)
+}
 export function htmlLinks(html: string, base: string): Link[] {
   const root = parse(html, { comment: false }), out = new Map<string, Link>()
   for (const s of root.querySelectorAll('script,style,noscript')) s.remove()
@@ -39,10 +47,10 @@ export function htmlLinks(html: string, base: string): Link[] {
         const url = canonical(c.getAttribute('href'), at)
         if (url) {
           const row = c.closest('tr') ?? c.closest('li') ?? c.closest('p')
-          const text = squash(c.text) || squash(c.getAttribute('title') ?? '')
+          const said = squash(c.text) || squash(c.getAttribute('title') ?? ''), text = /^(download|click here|view|open|read more|here)[. ]*$/i.test(said) ? '' : said   // a button is not a title
           const context = squash([page, heading, row ? cells(row).slice(0, 300) : ''].filter(Boolean).join(' | ')).slice(0, 900)
           const old = out.get(url)
-          if (!old || (text.length > old.text.length)) out.set(url, { url, text, context })
+          if (!old || (text.length > old.text.length)) out.set(url, { url, text, context, label: label(text, row ? cells(row) : '', heading, page) })
         }
       }
       walk(c)
@@ -102,7 +110,7 @@ export async function discover(ports: Ports, c: Connector, known: Record<string,
       const all = `${l.url} ${l.text} ${l.context ?? ''}`
       if (exclude?.test(all)) continue
       if (files.test(l.url)) {
-        if ((!include || include.test(all)) && !documents.has(l.url)) documents.set(l.url, { url: l.url, title: l.text || decode(new URL(l.url).pathname.split('/').pop() ?? '').replace(/\.\w+$/, ''), context: l.context ?? '', found_on: url })
+        if ((!include || include.test(all)) && !documents.has(l.url)) documents.set(l.url, { url: l.url, title: l.label || l.text || decode(new URL(l.url).pathname.split('/').pop() ?? '').replace(/\.\w+$/, ''), context: l.context ?? '', found_on: url })
       } else if (follow && depth < maxDepth && follow.test(`${l.url} ${l.text}`) && !seen.has(visitKey(l.url))) { seen.add(visitKey(l.url)); queue.push({ url: l.url, depth: depth + 1 }) }
     }
   }

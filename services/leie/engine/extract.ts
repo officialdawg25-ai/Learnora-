@@ -5,6 +5,16 @@ import { parse } from 'node-html-parser'
 import { unzip } from './inspect.ts'
 import { LeieError, squash, type DetectedType, type Extracted, type Line, type Page } from './types.ts'
 
+// The Symbol font's own published code table. Its characters reach us as private codes (U+F0xx).
+const SYMBOL: Record<number, string> = (() => {
+  const t: Record<number, string> = {}, put = (from: number, s: string) => [...s].forEach((c, i) => { if (c !== '\0') t[from + i] = c })
+  put(0x20, ' !∀#∃%&∋()∗+,−./0123456789:;<=>?'); put(0x40, '≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_')
+  put(0x60, '\0αβχδεφγηιϕκλμνοπθρστυϖωξψζ{|}∼'); put(0xa1, 'ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…\0\0↵')
+  put(0xc0, 'ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓'); put(0xe0, '◊〈®©™∑⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪'); put(0xf1, '〉∫⌠⎮⌡⎞⎟⎠⎤⎥⎦⎫⎬⎭')
+  return t
+})()
+export const symbolText = (s: string) => s.replace(/[\uf020-\uf0ff]/g, c => SYMBOL[c.charCodeAt(0) - 0xf000] ?? c)
+
 interface Item { str: string; x: number; y: number; w: number; h: number; font: string }
 const MAX_PAGES = 800
 
@@ -44,7 +54,7 @@ function toLines(items: Item[]): Line[] {
 export async function extractPdf(bytes: Uint8Array): Promise<Extracted> {
   const pdfjs = await getResolvedPDFJS()
   let doc
-  try { doc = await getDocumentProxy(bytes.slice(), { isEvalSupported: false, disableFontFace: true, stopAtErrors: false, verbosity: 0 } as never) }
+  try { doc = await getDocumentProxy(bytes.slice(), { isEvalSupported: false, disableFontFace: true, stopAtErrors: false, verbosity: 0, fontExtraProperties: true } as never) }
   catch (e) {
     if ((e as Error).name === 'PasswordException') throw new LeieError('password_protected', 'The file is locked with a password. Learnora does not try to open it.')
     throw new LeieError('damaged_file', 'The file is damaged and could not be opened.')
@@ -56,11 +66,11 @@ export async function extractPdf(bytes: Uint8Array): Promise<Extracted> {
   const meta = await doc.getMetadata().catch(() => null)
   for (let n = 1; n <= doc.numPages; n++) {
     try {
-      const page = await doc.getPage(n), ops = await page.getOperatorList(), tc = await page.getTextContent(), fonts = new Map<string, string>()
+      const page = await doc.getPage(n), ops = await page.getOperatorList(), tc = await page.getTextContent(), fonts = new Map<string, string>(), symbols = new Set<string>()
       const images = ops.fnArray.filter((f: number) => f === pdfjs.OPS.paintImageXObject || f === pdfjs.OPS.paintInlineImageXObject || f === pdfjs.OPS.paintImageMaskXObject).length
       const items: Item[] = (tc.items as any[]).filter(i => typeof i.str === 'string').map(i => {
-        if (!fonts.has(i.fontName)) { let name = ''; try { const f = page.commonObjs.get(i.fontName) as any; name = f?.bold || f?.black ? 'bold' : f?.name ?? '' } catch { /* not loaded */ } fonts.set(i.fontName, name) }
-        return { str: i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: Math.hypot(i.transform[2], i.transform[3]) || i.height, font: fonts.get(i.fontName)! }
+        if (!fonts.has(i.fontName)) { let name = ''; try { const f = page.commonObjs.get(i.fontName) as any; if (/^(?:[A-Z]{6}\+)?Symbol/i.test(f?.name ?? '')) symbols.add(i.fontName); name = f?.bold || f?.black ? 'bold' : f?.name ?? '' } catch { /* not loaded */ } fonts.set(i.fontName, name) }
+        return { str: symbols.has(i.fontName) ? symbolText(i.str) : i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: Math.hypot(i.transform[2], i.transform[3]) || i.height, font: fonts.get(i.fontName)! }
       })
       const lines = toLines(items), chars = lines.reduce((s, l) => s + l.text.replace(/\s/g, '').length, 0)
       pages.push({ number: n, lines, images, method: 'text_layer' })

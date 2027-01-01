@@ -94,8 +94,8 @@ export function languageOfText(t: string): string | null {
   return en > 0.04 && af > 0.04 ? 'en-af' : en > 0.06 ? 'en' : af > 0.06 ? 'af' : null
 }
 
-export function classify(input: { title: string; context?: string | null; found_on?: string | null; url: string; filename?: string | null; meta_title?: string }, passages: Passage[], sourceCode: string): Classification {
-  const opening = fold(passages.filter(p => (p.page_from ?? 1) <= 2).slice(0, 8).map(p => p.content).join('\n').slice(0, 4000))
+export function classify(input: { title: string; context?: string | null; found_on?: string | null; url: string; filename?: string | null; meta_title?: string; opening?: string }, passages: Passage[], sourceCode: string): Classification {
+  const opening = fold((input.opening ?? '').slice(0, 4000) || passages.filter(p => (p.page_from ?? 1) <= 2).slice(0, 8).map(p => p.content).join('\n').slice(0, 4000))
   const file = fold(decode(new URL(input.url).pathname) + ' ' + (input.filename ?? '')).replace(/[/.]/g, ' ')
   const clues: Clue[] = [
     { from: 'title', text: fold(input.title), weight: 0.8 }, { from: 'first pages', text: opening, weight: 0.75 }, { from: 'file name', text: file, weight: 0.6 },
@@ -107,13 +107,14 @@ export function classify(input: { title: string; context?: string | null; found_
   const exam = type && ['question_paper', 'memorandum'].includes(type.value), looks = clues.map(c => c.from === 'first pages' ? { ...c, text: c.text.slice(0, exam ? 1200 : 2500) } : c)
   const subject = decide(looks, readSubject), grades = decide(looks, readGrades), year = decide(looks, readYear), session = exam ? decide(looks, readSession) : null, paper = exam ? decide(looks, readPaper) : null
   const words = languageOfText(passages.slice(0, 40).map(p => p.content).join(' ')), said = decide(looks.filter(c => c.from !== 'first pages').map(c => ({ ...c, text: c.text.replace(/(english|afrikaans) (home|first|second)/g, '') })), readLanguage)
-  const language = words ?? said?.value ?? null
+  // A link that promises both languages is believed over a word count: marking notes are mostly symbols.
+  const both = said?.value === 'en-af', language = both ? 'en-af' : words ?? said?.value ?? null
   const caps = clues.map(c => c.text).join(' ').match(/\bcaps\b|curriculum and assessment policy/) ? 'CAPS' : null
   const cv = caps && type?.value === 'curriculum_amendment' && year ? `CAPS amended ${year.value}` : caps && year && type?.value === 'curriculum_statement' ? `CAPS ${year.value}` : caps
   const evidence: Classification['evidence'] = {}
   const note = (k: string, d: { value: unknown; from: string; confidence: number } | null) => { if (d) evidence[k] = { from: d.from, text: String(Array.isArray(d.value) ? d.value.join(' to ') : d.value), confidence: d.confidence } }
   note('type', type); note('subject', subject); note('grade', grades); note('year', year); note('session', session); note('paper', paper)
-  if (language) evidence.language = { from: words ? 'the text itself' : said!.from, text: language, confidence: words ? 0.9 : said!.confidence }
+  if (language) evidence.language = { from: words && !both ? 'the text itself' : said!.from, text: language, confidence: words && !both ? 0.9 : said!.confidence }
   // Which answers this kind of document must have. A missing one counts as doubt, not as a guess.
   const t = type?.value ?? 'other', needs: [number, number][] = [[type?.confidence ?? 0.2, 2]]
   if (exam) needs.push([subject?.confidence ?? 0, 3], [grades?.confidence ?? 0, 2], [year?.confidence ?? 0, 2], [session?.confidence ?? 0, 1], [paper?.confidence ?? (subject ? 0.4 : 0), 1])

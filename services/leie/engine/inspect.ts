@@ -51,7 +51,8 @@ export function scan(bytes: Uint8Array, type: DetectedType): Scan {
       if (text.length > 400_000_000) { problems.push('It unpacks to an unreasonable size.'); break }
     }
     const names = text.replace(/#([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
-    if (/\/(JavaScript|JS)\b/.test(names)) problems.push('It contains a script.')
+    // "/JS" also turns up by chance inside compressed pictures, so it counts only when a script value follows it.
+    if (/\/JavaScript\b|\/JS(?:\s|%[^\r\n]{0,200}[\r\n])*(?:\(|<|\d+\s+\d+\s+R\b)/.test(names)) problems.push('It contains a script.')
     if (/\/Launch\b/.test(names)) problems.push('It tries to start another program.')
     if (/\/RichMedia\b/.test(names)) problems.push('It contains active media.')
     if (/\/EmbeddedFiles?\b/.test(names)) problems.push('It has other files hidden inside it.')

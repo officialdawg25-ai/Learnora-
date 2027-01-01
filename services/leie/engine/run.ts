@@ -13,6 +13,8 @@ const MIME: Record<string, string> = { pdf: 'application/pdf', docx: 'applicatio
 const json = (o: unknown) => new TextEncoder().encode(JSON.stringify(o)), unjson = <T>(b: Uint8Array | null): T | null => b ? JSON.parse(new TextDecoder().decode(b)) as T : null
 const ids = (j: Job) => ({ p_job: j.id, p_token: j.token })
 
+/** The words on the first two pages, headings and cover included. */
+const openingText = (x: Extracted) => x.pages.filter(g => (g.number ?? 1) <= 2).flatMap(g => g.lines.map(l => l.text)).slice(0, 120).join('\n')
 const PART = 500
 async function discoverJob(p: Ports, j: Job) {
   const d = await discover(p, j.connector, await p.rpc('leie_known_pages', ids(j)))
@@ -66,7 +68,7 @@ export async function processStep(p: Ports, j: Job): Promise<{ done: boolean; st
         if (page) Object.assign(page, { method: 'ocr', confidence: o.confidence, lines: o.text.split('\n').filter(t => t.trim()).map(t => ({ text: t.replace(/\s+/g, ' ').trim(), size: 11, bold: false })) })
       }
     }
-    const guess = classify({ title: doc.title, context: doc.link_context, url: doc.url, filename: v.original_filename, meta_title: x.title }, buildPassages(x).passages, j.source.code)
+    const guess = classify({ title: doc.title, context: doc.link_context, url: doc.url, filename: v.original_filename, meta_title: x.title, opening: openingText(x) }, buildPassages(x).passages, j.source.code)
     const built = buildPassages(x, guess.document_type), q = quality(x, guess.subject ?? ''), text = built.passages.filter(b => b.kind !== 'figure').map(b => b.content).join('\n')
     if (!text.trim()) throw new LeieError('no_text', 'No text could be read from this document.')
     const key = `extracted/${v.sha256}/${j.id}-${j.attempt}.json`
@@ -79,7 +81,7 @@ export async function processStep(p: Ports, j: Job): Promise<{ done: boolean; st
   const x = unjson<Extracted>(v.extracted_key ? await p.files.get(v.extracted_key) : null)
   if (!x) throw new LeieError('file_missing', 'The extracted text could not be read.', true)
   if (v.state === 'extracted') {
-    const c = classify({ title: doc.title, context: doc.link_context, url: doc.url, filename: v.original_filename, meta_title: x.title }, buildPassages(x).passages, j.source.code)
+    const c = classify({ title: doc.title, context: doc.link_context, url: doc.url, filename: v.original_filename, meta_title: x.title, opening: openingText(x) }, buildPassages(x).passages, j.source.code)
     await p.rpc('leie_save_classification', { ...ids(j), p_c: c })
     return { done: false }
   }

@@ -4,7 +4,7 @@ import { zipSync, strToU8 } from 'fflate'
 import { classify, readSubject } from '../engine/classify.ts'
 import { change, diffStatements, requirements, sentences, topics } from '../engine/curriculum.ts'
 import { canonical, feedLinks, htmlLinks, jsonLinks, sitemapLinks } from '../engine/discover.ts'
-import { extract, extractDocx } from '../engine/extract.ts'
+import { extract, extractDocx, symbolText } from '../engine/extract.ts'
 import { Fetcher } from '../engine/http.ts'
 import { detectType, scan } from '../engine/inspect.ts'
 import { buildPassages, quality } from '../engine/passages.ts'
@@ -26,7 +26,7 @@ test('robots: the longest rule wins, the named group beats the general one', () 
 
 test('links come with their row and heading, one spelling each', () => {
   const l = htmlLinks('<h2>Grade 12</h2><table><tr><td>Mathematics P1</td><td><a href="/f.pdf#page=2">Download</a></td></tr></table><script><a href="/no.pdf">x</a></script><a href="javascript:alert(1)">bad</a>', 'https://x.test/p/')
-  assert.deepEqual(l, [{ url: 'https://x.test/f.pdf', text: 'Download', context: 'Grade 12 | Mathematics P1 Download' }])
+  assert.deepEqual(l, [{ url: 'https://x.test/f.pdf', text: '', context: 'Grade 12 | Mathematics P1 Download', label: 'Mathematics P1' }])
   assert.equal(canonical('/A b.pdf?utm_source=q&t=1#z', 'https://X.test'), 'https://x.test/A%20b.pdf?t=1')
   assert.equal(feedLinks('<rss><item><title><![CDATA[New &amp; old]]></title><link>https://x.test/n.pdf</link></item></rss>', 'https://x.test')[0].text, 'New & old')
   assert.equal(feedLinks('<feed><entry><title>T</title><link href="/e.pdf"/></entry></feed>', 'https://x.test')[0].url, 'https://x.test/e.pdf')
@@ -142,12 +142,25 @@ test('a certificate that cannot be verified is refused and named', async () => {
 })
 
 test('an exam page gives one address per file, with the year from the page title', () => {
-  const html = `<title>\n 2025 November Exam Papers\n</title><h2>Mathematics</h2><table><tr><td><a href="/LinkClick.aspx?fileticket=a%3d&amp;tabid=1">Paper 1 (English)</a></td><td><a href="/LinkClick.aspx?fileticket=a%3d&amp;tabid=1&amp;forcedownload=true">Download</a></td></tr></table>`
+  const html = `<title>\n 2025 November Exam Papers\n</title><h2>Mathematics</h2><table><tr><td><a href="/LinkClick.aspx?fileticket=a%3d&amp;tabid=1">English</a></td><td><a href="/LinkClick.aspx?fileticket=a%3d&amp;tabid=1&amp;forcedownload=true">Download</a></td></tr></table>`
   const links = htmlLinks(html, 'https://www.source.test/x.aspx')
-  assert.equal(links.length, 1); assert.equal(links[0].text, 'Paper 1 (English)'); assert.match(links[0].context!, /^2025 November Exam Papers \| Mathematics \| Paper 1/)
+  assert.equal(links.length, 1); assert.equal(links[0].text, 'English'); assert.equal(links[0].label, 'Mathematics: English (2025 November Exam Papers)'); assert.match(links[0].context!, /^2025 November Exam Papers \| Mathematics \| English/)
 })
 
 test('click-counter links go straight to the page they name', () => {
   assert.equal(canonical('/LinkClick.aspx?link=https%3a%2f%2fwww.source.test%2fa(b).aspx&tabid=5', 'https://www.source.test/'), 'https://www.source.test/a(b).aspx')
   assert.equal(canonical('/LinkClick.aspx?fileticket=a%3d&tabid=1&forcedownload=true', 'https://www.source.test/'), canonical('/LinkClick.aspx?fileticket=a%3d&tabid=1', 'https://www.source.test/'))
+})
+
+test('the Symbol font is read as the signs it prints', () => {
+  assert.equal(symbolText('x \uf0b9 2 \uf05c x \uf0a3 \uf070, k \uf0ce \uf0e6\uf0f6, \uf0b1\uf0a5 \uf0b4 \uf0d6 \uf0de \uf0ba \uf0c6 \uf0f2 \uf0e5 \uf0fe \uf071 \uf061 \uf07e'), 'x ≠ 2 ∴ x ≤ π, k ∈ ⎛⎞, ±∞ × √ ⇒ ≡ ∅ ∫ ∑ ⎭ θ α ∼')
+})
+test('chance letters inside a picture are not a script, and a real script still is', () => {
+  const pdf = (s: string) => new TextEncoder().encode('%PDF-1.7\n1 0 obj <<>> stream\n' + s + '\nendstream endobj')
+  assert.equal(scan(pdf('\u0007/JS%qK\\x'), 'pdf').safe, true)
+  for (const s of ['/S /JavaScript', '/JS (app.alert(1))', '/JS(x)', '/JS 12 0 R', '/JS<6170>', '/J#53 (x)', '/JS % note\n (x)']) assert.equal(scan(pdf(s), 'pdf').safe, false, s)
+})
+test('a memorandum is recognised from its printed cover even when the link only says Memo 1', () => {
+  const c = classify({ title: 'Memo 1 (Afrikaans and English)', context: '2025 November Exam Papers | Mathematics | Memo 1', url: 'https://www.source.test/LinkClick.aspx?fileticket=a', opening: 'NATIONAL\nSENIOR CERTIFICATE/\nNASIONALE SENIOR\nSERTIFIKAAT\nGRADE 12/GRAAD 12\nMATHEMATICS P1/WISKUNDE V1\nNOVEMBER 2025\nMARKING GUIDELINES/NASIENRIGLYNE' }, [], 'nsc')
+  assert.deepEqual([c.document_type, c.subject, c.grade_min, c.grade_max, c.year, c.session, c.paper, c.language], ['memorandum', 'mathematics', 12, 12, 2025, 'november', 1, 'en-af'])
 })
