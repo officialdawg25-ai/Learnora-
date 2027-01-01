@@ -20,6 +20,8 @@ export function headingLevel(l: Line, body: number): number {
   const t = l.text
   if (l.table || t.length > 140 || t.length < 3 || !/\p{L}{2}/u.test(t) || /[.;,:]$/.test(t) && !/^\d/.test(t) || /\.{4,}|…/.test(t)) return 0
   if (/[=√∑∫≤≥≠±−]|[\^_]\{|\p{Script=Greek}/u.test(t)) return 0   // a printed formula is not a heading
+  // Nor is a fragment of one, or a sentence: brackets must close, and it must open like a title and not ask something.
+  if ((t.match(/\(/g) ?? []).length !== (t.match(/\)/g) ?? []).length || (t.match(/\p{L}/gu) ?? []).length < 4 || /\?$/.test(t) || !/^[\p{Lu}\d(“"'•]/u.test(t) || /^\p{L}\s*[.,]/u.test(t)) return 0
   const num = t.match(/^(?:section|unit|chapter|topic)?\s*(\d+(?:\.\d+)*)\.?\s+\p{L}/iu)
   const big = l.size >= body * 1.12
   if (num && (l.bold || big)) return Math.min(num[1].split('.').length, 5)

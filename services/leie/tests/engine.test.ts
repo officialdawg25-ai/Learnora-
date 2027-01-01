@@ -7,7 +7,7 @@ import { canonical, feedLinks, htmlLinks, jsonLinks, sitemapLinks } from '../eng
 import { extract, extractDocx, symbolText } from '../engine/extract.ts'
 import { Fetcher } from '../engine/http.ts'
 import { detectType, scan } from '../engine/inspect.ts'
-import { buildPassages, quality } from '../engine/passages.ts'
+import { buildPassages, headingLevel, quality } from '../engine/passages.ts'
 import { parseRobots } from '../engine/robots.ts'
 import { LeieError, sha256, type Ports } from '../engine/types.ts'
 import { makeDocx, makePdf } from './support/files.ts'
@@ -171,4 +171,10 @@ test('a question heading lost in a scan never leads to a wrong citation', () => 
   const at = (t: string) => b.find(p => p.content.includes(t))!
   assert.equal(at('converges').locator, 'Question 2.1'); assert.equal(at('holiday').locator, 'Question 7.1'); assert.equal(at('holiday').section, 'Question 7')
   assert.equal(at('no number').locator, null); assert.equal(at('no number').section, null); assert.equal(at('after a decimal').locator, null)
+})
+
+test('formula fragments and questions are not section headings', () => {
+  const h = (text: string) => headingLevel({ text, size: 16, bold: true }, 11)
+  for (const t of ['sin (', 'K . What do you notice?', 'cos', '2cos α −1', 'term is 14']) assert.equal(h(t), 0, t)
+  for (const t of ['1. INTRODUCTION', '3.1 Specification of Content to show Progression', 'Grade 11', 'Finance, growth and decay', 'EUCLIDEAN GEOMETRY (AFRIKAANS)']) assert.ok(h(t) > 0, t)
 })
