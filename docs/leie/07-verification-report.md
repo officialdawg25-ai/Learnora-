@@ -10,7 +10,7 @@ Date: 1 January 2027. Labels as in the directive: VERIFIED, PARTIAL, PROPOSED, I
 | | DBE curriculum | DBE NSC | DBE EMIS | Umalusi | SAQA | Limpopo |
 |---|---|---|---|---|---|---|
 | Connector exists | Yes | Yes | Yes | Yes | Yes | Yes |
-| Discovery | VERIFIED locally: 342 links | VERIFIED locally: 10,842 links to papers and memoranda, 120 on the information pages | VERIFIED locally: 34 links | PARTIAL: 65 links; two inner pages were unavailable | BLOCKED: incomplete security certificate | BLOCKED: connection refused from the test environment |
+| Discovery | VERIFIED locally: 342 links | VERIFIED locally: 10,842 links to papers and memoranda, 120 on the information pages | VERIFIED locally: 34 links | PARTIAL: 65 links; two inner pages were unavailable | BLOCKED: incomplete security certificate | BLOCKED: the connection was dropped from the test environment |
 | Retrieval | VERIFIED locally: 1 file | VERIFIED locally: 6 files in the final run | Not tried | Not allowed by its terms | BLOCKED | BLOCKED |
 | Processing | VERIFIED locally | VERIFIED locally, scans included | Not tried | No files | No files | No files |
 | Review and approval | VERIFIED locally with a test user | VERIFIED locally with a test user | Not tried | No files | No files | No files |
@@ -85,7 +85,7 @@ OCR misreads some equations: `5x²` came out as `5x’`. Topics and requirements
 | 13 | Source Intelligence Centre | PARTIAL: tested in a browser on desktop and phone sizes. Says it is not switched on until the database is updated |
 | 14 | Approval workflows | VERIFIED locally |
 | 15 | Monitoring and logging | PARTIAL: not running |
-| 16 | Automated tests | VERIFIED: 28 engine, 24 pipeline, 3 tool and 4 Worker tests, database checks and browser tests |
+| 16 | Automated tests | VERIFIED: 27 engine, 25 pipeline, 3 tool and 4 Worker tests, database checks and browser tests |
 | 17 to 20 | Security, deployment, variables, runbook | VERIFIED as documents: `02` to `05` |
 | 21 | This report | PARTIAL: there is no production deployment to verify |
 

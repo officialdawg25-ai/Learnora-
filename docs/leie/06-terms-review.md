@@ -17,7 +17,7 @@ This is a worksheet for the person responsible. It is not legal advice, and no p
 | DBE (curriculum, NSC, EMIS) | [Terms](https://www.education.gov.za/Terms.aspx); no `robots.txt` | All contents are copyright, "all rights reserved", and rights not expressly granted are reserved. Visitors must not overburden the site or obtain material by means not intentionally made available. Automated access, study copies and AI are not mentioned. |
 | Umalusi | [Terms PDF](https://www.umalusi.org.za/wp-content/uploads/2025/06/Umalusi%20Terms%20and%20Conditions.pdf), section 6, effective 1 April 2024; no `robots.txt` | Prohibits "copying, reproducing, modifying, or distributing any content without prior written consent". Files are therefore not retrieved. |
 | SAQA | Could not be read | The site's security certificate is incomplete, so nothing was opened. |
-| Limpopo | Could not be read | The connection was refused from the test environment. |
+| Limpopo | Could not be read | The connection was dropped from the test environment. |
 
 The "Refused" entries come from Umalusi's published words. No person has reviewed them yet, and the screen says so.
 
