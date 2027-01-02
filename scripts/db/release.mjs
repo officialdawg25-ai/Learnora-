@@ -45,7 +45,13 @@ const applied = new Set((await live('select version from supabase_migrations.sch
 const pending = files.filter(f => !applied.has(version(f))), known = new Set(files.map(version)), strange = [...applied].filter(v => !known.has(v))
 console.log(`Live ledger: ${applied.size} migrations. Repository: ${files.length}.`)
 show('Waiting', pending); show('In the live ledger but not in the repository', strange)
-if (strange.length) stop('The live database has migrations this repository does not know.')
+// On 29 December 2026 two sessions applied the same three files at nearly the same time (docs/engineering/04-operations.md),
+// so the ledger lists each twice. A second entry is accepted only if its recorded text is the same as the first.
+const TWICE = { 20261229042709: '20261229042628', 20261229042809: '20261229042718', 20261229042822: '20261229042728' }
+const text = new Map(strange.length ? (await live(`select version, md5(regexp_replace(array_to_string(statements, ''), '[\\s;]', '', 'g')) print, coalesce(length(array_to_string(statements, '')), 0) size from supabase_migrations.schema_migrations`)).map(r => [r.version, r]) : [])
+const twin = v => { const a = text.get(v), b = text.get(TWICE[v]); return Boolean(a && b && a.size > 0 && a.print === b.print) }
+show('Second entries with the same text as the first', strange.filter(twin))
+if (!strange.every(twin)) { show('Not explained', strange.filter(v => !twin(v))); stop('The live database has migrations this repository does not know.') }
 if (!pending.length) { console.log('Nothing is waiting.'); process.exit(0) }
 const before = files.filter(f => !pending.includes(f))
 if (before.length && version(before.at(-1)) > version(pending[0])) stop('A waiting migration is older than one that is already live. A person must look at the order.')
