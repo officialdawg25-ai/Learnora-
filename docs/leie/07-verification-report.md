@@ -85,7 +85,7 @@ OCR misreads some equations: `5x²` came out as `5x’`. Topics and requirements
 |---|---|---|
 | 1, 2 | Audit, architecture | VERIFIED: `00`, `01` |
 | 3 | Connectors | PARTIAL: see the source table |
-| 4 | Migrations | VERIFIED live. `20270102180000_leie_runner_sources.sql` waits for approval |
+| 4 | Migrations | VERIFIED live. `20270102180000_leie_runner_sources.sql` is live too (run 53335025230) |
 | 5 | R2 | PARTIAL: the bucket exists; the code is tested in a local Worker |
 | 6, 7 | Processing, OCR | VERIFIED locally |
 | 8 | Classification | VERIFIED locally on the files above |
