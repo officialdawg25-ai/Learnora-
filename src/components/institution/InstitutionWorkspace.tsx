@@ -22,7 +22,7 @@ export default function InstitutionWorkspace({userId,onNotice}:{userId:string;on
  const [className,setClassName]=useState('')
  const [grade,setGrade]=useState('')
  const [year,setYear]=useState(String(new Date().getFullYear()))
- const [memberId,setMemberId]=useState('')
+ const [memberEmail,setMemberEmail]=useState('')
  const [memberRole,setMemberRole]=useState<'learner'|'educator'|'assistant'>('learner')
  const [classId,setClassId]=useState('')
  const [courseId,setCourseId]=useState('')
@@ -88,8 +88,10 @@ export default function InstitutionWorkspace({userId,onNotice}:{userId:string;on
  }
  async function addMember(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!classId)return;setBusy(true)
-  const {error}=await supabase.from('class_memberships').insert({class_id:classId,user_id:memberId.trim(),role:memberRole,status:'invited',created_by:userId})
-  setBusy(false);if(error)onNotice('Class invitation failed: '+error.message);else{setMemberId('');onNotice('Class invitation created. The recipient can review and accept it from the Invitations workspace.')}
+  const {data,error}=await supabase.rpc('import_class_roster',{p_class:classId,p_rows:[{email:memberEmail.trim(),role:memberRole}]})
+  setBusy(false);if(error){onNotice('The invitation was not sent: '+error.message);return}
+  const r=(data as {rows:{result:string;reason?:string}[]}).rows[0]
+  if(r?.result==='invited'){setMemberEmail('');onNotice('Invited. They can accept it in Learnora under Invitations.')}else onNotice(r?.result==='already_member'?'This person is already in the class or has an open invitation.':r?.reason??'The invitation was not sent.')
  }
  async function assignCourse(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||!classId||!courseId)return;setBusy(true)
@@ -108,7 +110,7 @@ export default function InstitutionWorkspace({userId,onNotice}:{userId:string;on
     {!organisationId?<p className="form-hint">Create or select an institution first.</p>:<>
      <form className="form-stack builder-form" onSubmit={createClass}><label>Class name<input required maxLength={120} value={className} onChange={e=>setClassName(e.target.value)} placeholder="Grade 12 Mathematics A"/></label><div className="form-row"><label>Grade / level<input value={grade} onChange={e=>setGrade(e.target.value)} placeholder="Grade 12"/></label><label>Academic year<input type="number" min="2000" max="2100" value={year} onChange={e=>setYear(e.target.value)}/></label></div><button className="button button-dark" disabled={busy}>Create class</button></form>
      {classes.length>0&&<><label className="builder-select">Selected class<select value={classId} onChange={e=>setClassId(e.target.value)}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <form className="team-invite-form institution-form" onSubmit={addMember}><label>Learnora user ID (for one person; use the roster import below for a class list)<input required value={memberId} onChange={e=>setMemberId(e.target.value)} placeholder="User ID"/></label><label>Class role<select value={memberRole} onChange={e=>setMemberRole(e.target.value as typeof memberRole)}><option value="learner">Learner</option><option value="educator">Educator</option><option value="assistant">Assistant</option></select></label><button className="button button-outline">Invite member</button></form>
+      <form className="team-invite-form institution-form" onSubmit={addMember}><label>Email of their Learnora account (for a whole class, use the roster below)<input required type="email" value={memberEmail} onChange={e=>setMemberEmail(e.target.value)} placeholder="name@example.com"/></label><label>Class role<select value={memberRole} onChange={e=>setMemberRole(e.target.value as typeof memberRole)}><option value="learner">Learner</option><option value="educator">Educator</option><option value="assistant">Assistant</option></select></label><button className="button button-outline">Invite member</button></form>
       <form className="team-invite-form institution-form" onSubmit={assignCourse}><label>Published course<select required value={courseId} onChange={e=>setCourseId(e.target.value)}><option value="">Select course</option>{courses.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></label><span/><button className="button button-outline">Assign course</button></form>
       {organisations.find(o=>o.id===organisationId)?.status==='active'?<RosterTools key={classId} classId={classId} className={classes.find(c=>c.id===classId)?.name??'Class'} onNotice={onNotice}/>:<p className="form-hint">Roster import opens once the institution is verified.</p>}
      </>}

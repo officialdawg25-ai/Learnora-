@@ -12,7 +12,7 @@ type TeamMember = { id: string; user_id: string; role: string; status: string }
 
 export default function EducatorOperations({ academyId, userId, onNotice }: Props) {
   const [team, setTeam] = useState<TeamMember[]>([])
-  const [inviteUserId, setInviteUserId] = useState('')
+  const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState('instructor')
   const [analytics, setAnalytics] = useState<Analytics[]>([])
   const [knowledgeCourseId,setKnowledgeCourseId]=useState('')
@@ -43,9 +43,10 @@ export default function EducatorOperations({ academyId, userId, onNotice }: Prop
   async function inviteMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || !academyId) return
-    const {error}=await supabase.from('academy_memberships').insert({academy_id:academyId,user_id:inviteUserId.trim(),role:inviteRole,status:'invited',invited_by:userId})
-    if (error) onNotice('Team invitation was not created: '+error.message)
-    else { setInviteUserId(''); onNotice('Team invitation created. The recipient can review and accept it from the Invitations workspace.'); await load() }
+    const {data,error}=await supabase.rpc('academy_invite',{p_academy:academyId,p_email:inviteEmail.trim(),p_role:inviteRole})
+    if (error) { onNotice('The invitation was not sent: '+error.message); return }
+    if (data==='not_found') { onNotice('No Learnora account uses this email yet. Ask them to sign up first, then invite them again.'); return }
+    setInviteEmail(''); onNotice(data==='already_member'?'This person is already in your team or has an open invitation.':'Invited. They will see it in their notifications and can accept it under Invitations.'); await load()
   }
 
   async function ingestKnowledge(event: FormEvent<HTMLFormElement>) {
@@ -65,11 +66,11 @@ export default function EducatorOperations({ academyId, userId, onNotice }: Prop
       <div className="builder-subheading"><strong><Users size={15}/> Academy team</strong><span>{team.length} memberships</span></div>
       {team.length===0?<p className="form-hint">No team memberships yet. The academy owner remains the default manager.</p>:<div className="builder-list">{team.map(member=><div className="builder-list-item static" key={member.id}><span className="builder-index">{member.role.toUpperCase()}</span><span>{member.user_id}<small>{member.status}</small></span></div>)}</div>}
       <form className="team-invite-form" onSubmit={inviteMember}>
-        <label>Existing Learnora user ID<input required value={inviteUserId} onChange={e=>setInviteUserId(e.target.value)} placeholder="User UUID"/></label>
+        <label>Email of their Learnora account<input required type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@example.com"/></label>
         <label>Role<select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="instructor">Instructor</option><option value="editor">Editor</option><option value="analyst">Analyst</option><option value="admin">Administrator</option></select></label>
         <button className="button button-dark" type="submit">Invite team member</button>
       </form>
-      <p className="form-hint">Invitations target an existing Learnora account and can be accepted in the Invitations workspace. Email delivery and invitations for people without an account are not enabled.</p>
+      <p className="form-hint">The person needs a Learnora account first. They are told in the app. No email is sent.</p>
     </div>
     <div className="operations-block">
       <div className="builder-subheading"><strong><BarChart3 size={15}/> Course performance</strong><span>{analytics.length} courses</span></div>

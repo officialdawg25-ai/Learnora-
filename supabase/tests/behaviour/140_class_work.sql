@@ -110,6 +110,12 @@ begin
   -- Practicals tell the class
   perform public.science_assign(v_class,'PL-05','guided',now(),now()+interval '1 day'); assert (select count(*) from public.user_notifications where resource_type='science_assignments' and recipient_user_id=any(v_l))=3, 'a practical is announced';
 
+  -- Invitations by email
+  insert into public.academies(owner_user_id,name,slug) values (v_edu,'CW Academy','cwa-'||substr(md5(random()::text),1,8)) returning id into v_sub;
+  assert public.academy_invite(v_sub,' CW-'||upper(v_other::text)||'@test.invalid','editor')='invited' and public.academy_invite(v_sub,'cw-'||v_other||'@test.invalid','editor')='already_member' and public.academy_invite(v_sub,'nobody@test.invalid','editor')='not_found', 'invited by email, once';
+  assert (select count(*) from public.user_notifications where recipient_user_id=v_other and notification_type='invitation')=1, 'the person is told';
+  perform set_config('request.jwt.claim.sub',v_other::text,true); begin perform public.academy_invite(v_sub,'cw-'||v_head||'@test.invalid','admin'); raise exception 'only administrators'; exception when insufficient_privilege then null; end;
+
   -- Direct access as a signed-in person
   execute 'set local role authenticated'; perform set_config('request.jwt.claim.sub',v_l[1]::text,true);
   foreach q1 in array array['class_work','class_work_questions','class_work_keys','class_work_submissions','class_topics'] loop

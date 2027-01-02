@@ -84,7 +84,7 @@ create policy class_work_keys_none on public.class_work_keys for select to authe
 alter table public.user_notifications drop constraint if exists user_notifications_notification_type_check;
 alter table public.user_notifications add constraint user_notifications_notification_type_check check (notification_type in (
   'guardian_request','guardian_invite_redeemed','guardian_learner_approved','guardian_learner_declined','guardian_connection_revoked','guardian_connection_activated','guardian_connection_rejected',
-  'exam_marked','exam_dispute_resolved','content_moderated','family_message','attendance_update','financial_invoice','calendar_event','meeting_update','payment_confirmed','official_source','class_work'));
+  'exam_marked','exam_dispute_resolved','content_moderated','family_message','attendance_update','financial_invoice','calendar_event','meeting_update','payment_confirmed','official_source','class_work','invitation'));
 
 -- ---------------------------------------------------------------------------
 -- Shared rules
@@ -449,14 +449,50 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- Invitations: by email, and the person is told in the app
+-- ---------------------------------------------------------------------------
+create or replace function private.on_invited()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_where text;
+begin
+  if tg_table_name = 'class_memberships' then select c.name into v_where from public.institution_classes c where c.id = new.class_id;
+  else select a.name into v_where from public.academies a where a.id = new.academy_id; end if;
+  perform private.notify(new.user_id, 'learning', 'invitation', 'You are invited to ' || coalesce(v_where, 'a class'), 'Open Invitations to accept it.', tg_table_name, new.id);
+  return null;
+end;
+$$;
+create trigger class_memberships_invited after insert or update of status on public.class_memberships for each row when (new.status = 'invited') execute function private.on_invited();
+create trigger academy_memberships_invited after insert or update of status on public.academy_memberships for each row when (new.status = 'invited') execute function private.on_invited();
+
+-- Same limits as the class roster: an academy's administrators only, and not a way to test long lists of addresses.
+create or replace function public.academy_invite(p_academy uuid, p_email text, p_role text)
+returns text language plpgsql volatile security definer set search_path = ''
+as $$
+declare v_user uuid; v_email text := lower(btrim(coalesce(p_email, '')));
+begin
+  if not private.can_admin_academy(p_academy) then raise exception 'Only the academy''s administrators can invite people.' using errcode = '42501'; end if;
+  if p_role is null or p_role not in ('admin','editor','instructor','analyst') then raise exception 'Choose a role.' using errcode = '22023'; end if;
+  if (select count(*) from public.audit_events where actor_user_id = auth.uid() and action = 'academy.invite' and created_at > now() - interval '1 day') >= 50 then raise exception 'You can invite up to 50 people a day.' using errcode = 'P0001'; end if;
+  insert into public.audit_events(actor_user_id, action, resource_type, resource_id, metadata) values (auth.uid(), 'academy.invite', 'academy', p_academy, jsonb_build_object('role', p_role));
+  select id into v_user from auth.users where lower(email) = v_email limit 1;
+  if v_user is null then return 'not_found'; end if;
+  if exists (select 1 from public.academy_memberships where academy_id = p_academy and user_id = v_user and status in ('invited','active')) then return 'already_member'; end if;
+  insert into public.academy_memberships(academy_id, user_id, role, status, invited_by) values (p_academy, v_user, p_role, 'invited', auth.uid())
+  on conflict (academy_id, user_id) do update set role = excluded.role, status = 'invited', invited_by = excluded.invited_by;
+  return 'invited';
+end;
+$$;
+
 do $$
 declare f text;
 begin
-  foreach f in array array['private.class_work_for_staff(uuid)','private.class_work_auto(text,numeric,text,numeric,text)','private.class_work_evidence(uuid)','private.class_notify(uuid,text,text,text,uuid)','private.on_practical_set()'] loop
+  foreach f in array array['private.class_work_for_staff(uuid)','private.class_work_auto(text,numeric,text,numeric,text)','private.class_work_evidence(uuid)','private.class_notify(uuid,text,text,text,uuid)','private.on_practical_set()','private.on_invited()'] loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['class_work_save(uuid,uuid,jsonb)','class_work_set(uuid,timestamptz,timestamptz)','class_work_close(uuid,timestamptz)','class_work_delete_draft(uuid)','class_work_list(uuid)','class_work_edit(uuid)','class_work_results(uuid)',
-      'class_work_mark(uuid,jsonb,text)','my_class_work()','my_class_work_open(uuid)','class_work_hand_in(uuid,jsonb,uuid)','class_work_guardian(uuid)','class_register(uuid,date)','class_register_save(uuid,date,jsonb)','class_topic_plan(uuid,uuid)','class_topic_save(uuid,uuid,date,date,text)'] loop
+      'class_work_mark(uuid,jsonb,text)','my_class_work()','my_class_work_open(uuid)','class_work_hand_in(uuid,jsonb,uuid)','class_work_guardian(uuid)','class_register(uuid,date)','class_register_save(uuid,date,jsonb)','class_topic_plan(uuid,uuid)','class_topic_save(uuid,uuid,date,date,text)','academy_invite(uuid,text,text)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;
