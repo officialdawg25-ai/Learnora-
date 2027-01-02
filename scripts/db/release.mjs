@@ -27,7 +27,7 @@ const SHAPE = `select kind, name, print from (
   union all select 'policy', schemaname||'.'||tablename||'.'||policyname, cmd from pg_policies where schemaname in ('public','private')
 ) s order by 1, 2`
 function replay(name, files) {
-  const env = { ...process.env, PGDATABASE: name }, psql = (args, db = name) => execFileSync('psql', ['-v', 'ON_ERROR_STOP=1', '-q', '-At', ...args], { env: { ...env, PGDATABASE: db }, encoding: 'utf8', maxBuffer: 1 << 28 })
+  const env = { PGOPTIONS: '--client-min-messages=warning', ...process.env, PGDATABASE: name }, psql = (args, db = name) => execFileSync('psql', ['-v', 'ON_ERROR_STOP=1', '-q', '-At', ...args], { env: { ...env, PGDATABASE: db }, encoding: 'utf8', maxBuffer: 1 << 28 })
   psql(['-c', `drop database if exists ${name}`, '-c', `create database ${name}`], 'postgres')
   psql(['-c', `alter database ${name} set search_path = public, extensions`]); psql(['-f', join(root, 'supabase/tests/ci/supabase_platform_stubs.sql')])
   for (const f of files) psql(['-1', '-f', join(process.env.DB_RELEASE_MIGRATIONS ?? dir, f)])
@@ -37,6 +37,17 @@ const index = rows => new Map(rows.map(r => [`${r.kind} ${r.name}`, r.print]))
 function compare(wanted, got) {
   const w = index(wanted), g = index(got)
   return { missing: [...w.keys()].filter(k => !g.has(k)), different: [...w.keys()].filter(k => g.has(k) && g.get(k) !== w.get(k)), extra: [...g.keys()].filter(k => !w.has(k)) }
+}
+/** Says where a function differs. It prints the repository's lines, which are public, and only counts the live ones. */
+async function explain(key) {
+  const name = key.match(/\.(\w+)\(/)[1], ask = `select coalesce(json_agg(p.prosrc), '[]') src from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.proname = '${name}'`
+  const lines = t => t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const ours = JSON.parse(execFileSync('psql', ['-q', '-At', '-d', 'release_before', '-c', ask], { encoding: 'utf8' })), theirs = (await live(ask))[0].src
+  if (ours.length !== 1 || theirs.length !== 1) return console.log(`   ${name}: ${ours.length} here, ${theirs.length} live`)
+  const a = lines(ours[0]), b = lines(theirs[0]), sa = new Set(a), sb = new Set(b)
+  const gone = a.filter(l => !sb.has(l)), extra = b.filter(l => !sa.has(l))
+  console.log(`   ${name}: ${a.length} lines here, ${b.length} live. Not live: ${gone.length}. Only live: ${extra.length}, of which comments: ${extra.filter(l => l.startsWith('--')).length}`)
+  for (const l of gone) { const near = extra.find(x => x.replace(/[^a-z0-9]/gi, '') === l.replace(/[^a-z0-9]/gi, '')); console.log(`      ${near ? '[live has the same words, other punctuation] ' : ''}${l}`) }
 }
 const show = (title, list) => { console.log(`${title}: ${list.length}`); for (const x of list.slice(0, 40)) console.log('   ' + x) }
 
@@ -62,7 +73,8 @@ for (const [what, re] of [['drops a table or column', /\bdrop\s+(table|column|sc
 const drift = compare(replay('release_before', before), await live(SHAPE))
 const used = new Set([...code.matchAll(/\b(?:public|private)\.(\w+)/g)].map(m => m[1])), matters = k => used.has(k.match(/\.(\w+)/)?.[1])
 show('Missing live, and used by a waiting migration', drift.missing.filter(matters)); show('Different live, and used by a waiting migration', drift.different.filter(matters)); show('Only live, and used by a waiting migration', drift.extra.filter(matters))
-console.log(`Other differences, not used here: ${[...drift.missing, ...drift.different, ...drift.extra].filter(k => !matters(k)).length}`)
+for (const k of drift.different.filter(k => matters(k) && k.startsWith('function '))) await explain(k)
+show('Other differences, not used here', [...drift.missing.map(k => 'missing live: ' + k), ...drift.different.map(k => 'different: ' + k), ...drift.extra.map(k => 'only live: ' + k)].filter(x => !matters(x.slice(x.indexOf(': ') + 2))))
 if ([drift.missing, drift.different, drift.extra].some(l => l.some(matters))) stop('The live database is not what these migrations expect. Nothing was changed.')
 console.log('CHECK PASSED. Nothing has been changed.')
 if (mode === 'check') process.exit(0)
