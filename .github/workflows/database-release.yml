@@ -1,0 +1,43 @@
+# Applies waiting migrations to the live database. Started by hand only, from main. "check" reads and changes nothing.
+name: Database release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: check reads only; apply checks again and then applies what is waiting
+        type: choice
+        options: [check, apply]
+        default: check
+permissions:
+  contents: read
+concurrency: database-release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MODE: ${{ inputs.mode }}
+        run: node scripts/db/release.mjs "$MODE"
