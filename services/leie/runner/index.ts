@@ -16,10 +16,11 @@ const file = (key: string) => '/runner/file?key=' + encodeURIComponent(key)
 const ports: Ports = {
   rpc: async (name, args) => (await (await call('/runner/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, args }) }))!.json()) as never,
   files: { get: async k => { const r = await call(file(k)); return r && new Uint8Array(await r.arrayBuffer()) }, putOnce: async (k, b, type) => { await call(file(k), { method: 'PUT', headers: { 'content-type': type }, body: b as BodyInit }) } },
-  fetch, userAgent: '', sleep: ms => new Promise(r => setTimeout(r, ms)), log: e => console.log(JSON.stringify(e)), ocr: ocr(process.env.LEIE_OCR_LANGUAGES ?? 'eng'), antivirus,
+  fetch, userAgent: process.env.LEIE_USER_AGENT ?? 'EducationSourceMonitor/1.0', sleep: ms => new Promise(r => setTimeout(r, ms)), log: e => console.log(JSON.stringify(e)), ocr: ocr(process.env.LEIE_OCR_LANGUAGES ?? 'eng'), antivirus,
 }
+// 'discover' and 'retrieve' bring only sources whose connector names the runner as its reader.
 // PROCESS_ON_RUNNER moves the heavy reading here, for accounts where a Worker's processor time is too short.
-const kinds = ['ocr', 'antivirus', ...(process.env.PROCESS_ON_RUNNER === 'true' ? ['process'] : [])], until = Date.now() + minutes * 60_000, count: Record<string, number> = {}
+const kinds = ['discover', 'retrieve', 'ocr', 'antivirus', ...(process.env.PROCESS_ON_RUNNER === 'true' ? ['process'] : [])], until = Date.now() + minutes * 60_000, count: Record<string, number> = {}
 while (Date.now() < until) {
   const jobs = await ports.rpc<Job[]>('leie_claim_jobs', { p_worker: 'runner', p_kinds: kinds, p_limit: 1, p_details: { version: process.env.GITHUB_SHA?.slice(0, 7) ?? 'local' }, p_lease_minutes: 60 })
   if (!jobs.length) break

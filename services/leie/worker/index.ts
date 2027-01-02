@@ -53,7 +53,7 @@ async function tick(env: Env) {
   log({ level: 'info', message: 'tick', jobs: jobs.length })
 }
 
-const RUNNER = new Set(['leie_claim_jobs', 'leie_version', 'leie_job_stats', 'leie_save_ocr', 'leie_save_antivirus', 'leie_finish_job', 'leie_fail_job', 'leie_save_scan', 'leie_save_extraction', 'leie_save_classification', 'leie_comparison_base', 'leie_save_mapping', 'leie_request_ocr'])
+const RUNNER = new Set(['leie_claim_jobs', 'leie_version', 'leie_job_stats', 'leie_save_ocr', 'leie_save_antivirus', 'leie_finish_job', 'leie_fail_job', 'leie_save_scan', 'leie_save_extraction', 'leie_save_classification', 'leie_comparison_base', 'leie_save_mapping', 'leie_request_ocr', 'leie_known_pages', 'leie_save_discovery', 'leie_save_download'])
 async function same(a: string, b: string) {
   const h = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), [x, y] = [await h(a), await h(b)]
   let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]
@@ -67,12 +67,19 @@ async function runner(req: Request, env: Env, url: URL) {
   if (url.pathname === '/runner/rpc' && req.method === 'POST') {
     const { name, args } = await req.json<{ name: string; args: Record<string, unknown> }>()
     if (!RUNNER.has(name)) return answer(403, { error: 'Not allowed' })
-    if (name === 'leie_claim_jobs') { args.p_worker = 'runner'; args.p_kinds = (args.p_kinds as string[]).filter(k => ['ocr', 'antivirus', 'process'].includes(k)) }
+    if (name === 'leie_claim_jobs') { args.p_worker = 'runner'; args.p_kinds = (args.p_kinds as string[]).filter(k => ['ocr', 'antivirus', 'process', 'discover', 'retrieve'].includes(k)) }
     return answer(200, await service(env)(name, args) ?? null)
   }
   if (url.pathname === '/runner/file') {
     const key = url.searchParams.get('key') ?? ''
     if (req.method === 'GET' && /^(originals|extracted|ocr)\/[\w./-]+$/.test(key) && !key.includes('..')) { const o = await env.ARCHIVE.get(key); return o ? new Response(o.body, { headers: { 'content-type': 'application/octet-stream' } }) : answer(404, { error: 'Not found' }) }
+    // An original is kept only under the fingerprint of what was sent, so it can neither be replaced nor mislabelled.
+    const print = key.match(/^originals\/[a-z0-9-]{1,60}\/([0-9a-f]{64})\.[a-z0-9]{1,8}$/)?.[1]
+    if (req.method === 'PUT' && print) {
+      const b = new Uint8Array(await req.arrayBuffer()), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('')
+      if (h !== print) return answer(400, { error: 'The file does not match its name.' })
+      await archive(env).putOnce(key, b, 'application/octet-stream'); return answer(200, { stored: true })
+    }
     if (req.method === 'PUT' && /^(extracted|ocr)\/[0-9a-f]{64}\/[\w-]+\.json$/.test(key)) { await archive(env).putOnce(key, new Uint8Array(await req.arrayBuffer()), 'application/json'); return answer(200, { stored: true }) }
   }
   return answer(404, { error: 'Not found' })

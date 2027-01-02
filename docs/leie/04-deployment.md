@@ -3,7 +3,7 @@
 Each step is safe to stop after. Until step 2 the app behaves as before, and the Source Intelligence Centre says it is not switched on.
 
 1. **Test.** CI must be green on the commit.
-2. **Database.** Apply, in order, `20261231230000_science_institutions.sql` (earlier work, still waiting), `20270101040000_leie_foundation.sql` and `20270101040100_leie_review_and_retrieval.sql`. They add; they do not delete. Try them on a Supabase branch first and take a backup.
+2. **Database.** The first three updates are live (2 January 2027). Later ones go through the hand-started "Database release" job: run `check`, read it, then `apply`. It stops if the live database is not what the update expects.
 3. **R2.** The bucket `learnora-official-sources` was created on 2 January 2027. Keep it private.
 4. **Worker.** Set the three `LEIE_` secrets and `CLOUDFLARE_ACCOUNT_ID` in GitHub (`03-environment.md`). The next release to main deploys the Worker and gives it its secrets.
 5. **Check.** `/health` on the Worker must answer 200 with all three values true. Within ten minutes the Overview must show the monitor as running.

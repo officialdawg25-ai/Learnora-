@@ -40,4 +40,6 @@ jobs:
         working-directory: services/leie
         run: |
           npm ci --omit=dev
+          ca="$RUNNER_TEMP/extra-ca.pem"
+          if bash ../../scripts/leie-issuer-certificate.sh "$ca"; then export NODE_EXTRA_CA_CERTS="$ca"; fi
           node runner/index.ts

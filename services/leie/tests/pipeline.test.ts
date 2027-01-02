@@ -167,3 +167,11 @@ test('a very long list is saved in parts, and nothing in it is lost or reported 
   const count = async (w: string) => (await t.db.query(`select count(*)::int n from public.source_documents where url like '%/big/%' and ${w}`)).rows[0].n; assert.equal(await count('true'), 1203); assert.equal(await count('missing_since is not null'), 0)
   assert.match((await t.db.query(`select body from public.user_notifications where title = 'New official publications' order by created_at desc limit 1`)).rows[0]?.body ?? '', /new documents found/)
 })
+
+test('a source that names the runner is read only by the runner, and the others only by the Worker', async () => {
+  const claim = async (who: string) => (await t.service<Job[]>('leie_claim_jobs', { p_worker: who, p_kinds: ['discover'], p_limit: 50 })).map(j => (j.connector as unknown as { code: string }).code)
+  const all = (await t.db.query(`select code from public.source_connectors where config->>'reader' = 'runner'`)).rows.map(r => r.code); assert.deepEqual(all, ['saqa-publications'])
+  await t.db.query(`update public.education_sources set enabled = true where id in (select source_id from public.source_connectors where code in ('saqa-publications', 'umalusi-publications'))`)
+  await t.db.query(`update public.source_connectors set enabled = code in ('saqa-publications', 'umalusi-publications'), next_check_at = now()`)
+  assert.deepEqual(await claim('worker'), ['umalusi-publications']); assert.deepEqual(await claim('runner'), ['saqa-publications']); assert.deepEqual(await claim('worker'), [])
+})
