@@ -114,6 +114,8 @@ begin
   insert into public.academies(owner_user_id,name,slug) values (v_edu,'CW Academy','cwa-'||substr(md5(random()::text),1,8)) returning id into v_sub;
   assert public.academy_invite(v_sub,' CW-'||upper(v_other::text)||'@test.invalid','editor')='invited' and public.academy_invite(v_sub,'cw-'||v_other||'@test.invalid','editor')='already_member' and public.academy_invite(v_sub,'nobody@test.invalid','editor')='not_found', 'invited by email, once';
   assert (select count(*) from public.user_notifications where recipient_user_id=v_other and notification_type='invitation')=1, 'the person is told';
+  assert public.academy_team(v_sub)->0->>'status'='invited' and public.academy_team(v_sub)->0->>'name' like 'Person %', 'the team has names';
+  perform set_config('request.jwt.claim.sub',v_l[1]::text,true); begin perform public.academy_team(v_sub); raise exception 'team only'; exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',v_other::text,true); begin perform public.academy_invite(v_sub,'cw-'||v_head||'@test.invalid','admin'); raise exception 'only administrators'; exception when insufficient_privilege then null; end;
 
   -- Direct access as a signed-in person

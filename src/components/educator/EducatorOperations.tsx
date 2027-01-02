@@ -8,7 +8,7 @@ import './EducatorFamilyMessages.css'
 
 type Props = { academyId: string; userId: string; onNotice: (message: string) => void }
 type Analytics = { course_id: string; title: string; publication_status: string; total_enrolments: number; active_learners: number; completed_learners: number; completion_rate_percent: number }
-type TeamMember = { id: string; user_id: string; role: string; status: string }
+type TeamMember = { id: string; name: string; role: string; status: string }
 
 export default function EducatorOperations({ academyId, userId, onNotice }: Props) {
   const [team, setTeam] = useState<TeamMember[]>([])
@@ -27,7 +27,7 @@ export default function EducatorOperations({ academyId, userId, onNotice }: Prop
     if (!supabase || !userId) return
     setLoading(true)
     const [t,a] = await Promise.all([
-      academyId ? supabase.from('academy_memberships').select('id,user_id,role,status').eq('academy_id',academyId).order('created_at') : Promise.resolve({data:[],error:null}),
+      academyId ? supabase.rpc('academy_team',{p_academy:academyId}) : Promise.resolve({data:[],error:null}),
       academyId ? supabase.from('educator_course_analytics').select('*').eq('academy_id',academyId).order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null})
     ])
     setLoading(false)
@@ -64,7 +64,7 @@ export default function EducatorOperations({ academyId, userId, onNotice }: Prop
     <div className="panel-heading"><div><p className="eyebrow">EDUCATOR OPERATIONS</p><h2>Build with credibility.</h2></div><ShieldCheck size={22}/></div>
     <div className="operations-block team-block">
       <div className="builder-subheading"><strong><Users size={15}/> Academy team</strong><span>{team.length} memberships</span></div>
-      {team.length===0?<p className="form-hint">No team memberships yet. The academy owner remains the default manager.</p>:<div className="builder-list">{team.map(member=><div className="builder-list-item static" key={member.id}><span className="builder-index">{member.role.toUpperCase()}</span><span>{member.user_id}<small>{member.status}</small></span></div>)}</div>}
+      {team.length===0?<p className="form-hint">No team memberships yet. The academy owner remains the default manager.</p>:<div className="builder-list">{team.map(member=><div className="builder-list-item static" key={member.id}><span className="builder-index">{member.role.toUpperCase()}</span><span>{member.name}<small>{member.status}</small></span></div>)}</div>}
       <form className="team-invite-form" onSubmit={inviteMember}>
         <label>Email of their Learnora account<input required type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@example.com"/></label>
         <label>Role<select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="instructor">Instructor</option><option value="editor">Editor</option><option value="analyst">Analyst</option><option value="admin">Administrator</option></select></label>

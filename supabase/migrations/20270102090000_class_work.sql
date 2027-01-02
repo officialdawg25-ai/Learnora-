@@ -485,6 +485,16 @@ begin
 end;
 $$;
 
+create or replace function public.academy_team(p_academy uuid)
+returns jsonb language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not private.can_manage_academy(p_academy) then raise exception 'Only the academy team can see its members.' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', coalesce(nullif(btrim(p.display_name), ''), 'Team member'), 'role', m.role, 'status', m.status) order by m.created_at)
+    from public.academy_memberships m left join public.profiles p on p.id = m.user_id where m.academy_id = p_academy), '[]'::jsonb);
+end;
+$$;
+
 do $$
 declare f text;
 begin
@@ -492,7 +502,7 @@ begin
     execute 'revoke all on function ' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['class_work_save(uuid,uuid,jsonb)','class_work_set(uuid,timestamptz,timestamptz)','class_work_close(uuid,timestamptz)','class_work_delete_draft(uuid)','class_work_list(uuid)','class_work_edit(uuid)','class_work_results(uuid)',
-      'class_work_mark(uuid,jsonb,text)','my_class_work()','my_class_work_open(uuid)','class_work_hand_in(uuid,jsonb,uuid)','class_work_guardian(uuid)','class_register(uuid,date)','class_register_save(uuid,date,jsonb)','class_topic_plan(uuid,uuid)','class_topic_save(uuid,uuid,date,date,text)','academy_invite(uuid,text,text)'] loop
+      'class_work_mark(uuid,jsonb,text)','my_class_work()','my_class_work_open(uuid)','class_work_hand_in(uuid,jsonb,uuid)','class_work_guardian(uuid)','class_register(uuid,date)','class_register_save(uuid,date,jsonb)','class_topic_plan(uuid,uuid)','class_topic_save(uuid,uuid,date,date,text)','academy_invite(uuid,text,text)','academy_team(uuid)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;
