@@ -197,28 +197,14 @@ jobs:
           grep -q '"errorPath": "offline.html"' "$CFG"
           test -f android/app/src/main/assets/public/offline.html
       - name: Prepare signing key
-        # A stable key comes from the ANDROID_KEYSTORE_BASE64 secret (with
-        # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD), so
-        # each new build installs over the previous one. Without it, a one-off
-        # key is made for this build: the APK works, but installing it over an
-        # earlier build needs the earlier one removed first.
+        # Two secrets hold the permanent key; the other two are only for a key with another alias or password (docs/operations/android.md).
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          KS="$RUNNER_TEMP/learnora.jks"
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$KS"
-            { echo "LEARNORA_KEYSTORE_PASSWORD=$KS_PASS"; echo "LEARNORA_KEY_ALIAS=$KEY_ALIAS"; echo "LEARNORA_KEY_PASSWORD=$KEY_PASS"; echo "SIGNING=stable"; } >> "$GITHUB_ENV"
-          else
-            PASS=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -alias learnora -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Learnora preview" -noprompt
-            echo "::add-mask::$PASS"
-            { echo "LEARNORA_KEYSTORE_PASSWORD=$PASS"; echo "LEARNORA_KEY_ALIAS=learnora"; echo "LEARNORA_KEY_PASSWORD=$PASS"; echo "SIGNING=per-build"; } >> "$GITHUB_ENV"
-          fi
-          echo "LEARNORA_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          bash scripts/android/signing-key.sh
           echo "LEARNORA_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
       - name: Build release APK
         working-directory: android
@@ -253,8 +239,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk learnora.apk
+          curl -fsSL --retry 2 -o published.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/android-preview/learnora.apk" || { [ "$(curl -sSL -o /dev/null -w '%{http_code}' "https://github.com/$GITHUB_REPOSITORY/releases/download/android-preview/learnora.apk")" = 404 ] && rm -f published.apk; }
+          bash scripts/android/installs-over.sh learnora.apk published.apk
           sha256sum learnora.apk | tee learnora.apk.sha256
-          if [ "$SIGNING" = "stable" ]; then UPDATE="Installs over earlier builds signed with the same key."; else UPDATE="Signed with a one-off key for this build: if an earlier Learnora preview is installed, uninstall it first."; fi
+          if [ "$SIGNING" = "stable" ]; then UPDATE="Signed with the permanent Learnora key: installs over any earlier build that has it. A build from before the permanent key must be uninstalled once."; else UPDATE="Signed with a one-off key for this build: if an earlier Learnora preview is installed, uninstall it first."; fi
           gh release delete android-preview --cleanup-tag --yes || true
           gh release create android-preview learnora.apk learnora.apk.sha256 --prerelease --target "$GITHUB_SHA" \
             --title "Learnora for Android, build $LEARNORA_VERSION_CODE (${GITHUB_SHA::7})" \
