@@ -25,7 +25,7 @@ function Mark({ l, questions, onBack, onSaved, onNotice }: { l: Learner; questio
   return <div><button className="text-button" onClick={onBack}><ArrowLeft size={14}/> Back to the results</button><h2>{l.name}</h2>
     {questions.map((q, i) => <article key={q.id} className="cw-answer"><h3>{i + 1}. {q.prompt}</h3><p className="cw-given">{shown(q, l.answers?.[q.id] ?? '')}</p>
       {q.kind !== 'written' && <p className="cw-hint">Correct answer: {shown(q, q.answer ?? '')}</p>}{q.explanation && <p className="cw-hint">{q.kind === 'written' ? 'A good answer includes: ' : ''}{q.explanation}</p>}
-      <label className="cw-short">Mark out of {q.marks}<input inputMode="decimal" aria-label={`Mark for question ${i + 1}, out of ${q.marks}`} value={m[q.id] ?? ''} onChange={e => setM({ ...m, [q.id]: e.target.value })}/></label></article>)}
+      <label className="cw-short">Mark out of {q.marks}<input inputMode="decimal" aria-label={`Mark for question ${i + 1}, out of ${q.marks}`} value={m[q.id] ?? ''} onChange={e => { setM({ ...m, [q.id]: e.target.value }); setWhy('') }}/></label></article>)}
     <label>What was good, and what to do next<textarea rows={3} maxLength={4000} value={text} onChange={e => setText(e.target.value)}/></label>
     {why && <p className="cw-alert" role="alert">{why}</p>}<div className="cw-actions"><button className="button button-dark" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></div></div>
 }

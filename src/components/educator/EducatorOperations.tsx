@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { BarChart3, ShieldCheck, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { missing } from './classroom/shared'
 import AssessmentBuilder from './AssessmentBuilder'
 import EducatorFamilyMessages from './EducatorFamilyMessages'
 import './EducatorFamilyMessages.css'
@@ -9,6 +10,14 @@ import './EducatorFamilyMessages.css'
 type Props = { academyId: string; userId: string; onNotice: (message: string) => void }
 type Analytics = { course_id: string; title: string; publication_status: string; total_enrolments: number; active_learners: number; completed_learners: number; completion_rate_percent: number }
 type TeamMember = { id: string; name: string; role: string; status: string }
+
+// Until the server has the named list, show the plain one, so an existing team never looks empty.
+async function readTeam(db:NonNullable<typeof supabase>,academyId:string){
+  const named=await db.rpc('academy_team',{p_academy:academyId})
+  if(!missing(named.error))return named
+  const plain=await db.from('academy_memberships').select('id,user_id,role,status').eq('academy_id',academyId).order('created_at')
+  return {data:(plain.data??[]).map(m=>({id:m.id,name:m.user_id,role:m.role,status:m.status})),error:plain.error}
+}
 
 export default function EducatorOperations({ academyId, userId, onNotice }: Props) {
   const [team, setTeam] = useState<TeamMember[]>([])
@@ -27,7 +36,7 @@ export default function EducatorOperations({ academyId, userId, onNotice }: Prop
     if (!supabase || !userId) return
     setLoading(true)
     const [t,a] = await Promise.all([
-      academyId ? supabase.rpc('academy_team',{p_academy:academyId}) : Promise.resolve({data:[],error:null}),
+      academyId ? readTeam(supabase,academyId) : Promise.resolve({data:[],error:null}),
       academyId ? supabase.from('educator_course_analytics').select('*').eq('academy_id',academyId).order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null})
     ])
     setLoading(false)
@@ -44,6 +53,7 @@ export default function EducatorOperations({ academyId, userId, onNotice }: Prop
     event.preventDefault()
     if (!supabase || !academyId) return
     const {data,error}=await supabase.rpc('academy_invite',{p_academy:academyId,p_email:inviteEmail.trim(),p_role:inviteRole})
+    if (missing(error)) { onNotice('Inviting by email is not switched on yet on the Learnora server.'); return }
     if (error) { onNotice('The invitation was not sent: '+error.message); return }
     if (data==='not_found') { onNotice('No Learnora account uses this email yet. Ask them to sign up first, then invite them again.'); return }
     setInviteEmail(''); onNotice(data==='already_member'?'This person is already in your team or has an open invitation.':'Invited. They will see it in their notifications and can accept it under Invitations.'); await load()
