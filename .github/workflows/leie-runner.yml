@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      LEIE_WORKER_URL: ${{ vars.LEIE_WORKER_URL }}
+      LEIE_WORKER_URL: ${{ vars.LEIE_WORKER_URL || 'https://learnora-sources.officialdawg25.workers.dev' }}
       LEIE_RUNNER_TOKEN: ${{ secrets.LEIE_RUNNER_TOKEN }}
       PROCESS_ON_RUNNER: ${{ vars.LEIE_PROCESS_ON_RUNNER || 'false' }}
       LEIE_OCR_LANGUAGES: eng+afr
