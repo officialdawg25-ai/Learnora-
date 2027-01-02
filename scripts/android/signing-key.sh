@@ -9,8 +9,8 @@ if [ -n "${KEYSTORE_B64:-}" ] || [ -n "${KS_PASS:-}" ]; then
   [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KS_PASS:-}" ] || { echo 'Only one of ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD is set. Both are needed.' >&2; exit 1; }
   printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$KS" 2>/dev/null || { echo 'ANDROID_KEYSTORE_BASE64 was not copied completely.' >&2; exit 1; }
   ALIAS=${KEY_ALIAS:-learnora}; PASS=$KS_PASS; KEYPASS=${KEY_PASS:-$KS_PASS}; SIGNING=stable
-  GOT=$(P="$PASS" keytool -exportcert -keystore "$KS" -storepass:env P -alias "$ALIAS" 2>/dev/null | sha256sum | cut -d' ' -f1 | tr 'a-f' 'A-F' || true)
-  [ "$GOT" != E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855 ] || { echo 'The key could not be opened. Check ANDROID_KEYSTORE_PASSWORD and that the key was copied completely.' >&2; exit 1; }
+  P="$PASS" keytool -list -keystore "$KS" -storepass:env P -alias "$ALIAS" >/dev/null 2>&1 || { echo 'The key could not be opened. Check ANDROID_KEYSTORE_PASSWORD, and that ANDROID_KEYSTORE_BASE64 was copied completely.' >&2; exit 1; }
+  GOT=$(P="$PASS" keytool -exportcert -keystore "$KS" -storepass:env P -alias "$ALIAS" 2>/dev/null | sha256sum | cut -d' ' -f1 | tr 'a-f' 'A-F')
   [ "$GOT" = "$PIN" ] || { echo 'This is not the permanent Learnora key. Phones would refuse the update, so nothing was built.' >&2; exit 1; }
 else
   PASS=$(openssl rand -hex 16); KEYPASS=$PASS; ALIAS=learnora; SIGNING=per-build; echo "::add-mask::$PASS"
