@@ -1,0 +1,12 @@
+name: Official site access check
+# Started by hand. Says whether each official site answers a normal, verified request from outside. Stores nothing.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/leie-source-access.sh
