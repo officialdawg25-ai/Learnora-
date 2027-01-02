@@ -20,10 +20,10 @@ async function live(query, readOnly = true) {
   if (!r.ok) { let m = t; try { m = JSON.parse(t).message } catch { /* keep */ } const e = new Error(String(m).split('\n')[0].replace(/\(.*?\)=\(.*?\)/g, '(hidden)').slice(0, 300)); e.status = r.status; throw e }
   return JSON.parse(t)
 }
-/** Columns, functions, policies and triggers as name -> fingerprint. Function text is compared without white space. */
+/** Columns, functions, policies and triggers as name -> fingerprint. Function text is compared without white space and without lines that are only a comment. */
 const SHAPE = `select kind, name, print from (
   select 'column' kind, c.table_schema||'.'||c.table_name||'.'||c.column_name name, c.udt_name||' '||c.is_nullable print from information_schema.columns c where c.table_schema in ('public','private')
-  union all select 'function', n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')', md5(regexp_replace(p.prosrc, '\\s', '', 'g'))||' '||p.prosecdef from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.prokind = 'f' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+  union all select 'function', n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')', md5(regexp_replace(regexp_replace(p.prosrc, '^[ \\t]*--[^\\n]*$', '', 'gn'), '\\s', '', 'g'))||' '||p.prosecdef from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.prokind = 'f' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
   union all select 'policy', schemaname||'.'||tablename||'.'||policyname, cmd from pg_policies where schemaname in ('public','private')
 ) s order by 1, 2`
 function replay(name, files) {
